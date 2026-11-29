@@ -773,13 +773,14 @@
   /* ---- Контроллер плеера и Studio (1, 2, 3) ---- */
   let playerCtrl = null;
   let studioCtrl = null;
+  let liveOriginalCues = [];
   let origCuesCache = { ref: null, len: -1, smart: null, list: [] };
   function getOriginalCues() {
     const raw = cachedWhisper.rawSegments || [];
     const smart = Boolean(smartSplitToggleEl && smartSplitToggleEl.checked);
     if (!raw.length) {
       origCuesCache = { ref: raw, len: 0, smart, list: [] };
-      return origCuesCache.list;
+      return liveOriginalCues.length ? liveOriginalCues : origCuesCache.list;
     }
     if (origCuesCache.ref === raw && origCuesCache.len === raw.length && origCuesCache.smart === smart) {
       return origCuesCache.list;
@@ -1014,7 +1015,13 @@
       const dualLang = (studioCtrl && typeof studioCtrl.getDualSubLang === 'function')
         ? studioCtrl.getDualSubLang()
         : 'original';
-      if (!dualLang || dualLang === 'original') return getOriginalCues();
+      const mainLang = cachedWhisper.activeLang || '';
+      if (!dualLang || dualLang === 'original') {
+        return mainLang ? getOriginalCues() : [];
+      }
+      if (mainLang && dualLang === mainLang) {
+        return getOriginalCues();
+      }
       return (cachedWhisper.translations && cachedWhisper.translations[dualLang]) || [];
     },
     getDualSubEnabled: () => (studioCtrl ? studioCtrl.isDualSubEnabled() : false),
@@ -1023,6 +1030,7 @@
     },
     subMenuBtn: $('subMenuBtn'),
     subMenu: $('subMenu'),
+    onSubMenuOpened: () => syncDualSubState(true),
     playerStyleBtn: $('playerStyleBtn'),
     onOpenStyleSettings: () => {
       if (playerCtrl && playerCtrl.isPlayerActive() && !videoEl.paused) {
@@ -1043,15 +1051,60 @@
   });
 
   let dualAbortCtrl = null;
-  async function ensureDualSubTrackReady(dualLang, statusElRef) {
+  function formatDualTrackLabel(langVal) {
+    if (!langVal || langVal === 'original') return t('subMenu.origSpeech');
+    return langVal;
+  }
+
+  function syncDualSubState(triggerTranslate = false) {
+    const statusRef = $('dualSubStatus');
+    const dualEnabled = Boolean(studioCtrl && typeof studioCtrl.isDualSubEnabled === 'function' && studioCtrl.isDualSubEnabled());
+    const dualLang = (studioCtrl && typeof studioCtrl.getDualSubLang === 'function')
+      ? studioCtrl.getDualSubLang()
+      : 'original';
+    if (!dualEnabled) {
+      if (statusRef) statusRef.textContent = '';
+      if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
+      return;
+    }
     const sourceCues = getOriginalCues().length ? getOriginalCues() : cues;
-    if (!dualLang || dualLang === 'original' || !sourceCues.length) {
-      if (statusElRef) statusElRef.textContent = '';
+    if (!sourceCues.length) {
+      if (statusRef) statusRef.textContent = '';
+      return;
+    }
+    const mainLang = cachedWhisper.activeLang || '';
+    const mainLabel = formatDualTrackLabel(mainLang);
+    if (!dualLang || dualLang === 'original' || (mainLang && dualLang === mainLang)) {
+      if (statusRef) {
+        statusRef.textContent = mainLang ? `✓ ${mainLabel} + ${t('subMenu.origSpeech')}` : '';
+      }
       if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
       return;
     }
     if (cachedWhisper.translations && cachedWhisper.translations[dualLang]) {
-      if (statusElRef) statusElRef.textContent = '';
+      if (statusRef) statusRef.textContent = `✓ ${mainLabel} + ${dualLang}`;
+      if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
+      return;
+    }
+    if (triggerTranslate && !activeAbortCtrl) {
+      ensureDualSubTrackReady(dualLang, statusRef);
+    }
+  }
+
+  async function ensureDualSubTrackReady(dualLang, statusElRef) {
+    const sourceCues = getOriginalCues().length ? getOriginalCues() : cues;
+    const mainLang = cachedWhisper.activeLang || '';
+    if (!dualLang || dualLang === 'original' || (mainLang && dualLang === mainLang) || !sourceCues.length) {
+      if (statusElRef) {
+        statusElRef.textContent = (sourceCues.length && mainLang)
+          ? `✓ ${formatDualTrackLabel(mainLang)} + ${t('subMenu.origSpeech')}`
+          : '';
+      }
+      if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
+      return;
+    }
+    if (cachedWhisper.translations && cachedWhisper.translations[dualLang]) {
+      if (statusElRef) statusElRef.textContent = `✓ ${formatDualTrackLabel(mainLang)} + ${dualLang}`;
       if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
       return;
     }
@@ -1075,7 +1128,31 @@
         { keyPool, primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b' }
       );
       cachedWhisper.translations[dualLang] = cloned;
-      if (statusElRef) statusElRef.textContent = failed > 0 ? `Partial (${failed})` : '';
+      if (statusElRef) {
+        statusElRef.textContent = failed > 0
+          ? `Partial (${failed})`
+          : `✓ ${formatDualTrackLabel(mainLang)} + ${dualLang}`;
+      }
+      if (cachedWhisper.fileSig && cachedWhisper.rawSegments && cachedWhisper.rawSegments.length) {
+        const media = getActiveMedia();
+        storageMod.saveProjectToHistory({
+          fileSig: cachedWhisper.fileSig,
+          fileName: (media && media.name) || currentFileName || 'subtitles',
+          fileSize: (media && media.size) || 0,
+          fileUri: getActiveFileUri(media),
+          fileMime: (media && media.type) || '',
+          isStream: Boolean(media && media.isStream),
+          updatedAt: Date.now(),
+          model: cachedWhisper.model || getActiveWhisperModel(),
+          isComplete: true,
+          partialChunks: null,
+          rawSegments: cachedWhisper.rawSegments,
+          rawWords: cachedWhisper.rawWords || [],
+          translations: cachedWhisper.translations,
+          activeLang: cachedWhisper.activeLang || '',
+          cues
+        });
+      }
       if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
     } catch (e) {
       if (e && e.message === 'Cancelled by user.') return;
@@ -1240,6 +1317,7 @@
           : t('status.unfinishedHistory');
       }
     }
+    syncDualSubState(true);
     updateButtonLabel();
   }
 
@@ -1290,7 +1368,10 @@
     getCues: () => cues,
     getCurrentFileName: () => currentFileName,
     getPlayerCtrl: () => playerCtrl,
-    onDualSubToggled: () => applySettings(),
+    onDualSubToggled: (enabled) => {
+      applySettings();
+      if (enabled) syncDualSubState(true);
+    },
     onDualSubLangChanged: ensureDualSubTrackReady,
     onOpenHistoryProject: openHistoryProject,
     onExportHistoryProject: exportHistoryProject,
@@ -1602,11 +1683,13 @@
     setCachedPartialChunks: (v) => { cachedPartialChunks = v; },
     getCues: () => cues,
     setCues: (v) => { cues = v; },
+    setLiveOriginalCues: (v) => { liveOriginalCues = Array.isArray(v) ? v : []; },
     setCurrentFileName: (v) => { currentFileName = v; },
     refreshAllExports,
     setupPlayer: playerCtrl.setupPlayer,
     updateSubtitleFrame: playerCtrl.updateSubtitleFrame,
     updateButtonLabel,
+    onGenerationComplete: () => syncDualSubState(true),
     generateVideoAiInsights: geminiCtrl.generateVideoAiInsights,
     requestWakeLock,
     releaseWakeLock,
@@ -1627,6 +1710,7 @@
 
   function resetGenerationResults() {
     cues = [];
+    liveOriginalCues = [];
     playerCtrl.resetOverlayState();
     geminiCtrl.cancelActiveRequest();
     exportData = { vtt: null, srt: null, ass: null, txt: null };
@@ -1679,6 +1763,7 @@
         refreshAllExports();
         actionRow.style.display = 'flex';
         statusEl.innerText = t('status.restoredHistory');
+        syncDualSubState(true);
         updateButtonLabel();
       } else if (saved && saved.isComplete === false && saved.partialChunks && Object.keys(saved.partialChunks).length) {
         cachedPartialChunks = {

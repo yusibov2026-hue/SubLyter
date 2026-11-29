@@ -57,11 +57,14 @@
 
     let mediaObjectURL = null;
     let wordSpans = [];
+    let secondaryWordSpans = [];
     let currentCueIdx = -2;
     let lastValidCue = null;
     let currentOrigLine = '';
+    let currentSecondaryCue = null;
     let rafId = null;
     let boxVisible = null;
+    let secBoxVisible = null;
     let playerActive = false;
     let lastVideoWidth = 0;
     let lastVideoHeight = 0;
@@ -236,7 +239,21 @@
       }
     }
 
-    function rebuildCueDOM(cue, origText) {
+    function buildWordSpansInto(container, wordsList, tappable) {
+      const spans = [];
+      wordsList.forEach((w, i) => {
+        if (i > 0) container.appendChild(document.createTextNode(' '));
+        const span = document.createElement('span');
+        span.className = tappable ? 'word tappable' : 'word';
+        span.textContent = w.word;
+        span.dataset.state = 'h';
+        container.appendChild(span);
+        spans.push(span);
+      });
+      return spans;
+    }
+
+    function rebuildCueDOM(cue, origCue) {
       subtitleEl.innerHTML = '';
       if (secondarySubtitleEl) {
         secondarySubtitleEl.innerHTML = '';
@@ -245,28 +262,42 @@
       }
       if (overlayEl) overlayEl.classList.remove('has-secondary');
       wordSpans = [];
+      secondaryWordSpans = [];
+      currentSecondaryCue = null;
       boxVisible = false;
+      secBoxVisible = false;
       subtitleEl.style.opacity = '0';
       if (!cue) return;
 
       const mainWrap = document.createElement('div');
       mainWrap.className = 'sub-main-line';
       const tappable = typeof onWordTap === 'function';
-      cue.words.forEach((w, i) => {
-        if (i > 0) mainWrap.appendChild(document.createTextNode(' '));
-        const span = document.createElement('span');
-        span.className = tappable ? 'word tappable' : 'word';
-        span.textContent = w.word;
-        span.dataset.state = 'h';
-        mainWrap.appendChild(span);
-        wordSpans.push(span);
-      });
+      wordSpans = buildWordSpansInto(mainWrap, cue.words || [], tappable);
       subtitleEl.appendChild(mainWrap);
 
-      if (origText && origText.trim() && origText.trim() !== String(cue.text || '').trim()) {
+      const origText = origCue && typeof origCue === 'object'
+        ? String(origCue.text || '').trim()
+        : String(origCue || '').trim();
+
+      if (origText && origText !== String(cue.text || '').trim()) {
+        let secCue;
+        if (origCue && typeof origCue === 'object' && Array.isArray(origCue.words) && origCue.words.length) {
+          secCue = origCue;
+        } else {
+          const fallbackStart = (origCue && typeof origCue === 'object' && isFinite(origCue.start)) ? origCue.start : cue.start;
+          const fallbackEnd = (origCue && typeof origCue === 'object' && isFinite(origCue.end)) ? origCue.end : cue.end;
+          secCue = { start: fallbackStart, end: fallbackEnd, text: origText, words: [] };
+          if (subtitlesMod && typeof subtitlesMod.distributeWords === 'function') {
+            subtitlesMod.distributeWords(secCue, cue.words || null);
+          } else {
+            secCue.words = origText.split(/\s+/).filter(Boolean).map((w) => ({ word: w, start: fallbackStart, end: fallbackEnd }));
+          }
+        }
+        currentSecondaryCue = secCue;
+
         const origDiv = document.createElement('div');
         origDiv.className = 'sub-dual-orig';
-        origDiv.textContent = origText.trim();
+        secondaryWordSpans = buildWordSpansInto(origDiv, secCue.words || [], tappable);
         if (overlayEl && overlayEl.classList.contains('dual-split') && secondarySubtitleEl) {
           secondarySubtitleEl.appendChild(origDiv);
           secondarySubtitleEl.classList.add('has-dual-text');
@@ -288,39 +319,64 @@
       const idx = subtitlesMod.findActiveCueIndex(cues, t, offsetSec, holdSec, currentCueIdx);
       if (idx >= 0 && cues[idx]) lastValidCue = cues[idx];
 
-      let origText = '';
+      let origCue = null;
       if (idx >= 0 && typeof getDualSubEnabled === 'function' && getDualSubEnabled()) {
         const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
         if (origCues && origCues.length) {
-          const origIdx = subtitlesMod.findActiveCueIndex(origCues, t, offsetSec, holdSec, -1);
-          if (origIdx >= 0 && origCues[origIdx]) origText = origCues[origIdx].text || '';
+          if (typeof subtitlesMod.findBestDualCue === 'function') {
+            origCue = subtitlesMod.findBestDualCue(origCues, cues[idx], t, offsetSec, holdSec, idx);
+          } else {
+            const origIdx = subtitlesMod.findActiveCueIndex(origCues, t, offsetSec, holdSec, -1);
+            if (origIdx >= 0 && origCues[origIdx]) origCue = origCues[origIdx];
+          }
         }
       }
 
+      const origKey = origCue ? `${origCue.start}_${origCue.text || ''}` : '';
       const mode = cachedWordMode;
-      const cueChanged = idx !== currentCueIdx || origText !== currentOrigLine;
+      const cueChanged = idx !== currentCueIdx || origKey !== currentOrigLine;
       if (cueChanged) {
         currentCueIdx = idx;
-        currentOrigLine = origText;
-        rebuildCueDOM(idx >= 0 ? cues[idx] : null, origText);
+        currentOrigLine = origKey;
+        rebuildCueDOM(idx >= 0 ? cues[idx] : null, origCue);
       }
       if (idx < 0) return;
 
-      if (mode === 'full' && !cueChanged && boxVisible) {
+      const isSplit = Boolean(overlayEl && overlayEl.classList.contains('dual-split') && secondarySubtitleEl && currentSecondaryCue);
+      if (mode === 'full' && !cueChanged && boxVisible && (!isSplit || secBoxVisible)) {
         return;
       }
 
       const cue = cues[idx];
-      let anySpoken = mode !== 'hidden';
+      let anyMainSpoken = mode !== 'hidden';
+      let anySecSpoken = Boolean(currentSecondaryCue) && mode !== 'hidden';
 
       if (mode !== 'full') {
-        for (let i = 0; i < cue.words.length; i++) {
-          const w = cue.words[i];
+        const words = cue.words || [];
+        for (let i = 0; i < words.length; i++) {
+          const w = words[i];
           const span = wordSpans[i];
           if (!span) continue;
 
           const spoken = t >= (w.start + offsetSec);
-          if (spoken) anySpoken = true;
+          if (spoken) anyMainSpoken = true;
+
+          const state = spoken ? 'v' : 'h';
+          if (span.dataset.state !== state) {
+            span.dataset.state = state;
+            if (spoken) span.classList.add('spoken');
+            else span.classList.remove('spoken');
+          }
+        }
+
+        const secWords = (currentSecondaryCue && currentSecondaryCue.words) ? currentSecondaryCue.words : [];
+        for (let i = 0; i < secWords.length; i++) {
+          const sw = secWords[i];
+          const span = secondaryWordSpans[i];
+          if (!span) continue;
+
+          const spoken = t >= (sw.start + offsetSec);
+          if (spoken) anySecSpoken = true;
 
           const state = spoken ? 'v' : 'h';
           if (span.dataset.state !== state) {
@@ -331,14 +387,21 @@
         }
       }
 
-      if (anySpoken !== boxVisible) {
-        boxVisible = anySpoken;
-        subtitleEl.style.opacity = anySpoken ? '1' : '0';
-        if (secondarySubtitleEl) secondarySubtitleEl.style.opacity = anySpoken ? '1' : '0';
+      const nextBoxVisible = isSplit ? anyMainSpoken : (anyMainSpoken || anySecSpoken);
+      if (nextBoxVisible !== boxVisible) {
+        boxVisible = nextBoxVisible;
+        subtitleEl.style.opacity = nextBoxVisible ? '1' : '0';
+      }
+      if (secondarySubtitleEl) {
+        const nextSecVisible = isSplit && Boolean(currentSecondaryCue) && anySecSpoken;
+        if (nextSecVisible !== secBoxVisible) {
+          secBoxVisible = nextSecVisible;
+          secondarySubtitleEl.style.opacity = nextSecVisible ? '1' : '0';
+        }
       }
     }
 
-    subtitleEl.addEventListener('click', (e) => {
+    function handleSubtitleWordClick(e, fromSecondary = false) {
       const wordEl = e.target && e.target.closest ? e.target.closest('.word.tappable') : null;
       if (!wordEl || typeof onWordTap !== 'function') return;
       e.stopPropagation();
@@ -351,17 +414,25 @@
       const offsetSec = (parseInt(subOffsetEl.value, 10) || 0) / 1000;
       const holdSec = (parseInt(subHoldEl.value, 10) || 0) / 1000;
       const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
-      const origIdx = (origCues && origCues.length)
-        ? subtitlesMod.findActiveCueIndex(origCues, t, offsetSec, holdSec, -1)
-        : -1;
+      const matchedOrig = (origCues && origCues.length && typeof subtitlesMod.findBestDualCue === 'function')
+        ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, currentCueIdx)
+        : null;
+      const tappedSecondary = fromSecondary || Boolean(wordEl.closest && wordEl.closest('.sub-dual-orig'));
+      const mainText = cue ? cue.text : '';
+      const origText = matchedOrig ? matchedOrig.text : '';
       onWordTap({
         word: wordEl.textContent || '',
-        sentence: cue ? cue.text : '',
-        originalSentence: (origIdx >= 0 && origCues[origIdx]) ? origCues[origIdx].text : '',
+        sentence: tappedSecondary ? (origText || mainText) : mainText,
+        originalSentence: tappedSecondary ? mainText : origText,
         timeSec: t,
         wasPlaying
       });
-    });
+    }
+
+    subtitleEl.addEventListener('click', (e) => handleSubtitleWordClick(e, false));
+    if (secondarySubtitleEl) {
+      secondarySubtitleEl.addEventListener('click', (e) => handleSubtitleWordClick(e, true));
+    }
 
     function startRenderLoop() {
       if (rafId) return;
@@ -958,7 +1029,11 @@
 
       currentCueIdx = -2;
       wordSpans = [];
+      secondaryWordSpans = [];
+      currentOrigLine = '';
+      currentSecondaryCue = null;
       boxVisible = false;
+      secBoxVisible = false;
       subtitleEl.innerHTML = '';
       subtitleEl.style.opacity = '0';
       if (secondarySubtitleEl) {
@@ -1031,10 +1106,13 @@
       lastTimeLabel = '';
       lastSeekPct = -1;
       wordSpans = [];
+      secondaryWordSpans = [];
       currentCueIdx = -2;
       lastValidCue = null;
       currentOrigLine = '';
+      currentSecondaryCue = null;
       boxVisible = false;
+      secBoxVisible = false;
       document.body?.classList.remove('player-playing');
       subtitleEl.innerHTML = '';
       subtitleEl.style.opacity = '0';
@@ -1284,7 +1362,12 @@
         settingsBtn.classList.remove('open');
         const willShow = !subMenu.classList.contains('show');
         subMenu.classList.toggle('show', willShow);
-        if (willShow) positionPlayerSubMenu();
+        if (willShow) {
+          positionPlayerSubMenu();
+          if (typeof deps.onSubMenuOpened === 'function') {
+            try { deps.onSubMenuOpened(); } catch (_) {}
+          }
+        }
         showControls();
       });
     }
@@ -1347,7 +1430,7 @@
     }
 
     playerBox.addEventListener('click', (e) => {
-      if (controlsEl.contains(e.target) || settingsMenu.contains(e.target) || (subMenu && subMenu.contains(e.target)) || (e.target.closest && e.target.closest('#subtitleText .word.tappable'))) return;
+      if (controlsEl.contains(e.target) || settingsMenu.contains(e.target) || (subMenu && subMenu.contains(e.target)) || (e.target.closest && e.target.closest('#subtitleText .word.tappable, #subtitleSecondaryText .word.tappable'))) return;
       const rect = playerBox.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const side = x < rect.width / 2 ? 'left' : 'right';
@@ -1444,10 +1527,13 @@
       isPlayerActive: () => playerActive,
       resetOverlayState() {
         wordSpans = [];
+        secondaryWordSpans = [];
         currentCueIdx = -2;
         lastValidCue = null;
         currentOrigLine = '';
+        currentSecondaryCue = null;
         boxVisible = false;
+        secBoxVisible = false;
         lastTimeLabel = '';
         lastSeekPct = -1;
         document.body?.classList.remove('player-playing');

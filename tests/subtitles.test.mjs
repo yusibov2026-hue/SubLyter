@@ -9,6 +9,7 @@ const {
   buildCues,
   smartSplitLongCues,
   findActiveCueIndex,
+  findBestDualCue,
   mergeChunkResults,
   isWhisperHallucination,
   generateVTT,
@@ -226,4 +227,29 @@ test('distributeWords with sourceWords maps translated words over active speech 
     const inSpan = (mid >= 0.99 && mid <= 2.11) || (mid >= 3.99 && mid <= 4.81);
     assert.ok(inSpan, `Word "${w.word}" midpoint ${mid} landed inside silent gap`);
   }
+});
+
+test('findBestDualCue locks onto matching or max-overlap partner cue and handles empty inputs', () => {
+  assert.equal(findBestDualCue([], null, 1.0, 0, 0, -1), null);
+  const origCues = [
+    { start: 0.0, end: 2.0, text: 'First orig', words: [] },
+    { start: 2.2, end: 5.0, text: 'Second orig', words: [] },
+    { start: 5.4, end: 8.0, text: 'Third orig', words: [] }
+  ];
+  const lockstepMain = { start: 2.25, end: 4.95, text: 'Second translated' };
+  assert.equal(findBestDualCue(origCues, lockstepMain, 2.3, 0, 0, 1).text, 'Second orig');
+
+  // Different segmentation index, matched strictly by max overlap
+  const shiftedMain = { start: 5.5, end: 7.9, text: 'Third translated' };
+  assert.equal(findBestDualCue(origCues, shiftedMain, 5.6, 0, 0, 0).text, 'Third orig');
+});
+
+test('distributeWords assigns valid monotonic timestamps with punctuation rhythm weights', () => {
+  const cue = { start: 0, end: 6, text: 'Да, конечно! Именно так.' };
+  distributeWords(cue);
+  assert.equal(cue.words.length, 4);
+  const durOfSecond = cue.words[1].end - cue.words[1].start;
+  const durOfThird = cue.words[2].end - cue.words[2].start;
+  assert.ok(durOfSecond > durOfThird, 'Strong punctuation boost should allocate extra pause time');
+  assert.ok(Math.abs(cue.words[3].end - 6) < 1e-9);
 });

@@ -71,6 +71,7 @@
       pipelineTranslatedCuesMap,
       setCues,
       onLivePublish,
+      onLiveOriginalCues,
       onStreamTranslated,
       setStatus,
       t,
@@ -79,13 +80,31 @@
 
     const completedChunkMap = new Map();
     const liveChunkCuesMap = new Map();
+    const liveOriginalChunkMap = new Map();
     const liveCues = [];
+    const liveOriginalCues = [];
     const streamTranslationPromises = [];
     let nextChunkToStream = 0;
     let nextLiveChunk = 0;
+    let nextLiveOrigChunk = 0;
     let streamContextLines = [];
     let livePlayerStarted = false;
     let lastLivePublishedCount = 0;
+
+    function flushLiveOriginalCues() {
+      if (isBatchMode || signal.aborted || typeof onLiveOriginalCues !== 'function') return;
+      let changed = false;
+      while (liveOriginalChunkMap.has(nextLiveOrigChunk)) {
+        const arr = liveOriginalChunkMap.get(nextLiveOrigChunk);
+        liveOriginalChunkMap.delete(nextLiveOrigChunk);
+        nextLiveOrigChunk++;
+        if (arr && arr.length) {
+          liveOriginalCues.push(...arr);
+          changed = true;
+        }
+      }
+      if (changed) onLiveOriginalCues(liveOriginalCues.slice());
+    }
 
     function sliceChunkToCues(chunkItem) {
       const cSegs = [];
@@ -131,6 +150,10 @@
         const chunkCues = sliceChunkToCues(chunkItem);
         if (!isBatchMode) {
           liveChunkCuesMap.set(cIdx, chunkCues);
+          if (chunkCues.length > 0 && typeof onLiveOriginalCues === 'function') {
+            liveOriginalChunkMap.set(cIdx, subtitlesMod.cloneCues(chunkCues));
+            flushLiveOriginalCues();
+          }
         }
         if (chunkCues.length > 0) {
           const prevCtx = streamContextLines.slice(-2);
@@ -206,11 +229,13 @@
       setCachedPartialChunks,
       getCues,
       setCues,
+      setLiveOriginalCues,
       setCurrentFileName,
       refreshAllExports,
       setupPlayer,
       updateSubtitleFrame,
       updateButtonLabel,
+      onGenerationComplete,
       generateVideoAiInsights,
       requestWakeLock,
       releaseWakeLock,
@@ -345,6 +370,7 @@
         try { bridge.startForegroundService(t('status.generating')); } catch (e) { diag.logWarn('gen.fgStart', e); }
       }
 
+      if (typeof setLiveOriginalCues === 'function') setLiveOriginalCues([]);
       let totalChunks = 0;
       const pipelineTranslatedCuesMap = new Map();
       const smartSplitEnabled = Boolean(smartSplitToggleEl && smartSplitToggleEl.checked);
@@ -437,6 +463,7 @@
               smartSplitEnabled,
               pipelineTranslatedCuesMap,
               setCues,
+              onLiveOriginalCues: setLiveOriginalCues,
               setStatus,
               t,
               onLivePublish: (f, isFirstStart) => {
@@ -923,7 +950,9 @@
 
         actionRow.style.display = 'flex';
         setStatus((startFromSec === 0 ? t('status.doneSaved') : t('status.doneLoaded')) + translationWarn);
+        if (typeof setLiveOriginalCues === 'function') setLiveOriginalCues([]);
         setupPlayer(file);
+        if (typeof onGenerationComplete === 'function') onGenerationComplete();
 
         if (autoPlayToggle.checked && videoEl.paused) {
           videoEl.play().catch(() => {});

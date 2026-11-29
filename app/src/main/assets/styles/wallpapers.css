@@ -14,9 +14,6 @@
 }
 
 body.player-fullscreen-open #appWallpaper,
-body.player-playing #appWallpaper,
-body.global-settings-open #appWallpaper,
-body.welcome-modal-open #appWallpaper,
 body.app-hidden #appWallpaper {
   visibility: hidden;
   animation-play-state: paused;
@@ -24,12 +21,6 @@ body.app-hidden #appWallpaper {
 
 body.player-fullscreen-open #appWallpaper .sf,
 body.player-fullscreen-open #appWallpaper .sfi,
-body.player-playing #appWallpaper .sf,
-body.player-playing #appWallpaper .sfi,
-body.global-settings-open #appWallpaper .sf,
-body.global-settings-open #appWallpaper .sfi,
-body.welcome-modal-open #appWallpaper .sf,
-body.welcome-modal-open #appWallpaper .sfi,
 body.app-hidden #appWallpaper .sf,
 body.app-hidden #appWallpaper .sfi {
   animation-play-state: paused;

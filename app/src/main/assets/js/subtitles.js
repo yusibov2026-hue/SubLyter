@@ -142,7 +142,8 @@
 
     const weights = words.map((w) => {
       const core = w.replace(/[^\p{L}\p{N}]/gu, '');
-      return Math.max(2, core.length);
+      const pauseBoost = /[.!?…]$/.test(w) ? 3.5 : (/[,;:—–-]$/.test(w) ? 1.8 : 0);
+      return Math.max(2, core.length) + pauseBoost;
     });
     const total = weights.reduce((a, b) => a + b, 0) || 1;
 
@@ -380,6 +381,47 @@
     return (t >= win.startTime && t < win.endTime) ? candidate : -1;
   }
 
+  /** Подбор парной реплики второго трека строго по перекрытию времени с основным титром (fallback по текущему t). */
+  function findBestDualCue(origCues, mainCue, t, offsetSec = 0, holdSec = 0, mainIdx = -1) {
+    if (!Array.isArray(origCues) || !origCues.length) return null;
+    if (mainCue && isFinite(mainCue.start) && isFinite(mainCue.end)) {
+      if (mainIdx >= 0 && mainIdx < origCues.length) {
+        const same = origCues[mainIdx];
+        if (same && Math.abs((Number(same.start) || 0) - mainCue.start) <= 0.35 && Math.abs((Number(same.end) || 0) - mainCue.end) <= 0.45) {
+          return same;
+        }
+      }
+      let lo = 0;
+      let hi = origCues.length - 1;
+      let center = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if ((Number(origCues[mid].start) || 0) <= mainCue.start) {
+          center = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      const scanFrom = Math.max(0, center - 3);
+      const scanTo = Math.min(origCues.length - 1, center + 4);
+      let best = null;
+      let bestOverlap = 0;
+      for (let i = scanFrom; i <= scanTo; i++) {
+        const c = origCues[i];
+        if (!c) continue;
+        const overlap = Math.min(mainCue.end, Number(c.end) || 0) - Math.max(mainCue.start, Number(c.start) || 0);
+        if (overlap > bestOverlap) {
+          bestOverlap = overlap;
+          best = c;
+        }
+      }
+      if (best && bestOverlap > 0) return best;
+    }
+    const activeIdx = findActiveCueIndex(origCues, t, offsetSec, holdSec, -1);
+    return activeIdx >= 0 ? origCues[activeIdx] : null;
+  }
+
   function mergeChunkResults(orderedItems) {
     const allSegments = [];
     const allWords = [];
@@ -492,6 +534,7 @@
     smartSplitLongCues,
     buildCues,
     findActiveCueIndex,
+    findBestDualCue,
     mergeChunkResults,
     cloneCues,
     timeVTT,
