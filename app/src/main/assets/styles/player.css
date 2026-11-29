@@ -384,7 +384,7 @@ video#videoPlayer.fill-stretch { object-fit: fill; }
   will-change: top, left, width, bottom;
   left: 0;
   right: 0;
-  transition: bottom 0.1s ease;
+  transition: padding 0.14s ease;
 }
 
 #subtitleOverlay.dual-split {
@@ -508,7 +508,7 @@ video#videoPlayer.fill-stretch { object-fit: fill; }
   background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 18px 10px 10px;
   z-index: 20;
   opacity: 1;
@@ -529,8 +529,8 @@ body.player-fullscreen-open #playerControls,
   cursor: pointer;
   padding: 0;
   margin: 0;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -541,6 +541,7 @@ body.player-fullscreen-open #playerControls,
 .ctrl-btn:hover { color: var(--accent); background: rgba(255,255,255,0.12); }
 .ctrl-btn:active { transform: scale(0.82); background: rgba(255,255,255,0.2); }
 .ctrl-btn svg { width: 20px; height: 20px; fill: currentColor; }
+#playerStyleBtn svg { width: 18px; height: 18px; fill: none; }
 .ctrl-speed-btn {
   width: auto;
   min-width: 38px;

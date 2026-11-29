@@ -148,6 +148,7 @@
 
   function getFileSignature(file) {
     if (!file) return '';
+    if (file.savedSig) return file.savedSig;
     if (file.uri && file.isExternalMedia) return `${file.name}_${file.size || 0}_${file.uri}`;
     return `${file.name}_${file.size || 0}_${file.lastModified || 0}`;
   }
@@ -165,9 +166,11 @@
     return {
       name: info.name,
       size: info.size,
+      mime: info.mime || 'video/*',
       type: info.mime || 'video/*',
       lastModified: Number(info.lastModified) || 0,
       uri: info.uri || '',
+      savedSig: info.savedSig || '',
       isExternalMedia: true,
       isStream: Boolean(info.isStream)
     };
@@ -190,21 +193,11 @@
 
   /* ---- Модальное окно настроек и 4 вкладки Material You ---- */
   const SETTINGS_TABS = ['design', 'subtitles', 'style', 'advanced'];
-  const SETTINGS_TAB_KEYS = {
-    design: 'settings.tabDesign',
-    subtitles: 'settings.tabSubtitles',
-    style: 'settings.tabStyle',
-    advanced: 'settings.tabAdvanced'
-  };
   let activeSettingsTab = 'design';
   const settingsTabsEl = $('settingsTabs');
   const settingsTabIndicator = $('settingsTabIndicator');
   const settingsViewport = $('settingsViewport');
   const settingsTrack = $('settingsTrack');
-  const settingsPullTop = $('settingsPullTop');
-  const settingsPullTopLabel = $('settingsPullTopLabel');
-  const settingsPullBottom = $('settingsPullBottom');
-  const settingsPullBottomLabel = $('settingsPullBottomLabel');
   const settingsTabButtons = settingsTabsEl ? Array.from(settingsTabsEl.querySelectorAll('.m3-settings-tab')) : [];
   const settingsPanels = settingsTrack ? Array.from(settingsTrack.querySelectorAll('.m3-settings-panel')) : [];
   let cachedTabRects = [];
@@ -227,24 +220,6 @@
       baseIndicatorW = w0;
       settingsTabIndicator.style.width = `${w0}px`;
     }
-  }
-
-  function resetPullIndicators() {
-    if (settingsPullTop) {
-      settingsPullTop.classList.remove('dragging', 'ready');
-      settingsPullTop.style.opacity = '';
-      settingsPullTop.style.transform = '';
-    }
-    if (settingsPullBottom) {
-      settingsPullBottom.classList.remove('dragging', 'ready');
-      settingsPullBottom.style.opacity = '';
-      settingsPullBottom.style.transform = '';
-    }
-    settingsPanels.forEach((panel) => {
-      panel.classList.remove('pulling');
-      if (panel.style.transform) panel.style.transform = '';
-      if (panel.style.opacity) panel.style.opacity = '';
-    });
   }
 
   function positionSettingsIndicator(floatIdx, instant = false) {
@@ -284,12 +259,9 @@
       tabBtn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
-    let nextPanelEl = null;
     settingsPanels.forEach((panel) => {
       const isNext = panel.dataset.settingsPanel === next;
-      if (isNext) nextPanelEl = panel;
       panel.classList.toggle('active', isNext);
-      panel.classList.remove('pulling');
       if (panel.style.transform) panel.style.transform = '';
       if (panel.style.opacity) panel.style.opacity = '';
       if (isNext && opts && opts.scrollTop === 0) {
@@ -298,26 +270,7 @@
     });
 
     if (settingsTrack) {
-      if (opts && opts.verticalDir) {
-        settingsTrack.classList.add('dragging');
-        settingsTrack.style.transform = `translate3d(-${nextIdx * 100}%, 0, 0)`;
-        void settingsTrack.offsetWidth;
-        settingsTrack.classList.remove('dragging');
-        if (settingsTabIndicator) settingsTabIndicator.classList.remove('dragging');
-        positionSettingsIndicator(nextIdx);
-        if (nextPanelEl) {
-          const offsetY = opts.verticalDir === 'next' ? 28 : -28;
-          nextPanelEl.classList.add('pulling');
-          nextPanelEl.style.transform = `translate3d(0, ${offsetY}px, 0)`;
-          nextPanelEl.style.opacity = '0.18';
-          void nextPanelEl.offsetWidth;
-          requestAnimationFrame(() => {
-            nextPanelEl.classList.remove('pulling');
-            nextPanelEl.style.transform = '';
-            nextPanelEl.style.opacity = '';
-          });
-        }
-      } else if (opts && opts.instant) {
+      if (opts && opts.instant) {
         settingsTrack.classList.add('dragging');
         if (settingsTabIndicator) settingsTabIndicator.classList.add('dragging');
         settingsTrack.style.transform = `translate3d(-${nextIdx * 100}%, 0, 0)`;
@@ -346,19 +299,13 @@
     let startY = 0;
     let startT = 0;
     let lockStartX = 0;
-    let lockStartY = 0;
     let lastX = 0;
     let prevX = 0;
-    let lastY = 0;
-    let prevY = 0;
     let lastT = 0;
     let prevT = 0;
     let dragBasePx = 0;
     let viewportW = 360;
     let mode = 'none';
-    let startedInViewport = false;
-    let wasReady = false;
-    let activePanel = null;
 
     function isSettingsSwipeBlocked(target) {
       if (!target || !target.closest) return false;
@@ -397,21 +344,12 @@
       startY = touch.clientY;
       startT = Date.now();
       lockStartX = startX;
-      lockStartY = startY;
       prevX = lastX = startX;
-      prevY = lastY = startY;
       prevT = lastT = startT;
       viewportW = Math.max(200, settingsViewport.clientWidth || 360);
       const curIdx = SETTINGS_TABS.indexOf(activeSettingsTab);
       dragBasePx = readLiveTrackX(curIdx);
-      startedInViewport = Boolean(e.target && e.target.closest && e.target.closest('#settingsViewport'));
-      settingsPanels.forEach((panel) => {
-        if (panel.style.opacity) panel.style.opacity = '';
-        if (panel.style.transform) panel.style.transform = '';
-      });
-      activePanel = settingsPanels[curIdx] || null;
       mode = 'none';
-      wasReady = false;
     }, { passive: true });
 
     globalSettings.addEventListener('touchmove', (e) => {
@@ -423,42 +361,16 @@
       const dy = touch.clientY - startY;
 
       if (mode === 'none') {
-        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.05) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.08) {
           mode = 'horiz';
           lockStartX = touch.clientX;
           prevX = lastX = touch.clientX;
           prevT = lastT = Date.now();
           settingsTrack.classList.add('dragging');
           if (settingsTabIndicator) settingsTabIndicator.classList.add('dragging');
-        } else if (startedInViewport && Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-          const curIdx = SETTINGS_TABS.indexOf(activeSettingsTab);
-          const panel = settingsPanels[curIdx] || activePanel;
-          const atTop = !panel || panel.scrollTop <= 2;
-          const atBottom = !panel || (panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 3);
-          if (dy > 0 && atTop && curIdx > 0) {
-            mode = 'pull-prev';
-            activePanel = panel;
-            lockStartY = touch.clientY;
-            prevY = lastY = touch.clientY;
-            prevT = lastT = Date.now();
-            if (settingsPullTopLabel) settingsPullTopLabel.textContent = t(SETTINGS_TAB_KEYS[SETTINGS_TABS[curIdx - 1]]);
-            if (activePanel) activePanel.classList.add('pulling');
-            if (settingsPullTop) settingsPullTop.classList.add('dragging');
-            if (settingsTabIndicator) settingsTabIndicator.classList.add('dragging');
-          } else if (dy < 0 && atBottom && curIdx < SETTINGS_TABS.length - 1) {
-            mode = 'pull-next';
-            activePanel = panel;
-            lockStartY = touch.clientY;
-            prevY = lastY = touch.clientY;
-            prevT = lastT = Date.now();
-            if (settingsPullBottomLabel) settingsPullBottomLabel.textContent = t(SETTINGS_TAB_KEYS[SETTINGS_TABS[curIdx + 1]]);
-            if (activePanel) activePanel.classList.add('pulling');
-            if (settingsPullBottom) settingsPullBottom.classList.add('dragging');
-            if (settingsTabIndicator) settingsTabIndicator.classList.add('dragging');
-          } else {
-            mode = 'scroll';
-            return;
-          }
+        } else if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.12) {
+          mode = 'scroll';
+          return;
         } else {
           return;
         }
@@ -466,139 +378,51 @@
 
       if (e.cancelable) e.preventDefault();
       const now = Date.now();
-
-      if (mode === 'horiz') {
-        if (now - lastT >= 16) {
-          prevX = lastX;
-          prevT = lastT;
-          lastX = touch.clientX;
-          lastT = now;
-        } else {
-          lastX = touch.clientX;
-          lastT = now;
-        }
-        const rawOffset = dragBasePx + (touch.clientX - lockStartX);
-        const minOffset = -(SETTINGS_TABS.length - 1) * viewportW;
-        let offsetPx = rawOffset;
-        if (rawOffset > 0) {
-          offsetPx = rawOffset * 0.24;
-        } else if (rawOffset < minOffset) {
-          offsetPx = minOffset + (rawOffset - minOffset) * 0.24;
-        }
-        settingsTrack.style.transform = `translate3d(${offsetPx}px, 0, 0)`;
-        positionSettingsIndicator(-offsetPx / viewportW);
-        return;
+      if (now - lastT >= 16) {
+        prevX = lastX;
+        prevT = lastT;
+        lastX = touch.clientX;
+        lastT = now;
+      } else {
+        lastX = touch.clientX;
+        lastT = now;
       }
-
-      if (mode === 'pull-prev' || mode === 'pull-next') {
-        if (now - lastT >= 16) {
-          prevY = lastY;
-          prevT = lastT;
-          lastY = touch.clientY;
-          lastT = now;
-        } else {
-          lastY = touch.clientY;
-          lastT = now;
-        }
-        const pullRaw = mode === 'pull-prev'
-          ? Math.max(0, touch.clientY - lockStartY)
-          : Math.max(0, lockStartY - touch.clientY);
-        const damped = Math.min(84, pullRaw * 0.48);
-        const ready = pullRaw >= 72;
-        if (ready && !wasReady && typeof navigator !== 'undefined' && navigator.vibrate) {
-          try { navigator.vibrate(8); } catch (_) {}
-        }
-        wasReady = ready;
-
-        if (activePanel) {
-          const sign = mode === 'pull-prev' ? damped : -damped;
-          activePanel.style.transform = `translate3d(0, ${sign}px, 0)`;
-          activePanel.style.opacity = (1 - Math.min(0.32, pullRaw / 240)).toFixed(3);
-        }
-
-        const pill = mode === 'pull-prev' ? settingsPullTop : settingsPullBottom;
-        if (pill) {
-          const opacity = Math.min(1, pullRaw / 28);
-          const shift = Math.min(6, pullRaw * 0.08);
-          const py = mode === 'pull-prev' ? (-10 + shift * 1.6) : (10 - shift * 1.6);
-          const sc = ready ? 1 : (0.92 + Math.min(0.08, pullRaw / 900));
-          pill.style.opacity = opacity.toFixed(3);
-          pill.style.transform = `translate3d(-50%, ${py.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
-          pill.classList.toggle('ready', ready);
-        }
-
-        const curIdx = SETTINGS_TABS.indexOf(activeSettingsTab);
-        const nudge = (mode === 'pull-next' ? 1 : -1) * Math.min(0.22, pullRaw / 420);
-        positionSettingsIndicator(curIdx + nudge);
+      const rawOffset = dragBasePx + (touch.clientX - lockStartX);
+      const minOffset = -(SETTINGS_TABS.length - 1) * viewportW;
+      let offsetPx = rawOffset;
+      if (rawOffset > 0) {
+        offsetPx = rawOffset * 0.24;
+      } else if (rawOffset < minOffset) {
+        offsetPx = minOffset + (rawOffset - minOffset) * 0.24;
       }
+      settingsTrack.style.transform = `translate3d(${offsetPx}px, 0, 0)`;
+      positionSettingsIndicator(-offsetPx / viewportW);
     }, { passive: false });
 
     function endSettingsSwipe(e) {
       const curMode = mode;
       mode = 'none';
-      if (curMode === 'none' || curMode === 'scroll') return;
+      if (curMode !== 'horiz') return;
 
       const touch = e.changedTouches && e.changedTouches[0];
-      const curIdx = SETTINGS_TABS.indexOf(activeSettingsTab);
-
-      if (curMode === 'horiz') {
-        const endX = touch ? touch.clientX : lastX;
-        const dragDx = endX - lockStartX;
-        const recentDt = lastT - prevT;
-        const vel = recentDt > 0
-          ? Math.abs(lastX - prevX) / recentDt
-          : Math.abs(dragDx) / Math.max(1, Date.now() - startT);
-        const baseIdx = Math.round(-dragBasePx / viewportW);
-        let nextIdx = Math.max(0, Math.min(SETTINGS_TABS.length - 1, baseIdx));
-        const distThreshold = Math.max(36, viewportW * 0.18);
-        if (Math.abs(dragDx) > distThreshold || (Math.abs(dragDx) > 14 && vel > 0.25)) {
-          nextIdx = dragDx < 0
-            ? Math.min(SETTINGS_TABS.length - 1, nextIdx + 1)
-            : Math.max(0, nextIdx - 1);
-        } else {
-          const liveIdx = Math.round(-(dragBasePx + dragDx) / viewportW);
-          nextIdx = Math.max(0, Math.min(SETTINGS_TABS.length - 1, liveIdx));
-        }
-        switchSettingsTab(SETTINGS_TABS[nextIdx]);
-        return;
+      const endX = touch ? touch.clientX : lastX;
+      const dragDx = endX - lockStartX;
+      const recentDt = lastT - prevT;
+      const vel = recentDt > 0
+        ? Math.abs(lastX - prevX) / recentDt
+        : Math.abs(dragDx) / Math.max(1, Date.now() - startT);
+      const baseIdx = Math.round(-dragBasePx / viewportW);
+      let nextIdx = Math.max(0, Math.min(SETTINGS_TABS.length - 1, baseIdx));
+      const distThreshold = Math.max(36, viewportW * 0.18);
+      if (Math.abs(dragDx) > distThreshold || (Math.abs(dragDx) > 14 && vel > 0.25)) {
+        nextIdx = dragDx < 0
+          ? Math.min(SETTINGS_TABS.length - 1, nextIdx + 1)
+          : Math.max(0, nextIdx - 1);
+      } else {
+        const liveIdx = Math.round(-(dragBasePx + dragDx) / viewportW);
+        nextIdx = Math.max(0, Math.min(SETTINGS_TABS.length - 1, liveIdx));
       }
-
-      if (curMode === 'pull-prev' || curMode === 'pull-next') {
-        const endY = touch ? touch.clientY : lastY;
-        const pullRaw = curMode === 'pull-prev'
-          ? Math.max(0, endY - lockStartY)
-          : Math.max(0, lockStartY - endY);
-        const recentDt = lastT - prevT;
-        const vVel = recentDt > 0
-          ? Math.abs(lastY - prevY) / recentDt
-          : pullRaw / Math.max(1, Date.now() - startT);
-        const commit = pullRaw >= 72 || (pullRaw >= 36 && vVel > 0.35);
-
-        if (settingsPullTop) {
-          settingsPullTop.classList.remove('dragging', 'ready');
-          settingsPullTop.style.opacity = '';
-          settingsPullTop.style.transform = '';
-        }
-        if (settingsPullBottom) {
-          settingsPullBottom.classList.remove('dragging', 'ready');
-          settingsPullBottom.style.opacity = '';
-          settingsPullBottom.style.transform = '';
-        }
-        if (activePanel) {
-          activePanel.classList.remove('pulling');
-          activePanel.style.transform = '';
-          activePanel.style.opacity = '';
-        }
-
-        if (commit && curMode === 'pull-next' && curIdx < SETTINGS_TABS.length - 1) {
-          switchSettingsTab(SETTINGS_TABS[curIdx + 1], { scrollTop: 0, verticalDir: 'next' });
-        } else if (commit && curMode === 'pull-prev' && curIdx > 0) {
-          switchSettingsTab(SETTINGS_TABS[curIdx - 1], { verticalDir: 'prev' });
-        } else {
-          if (settingsTabIndicator) settingsTabIndicator.classList.remove('dragging');
-          positionSettingsIndicator(curIdx);
-        }
-      }
+      switchSettingsTab(SETTINGS_TABS[nextIdx]);
     }
 
     globalSettings.addEventListener('touchend', endSettingsSwipe, { passive: true });
@@ -612,8 +436,8 @@
     }
   });
 
+  let resumePlayerAfterSettings = false;
   function openSettings(initialTab) {
-    resetPullIndicators();
     if (settingsViewport) settingsViewport.scrollLeft = 0;
     document.body.classList.add('global-settings-open');
     if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
@@ -631,12 +455,31 @@
     });
   }
   function closeSettings() {
-    resetPullIndicators();
     document.body.classList.remove('global-settings-open');
-    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
     globalSettings.classList.remove('show');
     settingsBackdrop.classList.remove('show');
     settingsToggle.classList.remove('open');
+    if (playerCtrl && playerCtrl.isPlayerActive()) {
+      playerCtrl.updateOverlayGeometry();
+      playerCtrl.updateSubtitleFrame();
+    }
+    if (window.__syncNativePlayerBounds) {
+      window.__syncNativePlayerBounds();
+      requestAnimationFrame(() => {
+        if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+      });
+    }
+    if (resumePlayerAfterSettings) {
+      resumePlayerAfterSettings = false;
+      setTimeout(() => {
+        if (playerCtrl && playerCtrl.isPlayerActive() && videoEl.paused) {
+          try {
+            const p = videoEl.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+      }, 80);
+    }
   }
   settingsToggle.addEventListener('click', () => openSettings());
   settingsBackdrop.addEventListener('click', closeSettings);
@@ -960,17 +803,17 @@
     el.classList.toggle('dual-orig-top', styleDualOrder === 'orig-top');
   }
 
-  function syncOverlayPositionClasses(ovEl) {
+  function syncOverlayPositionClasses(ovEl, enableSplit = true) {
     if (!ovEl) return;
     ovEl.dataset.subPos = styleSubPos;
     ovEl.dataset.dualOrder = styleDualOrder;
     ovEl.classList.toggle('pos-bottom', styleSubPos === 'bottom');
     ovEl.classList.toggle('pos-middle', styleSubPos === 'middle');
     ovEl.classList.toggle('pos-top', styleSubPos === 'top');
-    const isSplit = styleDualOrder === 'split-orig-top' || styleDualOrder === 'split-trans-top';
+    const isSplit = Boolean(enableSplit) && (styleDualOrder === 'split-orig-top' || styleDualOrder === 'split-trans-top');
     ovEl.classList.toggle('dual-split', isSplit);
-    ovEl.classList.toggle('dual-split-orig-top', styleDualOrder === 'split-orig-top');
-    ovEl.classList.toggle('dual-split-trans-top', styleDualOrder === 'split-trans-top');
+    ovEl.classList.toggle('dual-split-orig-top', isSplit && styleDualOrder === 'split-orig-top');
+    ovEl.classList.toggle('dual-split-trans-top', isSplit && styleDualOrder === 'split-trans-top');
   }
 
   function syncStyleDesignerControls(opts) {
@@ -1088,10 +931,13 @@
       wordModeValEl.textContent = wordModeSelect.options[wordModeSelect.selectedIndex].textContent;
     }
 
+    const dualEnabledForPlayer = studioCtrl && typeof studioCtrl.isDualSubEnabled === 'function'
+      ? Boolean(studioCtrl.isDualSubEnabled())
+      : true;
     videoEl.classList.toggle('fill-crop', fitMode === 'cover');
     videoEl.classList.toggle('fill-stretch', fitMode === 'fill');
-    syncOverlayPositionClasses(overlayEl);
-    syncOverlayPositionClasses($('stylePreviewOverlay'));
+    syncOverlayPositionClasses(overlayEl, dualEnabledForPlayer);
+    syncOverlayPositionClasses($('stylePreviewOverlay'), true);
     syncSubtitleAppearanceClasses(subtitleEl, fontFamily, bgToggle.checked, wordMode);
     syncSubtitleAppearanceClasses($('subtitleSecondaryText'), fontFamily, bgToggle.checked, wordMode);
     syncSubtitleAppearanceClasses($('stylePreviewText'), fontFamily, bgToggle.checked, wordMode);
@@ -1102,9 +948,12 @@
     if (!vttPanel.classList.contains('hidden') && exportFormat.value === 'ass') {
       updateExportPreview();
     }
-    if (playerCtrl && playerCtrl.isPlayerActive()) {
-      playerCtrl.updateOverlayGeometry();
-      playerCtrl.updateSubtitleFrame();
+    if (playerCtrl) {
+      if (typeof playerCtrl.syncSubPrefs === 'function') playerCtrl.syncSubPrefs();
+      if (playerCtrl.isPlayerActive()) {
+        playerCtrl.updateOverlayGeometry();
+        playerCtrl.updateSubtitleFrame();
+      }
     }
 
     const payload = JSON.stringify({
@@ -1174,6 +1023,16 @@
     },
     subMenuBtn: $('subMenuBtn'),
     subMenu: $('subMenu'),
+    playerStyleBtn: $('playerStyleBtn'),
+    onOpenStyleSettings: () => {
+      if (playerCtrl && playerCtrl.isPlayerActive() && !videoEl.paused) {
+        resumePlayerAfterSettings = true;
+        try { videoEl.pause(); } catch (_) {}
+      } else {
+        resumePlayerAfterSettings = false;
+      }
+      openSettings('style');
+    },
     getAudioBoost: () => audioBoost,
     setAudioBoost: (v) => { audioBoost = v; },
     applySettings,
@@ -1249,7 +1108,13 @@
 
     const smartSplit = Boolean(smartSplitToggleEl && smartSplitToggleEl.checked);
     const activeMedia = getActiveMedia();
-    const mediaMatches = Boolean(activeMedia && project.fileSig && getFileSignature(activeMedia) === project.fileSig);
+    const activeUri = getActiveFileUri(activeMedia);
+    const mediaMatches = Boolean(
+      activeMedia && (
+        (project.fileSig && getFileSignature(activeMedia) === project.fileSig) ||
+        (project.fileUri && activeUri && activeUri === project.fileUri)
+      )
+    );
     let uriRestored = false;
     let videoMissing = false;
 
@@ -1266,6 +1131,7 @@
           mime: project.fileMime || 'video/*',
           lastModified: 0,
           uri: project.fileUri,
+          savedSig: project.fileSig || '',
           isStream: Boolean(project.isStream)
         };
         externalMedia.file = __virtualExternalFile(externalMedia);
@@ -1284,11 +1150,34 @@
     }
 
     const hidePlayerIfMissing = () => {
-      if (playerBox) playerBox.style.display = 'none';
-      const b = bridgeMod.getBridge();
-      if (b && typeof b.setPlayerVisibility === 'function') {
-        try { b.setPlayerVisibility(false); } catch (e) { diag.logWarn('history.hidePlayer', e); }
+      if (playerCtrl && typeof playerCtrl.deactivatePlayer === 'function') {
+        playerCtrl.deactivatePlayer();
+      } else {
+        if (playerBox) playerBox.style.display = 'none';
+        const b = bridgeMod.getBridge();
+        if (b && typeof b.setPlayerVisibility === 'function') {
+          try { b.setPlayerVisibility(false); } catch (e) { diag.logWarn('history.hidePlayer', e); }
+        }
       }
+    };
+
+    const activateRestoredMedia = (targetMedia) => {
+      applySettings();
+      playerCtrl.setupPlayer(targetMedia);
+      requestAnimationFrame(() => {
+        if (playerCtrl && typeof playerCtrl.syncPlayerAspectRatio === 'function') {
+          playerCtrl.syncPlayerAspectRatio();
+        }
+        if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+      });
+      setTimeout(() => {
+        if (playerCtrl && playerCtrl.isPlayerActive()) {
+          if (typeof playerCtrl.syncPlayerAspectRatio === 'function') {
+            playerCtrl.syncPlayerAspectRatio();
+          }
+          if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+        }
+      }, 360);
     };
 
     if (project.isComplete !== false && ((Array.isArray(project.rawSegments) && project.rawSegments.length) || (Array.isArray(project.cues) && project.cues.length))) {
@@ -1320,7 +1209,7 @@
       actionRow.style.display = 'flex';
       const targetMedia = mediaMatches ? activeMedia : (uriRestored ? getActiveMedia() : null);
       if (targetMedia) {
-        playerCtrl.setupPlayer(targetMedia);
+        activateRestoredMedia(targetMedia);
       } else {
         hidePlayerIfMissing();
         if (vttPanel) {
@@ -1341,7 +1230,7 @@
       };
       const targetMedia = mediaMatches ? activeMedia : (uriRestored ? getActiveMedia() : null);
       if (targetMedia) {
-        playerCtrl.setupPlayer(targetMedia);
+        activateRestoredMedia(targetMedia);
       } else {
         hidePlayerIfMissing();
       }
@@ -1401,6 +1290,7 @@
     getCues: () => cues,
     getCurrentFileName: () => currentFileName,
     getPlayerCtrl: () => playerCtrl,
+    onDualSubToggled: () => applySettings(),
     onDualSubLangChanged: ensureDualSubTrackReady,
     onOpenHistoryProject: openHistoryProject,
     onExportHistoryProject: exportHistoryProject,
@@ -1602,6 +1492,9 @@
   document.querySelectorAll('#stylePosGroup [data-sub-pos]').forEach((btn) => {
     btn.addEventListener('click', () => {
       styleSubPos = btn.dataset.subPos || 'bottom';
+      if (styleDualOrder === 'split-orig-top') styleDualOrder = 'orig-top';
+      else if (styleDualOrder === 'split-trans-top') styleDualOrder = 'trans-top';
+      if (playerCtrl) playerCtrl.resetCueCursor();
       applySettings();
     });
   });
@@ -1615,6 +1508,7 @@
   document.querySelectorAll('#styleWordModeGroup [data-word-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       wordModeSelect.value = btn.dataset.wordMode || 'hidden';
+      if (playerCtrl) playerCtrl.resetCueCursor();
       applySettings();
     });
   });

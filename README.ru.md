@@ -63,23 +63,28 @@
       <img src="screenshots/1.jpg" alt="Скриншот SubLyter 1" width="250" />
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/2.jpg" alt="Скриншот SubLyter 2" width="250" />
+      <img src="screenshots/player.jpg" alt="Скриншот SubLyter 2 (Плеер)" width="360" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="screenshots/3.jpg" alt="Скриншот SubLyter 3" width="250" />
+      <img src="screenshots/2.jpg" alt="Скриншот SubLyter 3" width="250" />
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/4.jpg" alt="Скриншот SubLyter 4" width="250" />
+      <img src="screenshots/3.jpg" alt="Скриншот SubLyter 4" width="250" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="screenshots/5.jpg" alt="Скриншот SubLyter 5" width="250" />
+      <img src="screenshots/4.jpg" alt="Скриншот SubLyter 5" width="250" />
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/6.jpg" alt="Скриншот SubLyter 6" width="250" />
+      <img src="screenshots/5.jpg" alt="Скриншот SubLyter 6" width="250" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="screenshots/6.jpg" alt="Скриншот SubLyter 7" width="250" />
     </td>
   </tr>
 </table>

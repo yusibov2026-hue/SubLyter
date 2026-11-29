@@ -325,6 +325,19 @@
       }
     }
 
+    function pumpNativeBounds(durationMs = 360) {
+      if (typeof window === 'undefined' || !window.__syncNativePlayerBounds) return;
+      const startTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const step = () => {
+        try { window.__syncNativePlayerBounds(); } catch (_) {}
+        const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (nowTs - startTs < durationMs && typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(step);
+        }
+      };
+      step();
+    }
+
     function syncBoundsSoon() {
       if (window.__syncNativePlayerBounds) {
         if (boundsTimer) clearTimeout(boundsTimer);
@@ -407,26 +420,28 @@
 
       prevEl.classList.remove('active', 'dragging');
       prevEl.classList.add('is-leaving');
-      prevEl.style.transform = 'translate3d(0, 0, 0)';
+      prevEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
       prevEl.style.opacity = '1';
 
       nextEl.classList.remove('is-leaving');
       nextEl.classList.add('active', 'dragging');
-      nextEl.style.transform = `translate3d(${dirSign * 28}px, 0, 0)`;
+      nextEl.style.transform = `translate3d(${dirSign * 34}px, 0, 0) scale(0.975)`;
       nextEl.style.opacity = '0';
 
       renderTabIfDirty(next);
 
-      const toH = Math.round(nextEl.scrollHeight || nextEl.getBoundingClientRect().height || 0);
       if (hubViewport) void hubViewport.offsetHeight;
       nextEl.classList.remove('dragging');
 
+      pumpNativeBounds(380);
+
       animRaf = requestAnimationFrame(() => {
         animRaf = 0;
+        const toH = Math.round(nextEl.scrollHeight || nextEl.getBoundingClientRect().height || 0);
         if (hubViewport && toH > 0) hubViewport.style.height = `${toH}px`;
-        nextEl.style.transform = 'translate3d(0, 0, 0)';
+        nextEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
         nextEl.style.opacity = '1';
-        prevEl.style.transform = `translate3d(${-dirSign * 28}px, 0, 0)`;
+        prevEl.style.transform = `translate3d(${-dirSign * 34}px, 0, 0) scale(0.975)`;
         prevEl.style.opacity = '0';
       });
 
@@ -439,7 +454,7 @@
         nextEl.style.opacity = '';
         if (hubViewport) hubViewport.style.height = '';
         syncBoundsSoon();
-      }, 260);
+      }, 340);
     }
 
     document.querySelectorAll('#hubTabs .m3-hub-tab').forEach((btn) => {
@@ -575,8 +590,12 @@
       if (subModeSingleBtn) subModeSingleBtn.classList.toggle('active', !dualSubEnabled);
       if (subModeDualBtn) subModeDualBtn.classList.toggle('active', dualSubEnabled);
       if (subMenuDualLangWrap) subMenuDualLangWrap.style.display = dualSubEnabled ? 'flex' : 'none';
-      const pCtrl = deps.getPlayerCtrl ? deps.getPlayerCtrl() : null;
-      if (pCtrl && pCtrl.isPlayerActive()) pCtrl.updateSubtitleFrame();
+      if (typeof deps.onDualSubToggled === 'function') {
+        deps.onDualSubToggled(dualSubEnabled);
+      } else {
+        const pCtrl = deps.getPlayerCtrl ? deps.getPlayerCtrl() : null;
+        if (pCtrl && pCtrl.isPlayerActive()) pCtrl.updateSubtitleFrame();
+      }
     };
 
     function handleDualLangChange(newLang, statusTarget) {
@@ -1026,6 +1045,11 @@
           if (typeof deps.onOpenHistoryProject === 'function') {
             await deps.onOpenHistoryProject(full);
           }
+          if (hubViewport && panelMap.video) {
+            const updatedH = Math.round(panelMap.video.scrollHeight || panelMap.video.getBoundingClientRect().height || 0);
+            if (animTimer && updatedH > 0) hubViewport.style.height = `${updatedH}px`;
+          }
+          pumpNativeBounds(380);
         };
 
         card.addEventListener('click', async (e) => {

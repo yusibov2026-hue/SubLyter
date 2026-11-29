@@ -63,23 +63,28 @@ There is **no other Android app like SubLyter (`com.fromsub.app`)**. Most subtit
       <img src="screenshots/1.jpg" alt="SubLyter Screenshot 1" width="250" />
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/2.jpg" alt="SubLyter Screenshot 2" width="250" />
+      <img src="screenshots/player.jpg" alt="SubLyter Screenshot 2 (Player)" width="360" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="screenshots/3.jpg" alt="SubLyter Screenshot 3" width="250" />
+      <img src="screenshots/2.jpg" alt="SubLyter Screenshot 3" width="250" />
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/4.jpg" alt="SubLyter Screenshot 4" width="250" />
+      <img src="screenshots/3.jpg" alt="SubLyter Screenshot 4" width="250" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="screenshots/5.jpg" alt="SubLyter Screenshot 5" width="250" />
+      <img src="screenshots/4.jpg" alt="SubLyter Screenshot 5" width="250" />
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/6.jpg" alt="SubLyter Screenshot 6" width="250" />
+      <img src="screenshots/5.jpg" alt="SubLyter Screenshot 6" width="250" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="screenshots/6.jpg" alt="SubLyter Screenshot 7" width="250" />
     </td>
   </tr>
 </table>

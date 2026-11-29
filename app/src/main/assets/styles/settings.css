@@ -7,7 +7,7 @@
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+  transition: opacity 0.20s ease-out, visibility 0s linear 0.20s;
   will-change: opacity;
 }
 body[data-m3-mode="light"] #settingsBackdrop {
@@ -17,14 +17,14 @@ body[data-m3-mode="light"] #settingsBackdrop {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 0.22s ease 0.06s, visibility 0s linear 0s;
+  transition: opacity 0.32s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
 }
 
 #globalSettings {
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate3d(-50%, calc(-50% + 12px), 0) scale(0.96);
+  transform: translate3d(-50%, calc(-50% + 36px), 0) scale(0.90);
   width: 93%;
   max-width: 420px;
   isolation: isolate;
@@ -39,15 +39,19 @@ body[data-m3-mode="light"] #settingsBackdrop {
   background-color: var(--md-surface-container-low);
   color: var(--md-on-surface);
   border: none;
-  border-radius: 30px;
+  border-radius: 38px;
   padding: 12px 14px 14px;
   z-index: 99999;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
   box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56);
-  will-change: transform, opacity;
-  transition: opacity 0.2s cubic-bezier(0.2, 0, 0, 1), transform 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0.22s;
+  will-change: transform, opacity, border-radius;
+  transition:
+    opacity 0.20s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.24s cubic-bezier(0.4, 0, 1, 1),
+    border-radius 0.24s ease,
+    visibility 0s linear 0.24s;
 }
 body[data-m3-mode="light"] #globalSettings {
   box-shadow: 0 22px 48px rgba(15, 23, 42, 0.22);
@@ -56,8 +60,40 @@ body[data-m3-mode="light"] #globalSettings {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
+  border-radius: 30px;
   transform: translate3d(-50%, -50%, 0) scale(1);
-  transition: opacity 0.2s cubic-bezier(0.2, 0, 0, 1), transform 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+  transition:
+    opacity 0.26s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.42s cubic-bezier(0.22, 1.12, 0.36, 1),
+    border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+#globalSettings > .settings-header,
+#globalSettings > .m3-settings-tabs,
+#globalSettings > .m3-settings-viewport {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
+}
+#globalSettings.show > .settings-header,
+#globalSettings.show > .m3-settings-tabs,
+#globalSettings.show > .m3-settings-viewport {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 0.30s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#globalSettings.show > .settings-header { transition-delay: 0.03s; }
+#globalSettings.show > .m3-settings-tabs { transition-delay: 0.06s; }
+#globalSettings.show > .m3-settings-viewport { transition-delay: 0.09s; }
+@media (max-height: 520px) {
+  #globalSettings {
+    height: 92dvh;
+    max-height: 92dvh;
+    padding: 8px 12px 10px;
+    gap: 6px;
+  }
 }
 
 /* 4-tab Material You Switcher & Horizontal Pager inside Settings */
@@ -86,7 +122,7 @@ body[data-m3-mode="light"] #globalSettings {
   transform-origin: left center;
   will-change: transform;
   transform: translate3d(4px, 0, 0);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+  transition: transform 0.38s cubic-bezier(0.22, 1.08, 0.36, 1), background-color 0.22s ease;
   z-index: 0;
 }
 .m3-settings-tab-indicator.dragging {
@@ -132,6 +168,13 @@ body[data-m3-mode="light"] #globalSettings {
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.m3-settings-tab.active svg {
+  transform: scale(1.08);
+}
+.m3-settings-tab[data-settings-tab="style"] svg {
+  stroke-width: 2.2;
 }
 .m3-settings-tab[data-settings-tab="advanced"] svg {
   width: 17px;
@@ -198,7 +241,7 @@ body[data-m3-mode="light"] .m3-settings-tab.active {
   width: 100%;
   height: 100%;
   will-change: transform;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .m3-settings-track.dragging {
   transition: none !important;
@@ -216,14 +259,10 @@ body[data-m3-mode="light"] .m3-settings-tab.active {
   -ms-overflow-style: none;
   touch-action: pan-y;
   backface-visibility: hidden;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 6px 2px 14px;
-}
-.m3-settings-panel.pulling {
-  transition: none !important;
 }
 html[dir="rtl"] .m3-settings-panel {
   direction: rtl;
@@ -238,57 +277,6 @@ html[dir="rtl"] .m3-settings-panel {
 #globalSettings textarea {
   scrollbar-width: none;
   -ms-overflow-style: none;
-}
-
-.m3-settings-pull-pill {
-  position: absolute;
-  left: 50%;
-  z-index: 5;
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--md-surface-container-highest);
-  color: var(--md-on-surface);
-  opacity: 0;
-  will-change: transform, opacity;
-  transition: background-color 0.16s ease, color 0.16s ease, opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.m3-settings-pull-pill.dragging {
-  transition: background-color 0.16s ease, color 0.16s ease !important;
-}
-.m3-settings-pull-top {
-  top: 8px;
-  transform: translate3d(-50%, -12px, 0) scale(0.92);
-}
-.m3-settings-pull-bottom {
-  bottom: 8px;
-  transform: translate3d(-50%, 12px, 0) scale(0.92);
-}
-.m3-settings-pull-pill svg {
-  width: 15px;
-  height: 15px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 0.18s ease;
-}
-.m3-settings-pull-pill.ready {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--md-primary) 34%, transparent);
-}
-.m3-settings-pull-top.ready svg {
-  transform: translateY(-2px);
-}
-.m3-settings-pull-bottom.ready svg {
-  transform: translateY(2px);
 }
 
 #globalSettings select,
@@ -316,12 +304,13 @@ html[dir="rtl"] .m3-settings-panel {
 }
 
 .m3-sheet-handle {
-  width: 36px;
-  height: 4px;
+  width: 42px;
+  height: 6px;
+  flex-shrink: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--md-primary) 45%, var(--md-outline));
-  opacity: 0.78;
-  margin: 0 auto 8px;
+  opacity: 0.84;
+  margin: 0 auto 6px;
 }
 .m3-card {
   background: var(--md-surface-container);
@@ -755,14 +744,27 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   z-index: 99995;
-  display: none;
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom right;
+  will-change: transform, opacity;
+  transform: translate3d(0, 12px, 0) scale(0.92);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56);
+  transition: opacity 0.16s cubic-bezier(0.4, 0, 1, 1), transform 0.18s cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 0.18s;
 }
 body[data-m3-mode="light"] #settingsMenu { box-shadow: 0 16px 38px rgba(15, 23, 42, 0.2); }
 body.player-fullscreen-open #settingsMenu,
 #playerContainer:fullscreen #settingsMenu,
 #playerContainer:-webkit-full-screen #settingsMenu { max-height: calc(100dvh - 68px); }
-#settingsMenu.show { display: block; }
+#settingsMenu.show {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: opacity 0.22s cubic-bezier(0.2, 0, 0, 1), transform 0.30s cubic-bezier(0.22, 1.1, 0.36, 1), visibility 0s linear 0s;
+}
 #settingsMenu::-webkit-scrollbar { width: 4px; }
 #settingsMenu::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--md-primary) 35%, var(--md-surface-container-highest));
@@ -999,7 +1001,7 @@ body[data-m3-mode="light"] #welcomeBackdrop { background: rgba(15, 23, 42, 0.44)
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate3d(-50%, calc(-50% + 18px), 0) scale(0.94);
+  transform: translate3d(-50%, calc(-50% + 26px), 0) scale(0.92);
   width: 92%;
   max-width: 404px;
   max-height: 88vh;
@@ -1018,7 +1020,8 @@ body[data-m3-mode="light"] #welcomeBackdrop { background: rgba(15, 23, 42, 0.44)
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: opacity 0.24s cubic-bezier(0.05, 0.7, 0.1, 1), transform 0.30s cubic-bezier(0.05, 0.7, 0.1, 1), visibility 0s linear 0.30s;
+  will-change: transform, opacity;
+  transition: opacity 0.20s cubic-bezier(0.4, 0, 1, 1), transform 0.22s cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 0.22s;
 }
 #m3WelcomeModal::-webkit-scrollbar { display: none; }
 body[data-m3-mode="light"] #m3WelcomeModal {
@@ -1030,7 +1033,7 @@ body[data-m3-mode="light"] #m3WelcomeModal {
   opacity: 1;
   pointer-events: auto;
   transform: translate3d(-50%, -50%, 0) scale(1);
-  transition: opacity 0.24s cubic-bezier(0.05, 0.7, 0.1, 1), transform 0.30s cubic-bezier(0.05, 0.7, 0.1, 1), visibility 0s linear 0s;
+  transition: opacity 0.26s cubic-bezier(0.2, 0, 0, 1), transform 0.40s cubic-bezier(0.22, 1.1, 0.36, 1), visibility 0s linear 0s;
 }
 
 .m3-welcome-hero {

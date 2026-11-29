@@ -288,6 +288,9 @@ class ExoPlayerManager(
         currentVideoUri = uri
         currentMimeHint = mimeHint
         selectedAudioOrderIndex = 0
+        cachedPositionMs = 0L
+        cachedDurationMs = 0L
+        cachedIsPlaying = false
         cachedVideoWidth = 0
         cachedVideoHeight = 0
     }
@@ -383,6 +386,9 @@ class ExoPlayerManager(
 
     fun prepareStoredVideo() {
         val uri = currentVideoUri ?: return
+        cachedPositionMs = 0L
+        cachedDurationMs = 0L
+        cachedIsPlaying = false
         cachedVideoWidth = 0
         cachedVideoHeight = 0
         val mimeHint = currentMimeHint
@@ -392,6 +398,10 @@ class ExoPlayerManager(
         mainHandler.post {
             try {
                 isPlayerReadyForAttach.value = true
+                isVideoReady.value = false
+                exoPlayer.playWhenReady = false
+                exoPlayer.stop()
+                exoPlayer.clearMediaItems()
                 val mime = currentMimeHint
                 val mediaItem = MediaItem.Builder()
                     .setUri(uri)
@@ -402,6 +412,7 @@ class ExoPlayerManager(
                     }
                     .build()
                 exoPlayer.setMediaItem(mediaItem)
+                exoPlayer.seekTo(0L)
                 exoPlayer.prepare()
                 if (cachedPlaybackSpeed != 1f) {
                     exoPlayer.playbackParameters = PlaybackParameters(cachedPlaybackSpeed)
@@ -411,6 +422,8 @@ class ExoPlayerManager(
                 }
                 isVideoReady.value = true
                 syncStateOnMainThread()
+                updatePositionPollerState()
+                notifyPlaybackStateToJs()
             } catch (e: Exception) {
                 Toast.makeText(context, "Video load error: ${e.message}", Toast.LENGTH_SHORT).show()
             }

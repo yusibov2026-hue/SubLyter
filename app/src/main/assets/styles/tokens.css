@@ -375,13 +375,26 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
   border-radius: 14px;
   padding: 6px;
   z-index: 999;
-  display: none;
+  display: flex;
   flex-direction: column;
   gap: 4px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: top right;
+  will-change: transform, opacity;
+  transform: translate3d(0, -8px, 0) scale(0.94);
+  transition: opacity 0.15s ease-in, transform 0.15s ease-in, visibility 0s linear 0.15s;
 }
-#dlFormatMenu.show { display: flex; }
+#dlFormatMenu.show {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: opacity 0.20s cubic-bezier(0.2, 0, 0, 1), transform 0.24s cubic-bezier(0.22, 1.1, 0.36, 1), visibility 0s linear 0s;
+}
 
 .dl-fmt-item {
   width: 100%;

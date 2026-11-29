@@ -39,6 +39,8 @@
       onWordTap,
       subMenuBtn,
       subMenu,
+      playerStyleBtn,
+      onOpenStyleSettings,
       repeatLineBtn,
       shadowSpeedBtn,
       getAudioBoost,
@@ -76,8 +78,13 @@
     const syncCachedSubPrefs = () => {
       cachedOffsetSec = (parseInt(subOffsetEl.value, 10) || 0) / 1000;
       cachedHoldSec = (parseInt(subHoldEl.value, 10) || 0) / 1000;
-      cachedWordMode = wordModeSelect.value || 'hidden';
+      const nextWordMode = wordModeSelect.value || 'hidden';
+      if (nextWordMode !== cachedWordMode) {
+        currentCueIdx = -2;
+      }
+      cachedWordMode = nextWordMode;
     };
+    const syncSubPrefs = () => syncCachedSubPrefs();
     subOffsetEl.addEventListener('input', syncCachedSubPrefs);
     subOffsetEl.addEventListener('change', syncCachedSubPrefs);
     subHoldEl.addEventListener('input', syncCachedSubPrefs);
@@ -457,7 +464,9 @@
       const marginPx = (dh * bottomPct / 100) + 'px';
       const subPos = overlayEl.dataset.subPos || 'bottom';
       const dualOrder = overlayEl.dataset.dualOrder || 'trans-top';
-      if (dualOrder === 'split-orig-top' || dualOrder === 'split-trans-top') {
+      const dualEnabled = typeof getDualSubEnabled === 'function' && Boolean(getDualSubEnabled());
+      const isSplitOrder = (dualOrder === 'split-orig-top' || dualOrder === 'split-trans-top') && dualEnabled;
+      if (isSplitOrder) {
         overlayEl.style.alignItems = '';
         overlayEl.style.paddingTop = marginPx;
         overlayEl.style.paddingBottom = marginPx;
@@ -480,6 +489,10 @@
       if (!playerBox) return;
       const isFs = document.body.classList.contains('player-fullscreen-open') ||
         Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs && playerBox.style.display === 'none') {
+        if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+        return;
+      }
       if (isFs) {
         playerBox.style.width = '';
         playerBox.style.height = '';
@@ -596,6 +609,8 @@
     /* ---- Мост нативного ExoPlayer (событийная синхронизация, ноль опроса в простое) ---- */
     let nativeSyncTimer = null;
     let scheduleNativeSyncTick = () => {};
+    let resetNativeMirrorState = () => {};
+    let pauseNativeIfActive = () => {};
     let nativeSyncAnchorPerfMs = 0;
     let nativePlaybackRate = 1;
 
@@ -607,6 +622,24 @@
       let lastUserPlayActionAt = 0;
       let boundsRafPending = false;
       let lastSentBoundsKey = '';
+
+      resetNativeMirrorState = () => {
+        nativePaused = true;
+        nativeCurrentTime = 0;
+        nativeDuration = 0;
+        lastUserPlayActionAt = 0;
+        lastSentBoundsKey = '';
+        nativeSyncAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      };
+
+      pauseNativeIfActive = () => {
+        try {
+          if (typeof nativeBridge.pause === 'function') nativeBridge.pause();
+        } catch (e) {
+          diag.logWarn('native.pause', e);
+        }
+        resetNativeMirrorState();
+      };
 
       try {
         if (typeof nativeBridge.setPlayerVisibility === 'function') {
@@ -636,6 +669,17 @@
         }
         try {
           const rect = playerBox.getBoundingClientRect();
+          if (rect.width < 2 || rect.height < 2) {
+            if (lastSentBoundsKey !== 'hidden') {
+              lastSentBoundsKey = 'hidden';
+              try {
+                if (typeof nativeBridge.setPlayerVisibility === 'function') {
+                  nativeBridge.setPlayerVisibility(false);
+                }
+              } catch (_) {}
+            }
+            return;
+          }
           const vw = window.innerWidth || 1;
           const vh = window.innerHeight || 1;
           const isFs = Boolean(
@@ -745,8 +789,7 @@
 
       window.__activateNativeExoFallback = function () {
         usingNativeExoFallback = true;
-        lastSentBoundsKey = '';
-        nativeSyncAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        resetNativeMirrorState();
         document.documentElement.classList.add('native-exo-fallback');
         document.body.classList.add('native-exo-fallback');
         try {
@@ -833,9 +876,6 @@
           syncNativePlayerBounds();
           try { nativeBridge.setBoost(getAudioBoost()); } catch (e) { diag.logWarn('native.setBoost', e); }
           scheduleNativeSyncTick(true);
-          if (deps.autoPlayToggle.checked && getCues().length > 0) {
-            videoEl.play();
-          }
         } catch (e) {
           diag.logWarn('native.activateFallback', e);
         }
@@ -844,9 +884,17 @@
 
     function setupPlayer(file) {
       const newSig = getFileSignature(file);
-      if (file && videoEl.dataset.fileSig !== newSig) {
+      const isNewMedia = Boolean(file && videoEl.dataset.fileSig !== newSig);
+      if (isNewMedia) {
         lastVideoWidth = 0;
         lastVideoHeight = 0;
+        lastTimeLabel = '';
+        lastSeekPct = -1;
+        if (seekBar) {
+          seekBar.value = 0;
+          seekBar.style.setProperty('--progress', '0%');
+        }
+        if (timeText) timeText.textContent = '0:00 / 0:00';
         playerBox.style.width = '';
         playerBox.style.height = '';
         playerBox.style.aspectRatio = '';
@@ -858,9 +906,20 @@
             clearTimeout(nativeSyncTimer);
             nativeSyncTimer = null;
           }
+          pauseNativeIfActive();
           // Удаляем monkey-patch свойства с <video>, чтобы обычные файлы играли нативно в WebView
           bridgeMod.deactivateNativeExoFallback(videoEl);
         }
+        try { videoEl.pause(); } catch (_) {}
+        if (mediaObjectURL) {
+          URL.revokeObjectURL(mediaObjectURL);
+          mediaObjectURL = null;
+        }
+        try {
+          videoEl.removeAttribute('src');
+          videoEl.load();
+        } catch (_) {}
+
         document.documentElement.classList.remove('native-exo-fallback');
         document.body.classList.remove('native-exo-fallback');
         const b = bridgeMod.getBridge();
@@ -868,6 +927,12 @@
           try { b.setPlayerVisibility(false); } catch (e) { diag.logWarn('native.setVisibility', e); }
         }
         videoEl.poster = TRANSPARENT_POSTER;
+      }
+
+      playerBox.style.display = 'flex';
+      playerActive = true;
+
+      if (isNewMedia) {
         if (file.isExternalMedia) {
           try {
             if (window.__activateNativeExoFallback) window.__activateNativeExoFallback();
@@ -875,7 +940,6 @@
             diag.logWarn('player.externalFallback', e);
           }
         } else {
-          if (mediaObjectURL) URL.revokeObjectURL(mediaObjectURL);
           mediaObjectURL = URL.createObjectURL(file);
           videoEl.src = mediaObjectURL + '#t=0.1';
           setTimeout(applyRealVideoPreviewPoster, 200);
@@ -883,9 +947,7 @@
         videoEl.dataset.fileSig = newSig;
       }
 
-      playerBox.style.display = 'flex';
       videoEl.playbackRate = parseFloat(speedSlider.value) || 1;
-      playerActive = true;
       syncPlayerAspectRatio(videoEl.videoWidth, videoEl.videoHeight);
       if (usingNativeExoFallback) {
         if (window.__syncNativePlayerBounds) {
@@ -910,6 +972,79 @@
       updateOverlayGeometry();
       updateSubtitleFrame();
       scheduleAudioTracksRefresh(200);
+
+      if (isNewMedia && deps.autoPlayToggle && deps.autoPlayToggle.checked && getCues().length > 0) {
+        try {
+          const playRet = videoEl.play();
+          if (playRet && typeof playRet.catch === 'function') playRet.catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function deactivatePlayer() {
+      stopRenderLoop();
+      clearTimeout(hideControlsTimer);
+      if (settingsMenu) settingsMenu.classList.remove('show');
+      if (settingsBtn) settingsBtn.classList.remove('open');
+      if (subMenu) subMenu.classList.remove('show');
+      if (document.body.classList.contains('player-fullscreen-open') || document.fullscreenElement || document.webkitFullscreenElement) {
+        exitFullscreenPlayer();
+      }
+      if (usingNativeExoFallback) {
+        usingNativeExoFallback = false;
+        if (nativeSyncTimer) {
+          clearTimeout(nativeSyncTimer);
+          nativeSyncTimer = null;
+        }
+        pauseNativeIfActive();
+        bridgeMod.deactivateNativeExoFallback(videoEl);
+      }
+      try { videoEl.pause(); } catch (_) {}
+      if (mediaObjectURL) {
+        URL.revokeObjectURL(mediaObjectURL);
+        mediaObjectURL = null;
+      }
+      try {
+        videoEl.removeAttribute('src');
+        videoEl.load();
+      } catch (_) {}
+      delete videoEl.dataset.fileSig;
+      lastVideoWidth = 0;
+      lastVideoHeight = 0;
+      playerActive = false;
+      playerBox.style.display = 'none';
+      playerBox.style.width = '';
+      playerBox.style.height = '';
+      playerBox.style.aspectRatio = '';
+      playerBox.style.removeProperty('--video-ar');
+      document.documentElement.classList.remove('native-exo-fallback');
+      document.body.classList.remove('native-exo-fallback');
+      const b = bridgeMod.getBridge();
+      if (b && typeof b.setPlayerVisibility === 'function') {
+        try { b.setPlayerVisibility(false); } catch (e) { diag.logWarn('native.hide', e); }
+      }
+      if (seekBar) {
+        seekBar.value = 0;
+        seekBar.style.setProperty('--progress', '0%');
+      }
+      if (timeText) timeText.textContent = '0:00 / 0:00';
+      lastTimeLabel = '';
+      lastSeekPct = -1;
+      wordSpans = [];
+      currentCueIdx = -2;
+      lastValidCue = null;
+      currentOrigLine = '';
+      boxVisible = false;
+      document.body?.classList.remove('player-playing');
+      subtitleEl.innerHTML = '';
+      subtitleEl.style.opacity = '0';
+      if (secondarySubtitleEl) {
+        secondarySubtitleEl.innerHTML = '';
+        secondarySubtitleEl.style.opacity = '0';
+        secondarySubtitleEl.classList.remove('has-dual-text');
+      }
+      if (overlayEl) overlayEl.classList.remove('has-secondary');
+      releaseWakeLock();
     }
 
     function enterFullscreenPlayer() {
@@ -1110,10 +1245,13 @@
     window.addEventListener('orientationchange', () => setTimeout(() => syncPlayerAspectRatio(), 160));
     document.addEventListener('fullscreenchange', () => setTimeout(() => syncPlayerAspectRatio(), 80));
     if (window.ResizeObserver) {
-      new ResizeObserver(() => {
+      const ro = new ResizeObserver(() => {
         updateOverlayGeometry();
         if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
-      }).observe(playerBox);
+      });
+      ro.observe(playerBox);
+      const topSecEl = document.getElementById('appTopSection');
+      if (topSecEl) ro.observe(topSecEl);
     }
     bottomEl.addEventListener('input', updateOverlayGeometry);
 
@@ -1126,6 +1264,18 @@
       if (willShow) positionPlayerSettingsMenu();
       showControls();
     });
+
+    if (playerStyleBtn) {
+      playerStyleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        settingsMenu.classList.remove('show');
+        settingsBtn.classList.remove('open');
+        if (subMenu) subMenu.classList.remove('show');
+        if (typeof onOpenStyleSettings === 'function') {
+          onOpenStyleSettings();
+        }
+      });
+    }
 
     if (subMenuBtn && subMenu) {
       subMenuBtn.addEventListener('click', (e) => {
@@ -1276,6 +1426,9 @@
 
     return {
       setupPlayer,
+      deactivatePlayer,
+      syncPlayerAspectRatio,
+      syncSubPrefs,
       updateOverlayGeometry,
       updateSubtitleFrame,
       syncTimeUI,
