@@ -77,7 +77,7 @@ class AudioChunkExtractor(
         val sem = chunkPermits ?: return isSessionActive(sessionId)
         while (isSessionActive(sessionId)) {
             try {
-                if (sem.tryAcquire(250, TimeUnit.MILLISECONDS)) {
+                if (sem.tryAcquire(60, TimeUnit.MILLISECONDS)) {
                     if (isSessionActive(sessionId)) return true
                     sem.release()
                     return false
@@ -87,6 +87,21 @@ class AudioChunkExtractor(
             }
         }
         return false
+    }
+
+    private fun sanitizeCodecPtsSec(
+        ptsUs: Long,
+        clockSec: Double,
+        lastValidPtsSec: Double,
+        rejectZeroAfterSeek: Boolean,
+        minFloorSec: Double
+    ): Double {
+        if (ptsUs < 0L) return -1.0
+        val candidate = ptsUs.toDouble() / 1_000_000.0
+        if (rejectZeroAfterSeek && candidate < 0.05 && minFloorSec > 1.0) return -1.0
+        if (lastValidPtsSec >= 0.0 && candidate < lastValidPtsSec - 0.5) return -1.0
+        if (kotlin.math.abs(candidate - clockSec) > 3.0) return -1.0
+        return candidate
     }
 
     private fun releaseAllChunkPermits() {
@@ -105,7 +120,7 @@ class AudioChunkExtractor(
         val sessionId = activeSessionId.incrementAndGet()
         cancelRequested.set(false)
         stopActiveWorkersOnly()
-        chunkPermits = Semaphore(if (batchMode) 6 else 12)
+        chunkPermits = Semaphore(if (batchMode) 10 else 14)
         extractionRunning = true
 
         // Механизм 1.0.24 ("All at once"): 12 кГц моно, нарезка по 5 минут (300 с) с перекрытием 6 с
@@ -578,6 +593,7 @@ class AudioChunkExtractor(
                 var reachedWindowEnd = false
                 var currentBufStartSec = -1.0
                 var currentBufOutIdx = 0
+                var lastValidPtsSec = -1.0
 
                 fun flushIo() {
                     if (ioUsed > 0) {
@@ -589,10 +605,13 @@ class AudioChunkExtractor(
 
                 fun pushWindowSample(sample: Short) {
                     if (reachedWindowEnd) return
+                    val clockSec = seekLandedSec + (droppedPreSamples + writtenSamples).toDouble() / targetSampleRate.toDouble()
                     val sampleTimeSec = if (currentBufStartSec >= 0.0) {
-                        currentBufStartSec + currentBufOutIdx.toDouble() / targetSampleRate.toDouble()
+                        val ptsSample = currentBufStartSec + currentBufOutIdx.toDouble() / targetSampleRate.toDouble()
+                        lastValidPtsSec = ptsSample
+                        ptsSample
                     } else {
-                        seekLandedSec + (droppedPreSamples + writtenSamples).toDouble() / targetSampleRate.toDouble()
+                        clockSec
                     }
                     currentBufOutIdx++
                     if (winIndex > 0 && sampleTimeSec < skipUntilSec) {
@@ -669,11 +688,14 @@ class AudioChunkExtractor(
                         } else if (outIndex >= 0) {
                             val outBuf = localCodec.getOutputBuffer(outIndex)
                             if (outBuf != null && bufferInfo.size > 0 && !reachedWindowEnd) {
-                                currentBufStartSec = if (bufferInfo.presentationTimeUs >= 0L) {
-                                    bufferInfo.presentationTimeUs.toDouble() / 1_000_000.0
-                                } else {
-                                    -1.0
-                                }
+                                val clockSec = seekLandedSec + (droppedPreSamples + writtenSamples).toDouble() / targetSampleRate.toDouble()
+                                currentBufStartSec = sanitizeCodecPtsSec(
+                                    ptsUs = bufferInfo.presentationTimeUs,
+                                    clockSec = clockSec,
+                                    lastValidPtsSec = lastValidPtsSec,
+                                    rejectZeroAfterSeek = winIndex > 0,
+                                    minFloorSec = skipUntilSec
+                                )
                                 currentBufOutIdx = 0
                                 outBuf.position(bufferInfo.offset)
                                 outBuf.limit(bufferInfo.offset + bufferInfo.size)
@@ -711,6 +733,9 @@ class AudioChunkExtractor(
 
             RandomAccessFile(outFile, "rw").use { raf ->
                 WavChunkWriter.writeWavHeader(raf, pcmBytes, targetSampleRate, 1)
+            }
+            if (winIndex > 0 && actualChunkStartSec < skipUntilSec - 1.0) {
+                actualChunkStartSec = skipUntilSec
             }
             val durationSec = (pcmBytes / 2).toDouble() / targetSampleRate.toDouble()
             val endSec = actualChunkStartSec + durationSec
@@ -848,6 +873,7 @@ class AudioChunkExtractor(
         var currentChunkStartSec = baseStartSec
         var currentChunkPtsAnchored = false
         var lastEmittedSamplePtsSec = baseStartSec
+        var lastValidLinearPtsSec = -1.0
         var currentBufStartSec = -1.0
         var currentBufOutIdx = 0
         var chunkPeak = 0
@@ -966,10 +992,13 @@ class AudioChunkExtractor(
         }
 
         fun pushMonoSample(sample: Short) {
+            val clockSec = baseStartSec + totalWrittenMonoSamples.toDouble() / targetSampleRate.toDouble()
             val samplePts = if (currentBufStartSec >= 0.0) {
-                currentBufStartSec + currentBufOutIdx.toDouble() / targetSampleRate.toDouble()
+                val pts = currentBufStartSec + currentBufOutIdx.toDouble() / targetSampleRate.toDouble()
+                lastValidLinearPtsSec = pts
+                pts
             } else {
-                baseStartSec + totalWrittenMonoSamples.toDouble() / targetSampleRate.toDouble()
+                clockSec
             }
             currentBufOutIdx++
             if (totalWrittenMonoSamples == 0L && currentBufStartSec >= 0.0) {
@@ -1053,11 +1082,14 @@ class AudioChunkExtractor(
                     } else if (outIndex >= 0) {
                         val outBuf = codec.getOutputBuffer(outIndex)
                         if (outBuf != null && bufferInfo.size > 0) {
-                            currentBufStartSec = if (bufferInfo.presentationTimeUs >= 0L) {
-                                bufferInfo.presentationTimeUs.toDouble() / 1_000_000.0
-                            } else {
-                                -1.0
-                            }
+                            val clockSec = baseStartSec + totalWrittenMonoSamples.toDouble() / targetSampleRate.toDouble()
+                            currentBufStartSec = sanitizeCodecPtsSec(
+                                ptsUs = bufferInfo.presentationTimeUs,
+                                clockSec = clockSec,
+                                lastValidPtsSec = lastValidLinearPtsSec,
+                                rejectZeroAfterSeek = baseStartSec > 1.0,
+                                minFloorSec = baseStartSec
+                            )
                             currentBufOutIdx = 0
                             outBuf.position(bufferInfo.offset)
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)

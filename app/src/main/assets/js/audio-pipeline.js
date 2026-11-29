@@ -87,11 +87,12 @@
     let nextChunkToStream = 0;
     let nextLiveChunk = 0;
     let nextLiveOrigChunk = 0;
+    let highestChunkIdx = -1;
     let streamContextLines = [];
     let livePlayerStarted = false;
     let lastLivePublishedCount = 0;
 
-    function flushLiveOriginalCues() {
+    function flushLiveOriginalCues(drainAll = false) {
       if (isBatchMode || signal.aborted || typeof onLiveOriginalCues !== 'function') return;
       let changed = false;
       while (liveOriginalChunkMap.has(nextLiveOrigChunk)) {
@@ -102,6 +103,18 @@
           liveOriginalCues.push(...arr);
           changed = true;
         }
+      }
+      if (drainAll && liveOriginalChunkMap.size > 0) {
+        const remKeys = Array.from(liveOriginalChunkMap.keys()).sort((a, b) => a - b);
+        for (const k of remKeys) {
+          const arr = liveOriginalChunkMap.get(k);
+          liveOriginalChunkMap.delete(k);
+          if (arr && arr.length) {
+            liveOriginalCues.push(...arr);
+            changed = true;
+          }
+        }
+        nextLiveOrigChunk = Math.max(nextLiveOrigChunk, highestChunkIdx + 1);
       }
       if (changed) onLiveOriginalCues(liveOriginalCues.slice());
     }
@@ -122,7 +135,7 @@
       return cSegs.length > 0 ? subtitlesMod.buildCues(cSegs, cWords, smartSplitEnabled) : [];
     }
 
-    function flushLiveCues() {
+    function flushLiveCues(drainAll = false) {
       if (isBatchMode || signal.aborted) return;
       if (targetLang && !streamingTranslate) return;
       while (liveChunkCuesMap.has(nextLiveChunk)) {
@@ -130,6 +143,15 @@
         liveChunkCuesMap.delete(nextLiveChunk);
         nextLiveChunk++;
         if (arr && arr.length) liveCues.push(...arr);
+      }
+      if (drainAll && liveChunkCuesMap.size > 0) {
+        const remKeys = Array.from(liveChunkCuesMap.keys()).sort((a, b) => a - b);
+        for (const k of remKeys) {
+          const arr = liveChunkCuesMap.get(k);
+          liveChunkCuesMap.delete(k);
+          if (arr && arr.length) liveCues.push(...arr);
+        }
+        nextLiveChunk = Math.max(nextLiveChunk, highestChunkIdx + 1);
       }
       if (liveCues.length === lastLivePublishedCount) return;
       lastLivePublishedCount = liveCues.length;
@@ -139,6 +161,33 @@
       onLivePublish(file, isFirstStart);
     }
 
+    function translateChunkCues(cIdx, chunkItem) {
+      const chunkCues = sliceChunkToCues(chunkItem);
+      if (!isBatchMode) {
+        liveChunkCuesMap.set(cIdx, chunkCues);
+        if (chunkCues.length > 0 && typeof onLiveOriginalCues === 'function') {
+          liveOriginalChunkMap.set(cIdx, subtitlesMod.cloneCues(chunkCues));
+          flushLiveOriginalCues();
+        }
+      }
+      if (chunkCues.length > 0) {
+        const prevCtx = streamContextLines.slice(-2);
+        streamContextLines = chunkCues.map((c) => c.text);
+        const p = groqMod.translateCuesDirect(chunkCues, prevCtx, targetLang, signal, groqCtx).then((failedCount) => {
+          if (signal.aborted) return failedCount;
+          if (failedCount < chunkCues.length) {
+            pipelineTranslatedCuesMap.set(cIdx, chunkCues);
+          }
+          onStreamTranslated();
+          flushLiveCues();
+          return failedCount;
+        });
+        streamTranslationPromises.push(p);
+      } else {
+        flushLiveCues();
+      }
+    }
+
     function checkAndTriggerStreamTranslations() {
       if (!streamingTranslate) return;
       while (completedChunkMap.has(nextChunkToStream)) {
@@ -146,33 +195,13 @@
         const chunkItem = completedChunkMap.get(cIdx);
         completedChunkMap.delete(cIdx);
         nextChunkToStream++;
-
-        const chunkCues = sliceChunkToCues(chunkItem);
-        if (!isBatchMode) {
-          liveChunkCuesMap.set(cIdx, chunkCues);
-          if (chunkCues.length > 0 && typeof onLiveOriginalCues === 'function') {
-            liveOriginalChunkMap.set(cIdx, subtitlesMod.cloneCues(chunkCues));
-            flushLiveOriginalCues();
-          }
-        }
-        if (chunkCues.length > 0) {
-          const prevCtx = streamContextLines.slice(-2);
-          streamContextLines = chunkCues.map((c) => c.text);
-          const p = groqMod.translateCuesDirect(chunkCues, prevCtx, targetLang, signal, groqCtx).then((res) => {
-            if (signal.aborted) return res;
-            pipelineTranslatedCuesMap.set(cIdx, chunkCues);
-            onStreamTranslated();
-            flushLiveCues();
-            return res;
-          });
-          streamTranslationPromises.push(p);
-        } else {
-          flushLiveCues();
-        }
+        translateChunkCues(cIdx, chunkItem);
       }
     }
 
     function handleCompletedChunk(chunkIdx, chunkItem) {
+      if (chunkIdx > highestChunkIdx) highestChunkIdx = chunkIdx;
+      if (isBatchMode && !streamingTranslate) return;
       completedChunkMap.set(chunkIdx, chunkItem);
       checkAndTriggerStreamTranslations();
       if (!isBatchMode && !streamingTranslate) {
@@ -183,12 +212,23 @@
 
     async function awaitPendingTranslations(statusEl) {
       checkAndTriggerStreamTranslations();
+      if (streamingTranslate && completedChunkMap.size > 0) {
+        const skippedKeys = Array.from(completedChunkMap.keys()).sort((a, b) => a - b);
+        for (const cIdx of skippedKeys) {
+          const chunkItem = completedChunkMap.get(cIdx);
+          completedChunkMap.delete(cIdx);
+          translateChunkCues(cIdx, chunkItem);
+        }
+        nextChunkToStream = Math.max(nextChunkToStream, highestChunkIdx + 1);
+      }
       if (streamingTranslate && streamTranslationPromises.length > 0) {
         const msg = typeof t === 'function' ? t('status.streamTranslating') : '⚡ Streaming translation of final chunks...';
         if (typeof setStatus === 'function') setStatus(msg);
         else if (statusEl) statusEl.innerText = msg;
         await Promise.all(streamTranslationPromises);
       }
+      flushLiveCues(true);
+      flushLiveOriginalCues(true);
     }
 
     return {
@@ -257,7 +297,8 @@
       }
     };
 
-    const getBatchConcurrency = () => Math.min(12, Math.max(BATCH_1024_CONCURRENCY, Math.max(1, getApiKeys().length) * BATCH_1024_CONCURRENCY));
+    const getBatchConcurrency = () => Math.min(10, Math.max(BATCH_1024_CONCURRENCY, Math.max(1, getApiKeys().length) * 3));
+    const getTranslateConcurrency = () => Math.min(10, Math.max(3, Math.max(1, getApiKeys().length) * 3));
 
     let streamTranslatedChunks = 0;
     let updateStreamProgress = () => {};
@@ -323,6 +364,9 @@
       setActiveAbortCtrl(myAbortCtrl);
       const signal = myAbortCtrl.signal;
       beginProgress();
+      if (typeof requestWakeLock === 'function') {
+        try { await requestWakeLock(); } catch (_) {}
+      }
       streamTranslatedChunks = 0;
       updateStreamProgress = () => {};
 
@@ -373,7 +417,31 @@
       if (typeof setLiveOriginalCues === 'function') setLiveOriginalCues([]);
       let totalChunks = 0;
       const pipelineTranslatedCuesMap = new Map();
+      const chunkIndicesWithSpeech = new Set();
       const smartSplitEnabled = Boolean(smartSplitToggleEl && smartSplitToggleEl.checked);
+      let lastPartialSaveAt = 0;
+      let partialSavedCount = 0;
+      const maybeSavePartialChunks = (completedChunksObj) => {
+        if (isBatchMode || startFromSec !== 0 || generationDoneForHistory || signal.aborted) return;
+        partialSavedCount++;
+        const now = Date.now();
+        if (partialSavedCount > 1 && (partialSavedCount % 3 !== 0) && (now - lastPartialSaveAt < 6000)) {
+          return;
+        }
+        lastPartialSaveAt = now;
+        storageMod.saveProjectToHistory({
+          fileSig,
+          fileName: file.name,
+          fileSize: file.size,
+          fileUri: file.uri || (bridge && typeof bridge.getStoredMediaUri === 'function' ? bridge.getStoredMediaUri() : '') || '',
+          fileMime: file.type || '',
+          isStream: Boolean(file.isStream),
+          updatedAt: now,
+          model,
+          isComplete: false,
+          partialChunks: { ...completedChunksObj }
+        });
+      };
       const groqCtx = {
         keyPool,
         t,
@@ -450,10 +518,11 @@
               (typeof bridge.readChunkBase64 === 'function' || typeof fetch === 'function') &&
               bridge.hasNativeVideo()
             );
-            // На Android для сжатия/нарезки всегда идём через потоковый нативный MediaExtractor (без загрузки всего файла в RAM WebView)
-            const preferNativeFirst = canUseNativeExtractor;
+            // В точном режиме 1.0.24 (All at once) для локальных файлов сначала идёт WebAudio 12 кГц (или прямой upload),
+            // а нативный MediaExtractor подключается при внешних URI/потоках, в Progressive или при откате кодека.
+            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || (!isBatchMode && !isLocalModel));
 
-            const streamingTranslate = !isLocalModel && Boolean(targetLang && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
+            const streamingTranslate = !isBatchMode && !isLocalModel && Boolean(targetLang && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
             const livePipeline = createLivePipeline({
               file,
               isBatchMode: isBatchMode || isLocalModel,
@@ -644,20 +713,8 @@
                   segments: resItem.segments,
                   words: resItem.words
                 };
-                if (!isBatchMode && startFromSec === 0 && !generationDoneForHistory && !signal.aborted) {
-                  storageMod.saveProjectToHistory({
-                    fileSig,
-                    fileName: file.name,
-                    fileSize: file.size,
-                    fileUri: file.uri || (bridge && typeof bridge.getStoredMediaUri === 'function' ? bridge.getStoredMediaUri() : '') || '',
-                    fileMime: file.type || '',
-                    isStream: Boolean(file.isStream),
-                    updatedAt: Date.now(),
-                    model,
-                    isComplete: false,
-                    partialChunks: { ...completedChunksObj }
-                  });
-                }
+                if (resItem.segments.length > 0) chunkIndicesWithSpeech.add(chunkObj.index);
+                maybeSavePartialChunks(completedChunksObj);
 
                 nativeOrderedResults[chunkObj.index] = resItem;
                 livePipeline.handleCompletedChunk(chunkObj.index, resItem);
@@ -835,20 +892,8 @@
                         segments: chunkItem.segments,
                         words: chunkItem.words
                       };
-                      if (startFromSec === 0 && !generationDoneForHistory && !signal.aborted) {
-                        storageMod.saveProjectToHistory({
-                          fileSig,
-                          fileName: file.name,
-                          fileSize: file.size,
-                          fileUri: file.uri || (bridge && typeof bridge.getStoredMediaUri === 'function' ? bridge.getStoredMediaUri() : '') || '',
-                          fileMime: file.type || '',
-                          isStream: Boolean(file.isStream),
-                          updatedAt: Date.now(),
-                          model,
-                          isComplete: false,
-                          partialChunks: { ...completedChunksObj }
-                        });
-                      }
+                      if (chunkItem.segments.length > 0) chunkIndicesWithSpeech.add(task.index);
+                      maybeSavePartialChunks(completedChunksObj);
                       livePipeline.handleCompletedChunk(task.index, chunkItem);
                     }
 
@@ -890,25 +935,37 @@
         } else if (latestCached.translations[targetLang]) {
           setCues(subtitlesMod.cloneCues(latestCached.translations[targetLang]));
         } else if (pipelineTranslatedCuesMap.size > 0) {
+          const expectedCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
           const streamedCues = [];
-          for (let i = 0; i < (totalChunks || 0); i++) {
-            const chCues = pipelineTranslatedCuesMap.get(i);
+          const sortedKeys = Array.from(pipelineTranslatedCuesMap.keys()).sort((a, b) => a - b);
+          for (const k of sortedKeys) {
+            const chCues = pipelineTranslatedCuesMap.get(k);
             if (chCues && chCues.length) streamedCues.push(...chCues);
           }
+          streamedCues.sort((a, b) => a.start - b.start);
+          for (let i = 0; i < streamedCues.length - 1; i++) {
+            if (streamedCues[i].end > streamedCues[i + 1].start) {
+              streamedCues[i].end = Math.max(streamedCues[i].start + 0.03, streamedCues[i + 1].start - 0.001);
+            }
+          }
+          const allStreamChunksTranslated = chunkIndicesWithSpeech.size > 0
+            ? Array.from(chunkIndicesWithSpeech).every((idx) => pipelineTranslatedCuesMap.has(idx))
+            : sortedKeys.length > 0;
           pipelineTranslatedCuesMap.clear();
-          const translateConcurrency = isBatchMode ? getBatchConcurrency() : 10;
-          if (streamedCues.length > 0) {
+          const translateConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
+          if (streamedCues.length > 0 && allStreamChunksTranslated && streamedCues.length >= Math.max(1, Math.floor(expectedCues.length * 0.9))) {
             setCues(streamedCues);
             latestCached.translations[targetLang] = subtitlesMod.cloneCues(streamedCues);
           } else {
-            const freshCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
-            const failed = await groqMod.translateSegments(freshCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
+            const failed = await groqMod.translateSegments(expectedCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
             if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });
-            latestCached.translations[targetLang] = subtitlesMod.cloneCues(freshCues);
-            setCues(freshCues);
+            if (failed < expectedCues.length) {
+              latestCached.translations[targetLang] = subtitlesMod.cloneCues(expectedCues);
+            }
+            setCues(expectedCues);
           }
         } else {
-          const translateConcurrency = isBatchMode ? getBatchConcurrency() : 10;
+          const translateConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
           const freshCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
           const failed = await groqMod.translateSegments(freshCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
           if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });

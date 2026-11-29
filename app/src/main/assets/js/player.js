@@ -66,6 +66,9 @@
     let boxVisible = null;
     let secBoxVisible = null;
     let playerActive = false;
+    let lastCuesRef = null;
+    let lastCuesLen = -1;
+    let overlayGeoRetryScheduled = false;
     let lastVideoWidth = 0;
     let lastVideoHeight = 0;
     let usingNativeExoFallback = false;
@@ -253,27 +256,37 @@
       return spans;
     }
 
-    function rebuildCueDOM(cue, origCue) {
-      subtitleEl.innerHTML = '';
+    function rebuildCueDOM(cue, origCue, mainCueSame = false) {
+      if (!mainCueSame) {
+        subtitleEl.innerHTML = '';
+        wordSpans = [];
+        boxVisible = false;
+        subtitleEl.style.opacity = '0';
+      } else {
+        const oldDualOrig = subtitleEl.querySelector('.sub-dual-orig');
+        if (oldDualOrig) oldDualOrig.remove();
+      }
       if (secondarySubtitleEl) {
         secondarySubtitleEl.innerHTML = '';
         secondarySubtitleEl.style.opacity = '0';
         secondarySubtitleEl.classList.remove('has-dual-text');
       }
       if (overlayEl) overlayEl.classList.remove('has-secondary');
-      wordSpans = [];
       secondaryWordSpans = [];
       currentSecondaryCue = null;
-      boxVisible = false;
       secBoxVisible = false;
-      subtitleEl.style.opacity = '0';
       if (!cue) return;
 
-      const mainWrap = document.createElement('div');
-      mainWrap.className = 'sub-main-line';
       const tappable = typeof onWordTap === 'function';
-      wordSpans = buildWordSpansInto(mainWrap, cue.words || [], tappable);
-      subtitleEl.appendChild(mainWrap);
+      if (!mainCueSame) {
+        const mainWrap = document.createElement('div');
+        mainWrap.className = 'sub-main-line';
+        const cueWords = (Array.isArray(cue.words) && cue.words.length)
+          ? cue.words
+          : (cue.text ? [{ word: cue.text, start: cue.start, end: cue.end }] : []);
+        wordSpans = buildWordSpansInto(mainWrap, cueWords, tappable);
+        subtitleEl.appendChild(mainWrap);
+      }
 
       const origText = origCue && typeof origCue === 'object'
         ? String(origCue.text || '').trim()
@@ -312,6 +325,12 @@
       const cues = getCues();
       if (!playerActive || !cues.length) return;
 
+      if (cues !== lastCuesRef || cues.length !== lastCuesLen) {
+        lastCuesRef = cues;
+        lastCuesLen = cues.length;
+        currentCueIdx = -2;
+      }
+
       const t = videoEl.currentTime;
       const offsetSec = cachedOffsetSec;
       const holdSec = cachedHoldSec;
@@ -334,11 +353,13 @@
 
       const origKey = origCue ? `${origCue.start}_${origCue.text || ''}` : '';
       const mode = cachedWordMode;
+      const prevCueIdx = currentCueIdx;
       const cueChanged = idx !== currentCueIdx || origKey !== currentOrigLine;
       if (cueChanged) {
+        const mainCueSame = idx >= 0 && idx === prevCueIdx;
         currentCueIdx = idx;
         currentOrigLine = origKey;
-        rebuildCueDOM(idx >= 0 ? cues[idx] : null, origCue);
+        rebuildCueDOM(idx >= 0 ? cues[idx] : null, origCue, mainCueSame);
       }
       if (idx < 0) return;
 
@@ -368,6 +389,13 @@
             else span.classList.remove('spoken');
           }
         }
+        // Если реплика уже активна по времени, но первое слово слегка опережает t из-за offset/jitter, показываем его сразу
+        if (mode === 'hidden' && !anyMainSpoken && wordSpans.length > 0 && t >= Math.max(0, cue.start + offsetSec) - 0.05) {
+          const firstSpan = wordSpans[0];
+          firstSpan.dataset.state = 'v';
+          firstSpan.classList.add('spoken');
+          anyMainSpoken = true;
+        }
 
         const secWords = (currentSecondaryCue && currentSecondaryCue.words) ? currentSecondaryCue.words : [];
         for (let i = 0; i < secWords.length; i++) {
@@ -384,6 +412,12 @@
             if (spoken) span.classList.add('spoken');
             else span.classList.remove('spoken');
           }
+        }
+        if (mode === 'hidden' && anyMainSpoken && currentSecondaryCue && !anySecSpoken && secondaryWordSpans.length > 0) {
+          const firstSecSpan = secondaryWordSpans[0];
+          firstSecSpan.dataset.state = 'v';
+          firstSecSpan.classList.add('spoken');
+          anySecSpoken = true;
         }
       }
 
@@ -506,7 +540,16 @@
     function updateOverlayGeometry() {
       const cw = playerBox.clientWidth;
       const ch = playerBox.clientHeight;
-      if (!cw || !ch) return;
+      if (!cw || !ch) {
+        if (playerActive && !overlayGeoRetryScheduled) {
+          overlayGeoRetryScheduled = true;
+          requestAnimationFrame(() => {
+            overlayGeoRetryScheduled = false;
+            updateOverlayGeometry();
+          });
+        }
+        return;
+      }
 
       const vw = videoEl.videoWidth || lastVideoWidth || cw;
       const vh = videoEl.videoHeight || lastVideoHeight || ch;
@@ -846,9 +889,15 @@
             updateOverlayGeometry();
             videoEl.dispatchEvent(new Event('loadedmetadata'));
           }
-          if (Date.now() - lastUserPlayActionAt >= 320 && Boolean(isPlaying) === nativePaused) {
-            nativePaused = !isPlaying;
-            videoEl.dispatchEvent(new Event(isPlaying ? 'play' : 'pause'));
+          const wantPlaying = Boolean(isPlaying);
+          if (wantPlaying === nativePaused) {
+            if (wantPlaying || Date.now() - lastUserPlayActionAt >= 320) {
+              nativePaused = !wantPlaying;
+              videoEl.dispatchEvent(new Event(wantPlaying ? 'play' : 'pause'));
+            }
+          }
+          if (!nativePaused && !rafId) {
+            startRenderLoop();
           }
           syncTimeUI();
           updateSubtitleFrame();
@@ -1225,7 +1274,18 @@
     window.__onNativeAudioTracksUpdated = () => scheduleAudioTracksRefresh(120);
 
     videoEl.addEventListener('play', updatePlayState);
+    videoEl.addEventListener('playing', updatePlayState);
     videoEl.addEventListener('pause', updatePlayState);
+    videoEl.addEventListener('canplay', () => {
+      updateOverlayGeometry();
+      updateSubtitleFrame();
+    });
+    videoEl.addEventListener('timeupdate', () => {
+      if (!playerActive) return;
+      if (!videoEl.paused && !rafId) startRenderLoop();
+      updateSubtitleFrame();
+      syncTimeUI();
+    });
     videoEl.addEventListener('loadedmetadata', () => {
       syncTimeUI();
       syncPlayerAspectRatio(videoEl.videoWidth, videoEl.videoHeight);
@@ -1529,6 +1589,8 @@
         wordSpans = [];
         secondaryWordSpans = [];
         currentCueIdx = -2;
+        lastCuesRef = null;
+        lastCuesLen = -1;
         lastValidCue = null;
         currentOrigLine = '';
         currentSecondaryCue = null;

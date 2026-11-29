@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import groqApi from '../app/src/main/assets/js/groq-api.js';
 
-const { KeyPool, runWithConcurrency, normalizeWavBlob, fetchGroqWithRotation, sendToGroq } = groqApi;
+const { KeyPool, runWithConcurrency, normalizeWavBlob, fetchGroqWithRotation, sendToGroq, translateCuesDirect } = groqApi;
 
 function makePcmWavBlob(amplitude, sampleRate = 16000, samplesCount = 400) {
   const buf = new ArrayBuffer(44 + samplesCount * 2);
@@ -201,6 +201,43 @@ test('sendToGroq skips normalizeWavBlob when chunkPeak >= 3500', async () => {
       chunkPeak: 120
     });
     assert.equal(arrayBufferReads, 1, 'normalizeWavBlob should run when chunkPeak is low');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateCuesDirect splits oversized batches (> 60 cues) into 50-line sub-batches', async () => {
+  const originalFetch = globalThis.fetch;
+  const requestSizes = [];
+  globalThis.fetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    const parsedUser = JSON.parse(body.messages[1].content);
+    const items = parsedUser.items || [];
+    requestSizes.push(items.length);
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            items: items.map((it) => ({ id: it.id, text: 'TR_' + it.text }))
+          })
+        }
+      }]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = Array.from({ length: 75 }, (_, i) => ({
+      start: i,
+      end: i + 0.8,
+      text: `Line ${i}`,
+      words: [{ word: `Line`, start: i, end: i + 0.4 }, { word: `${i}`, start: i + 0.4, end: i + 0.8 }]
+    }));
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
+    assert.equal(failed, 0);
+    assert.deepEqual(requestSizes, [50, 25]);
+    assert.equal(cues[0].text, 'TR_Line 0');
+    assert.equal(cues[74].text, 'TR_Line 74');
   } finally {
     globalThis.fetch = originalFetch;
   }

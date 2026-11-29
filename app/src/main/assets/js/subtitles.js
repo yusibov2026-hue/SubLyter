@@ -206,7 +206,7 @@
       }
       let hasPause = false;
       for (let idx = 0; idx < words.length - 1; idx++) {
-        if ((words[idx + 1].start - words[idx].end) >= 0.35) {
+        if ((words[idx + 1].start - words[idx].end) >= 0.75) {
           hasPause = true;
           break;
         }
@@ -229,8 +229,8 @@
         const hasSoftPunct = /[,;:—–-]$/.test(w.word);
 
         const shouldSplit = !isLast && (
-          (gap >= 0.75 && currentWords.length >= 1 && remaining >= 1) ||
-          (gap >= 0.35 && currentWords.length >= 2 && remaining >= 2) ||
+          (gap >= 1.2 && currentWords.length >= 1 && remaining >= 1) ||
+          (gap >= 0.75 && currentWords.length >= 2 && remaining >= 2) ||
           (words.length > maxWords && (
             (currentWords.length >= 6 && hasStrongPunct) ||
             (currentWords.length >= 9 && (hasSoftPunct || gap >= 0.35)) ||
@@ -296,7 +296,7 @@
             bestIdx = segIdx - 1;
           }
         }
-        if (bestDist <= 1.2) {
+        if (bestDist <= 2.5) {
           segs[bestIdx].words.push(w);
         }
       }
@@ -331,6 +331,13 @@
     for (let i = 0; i < result.length - 1; i++) {
       if (result[i].end > result[i + 1].start) {
         result[i].end = Math.max(result[i].start + 0.03, result[i + 1].start - 0.001);
+        const ws = result[i].words;
+        if (ws && ws.length) {
+          for (let wi = 0; wi < ws.length; wi++) {
+            if (ws[wi].start > result[i].end) ws[wi].start = Math.max(result[i].start, result[i].end - 0.02);
+            if (ws[wi].end > result[i].end) ws[wi].end = result[i].end;
+          }
+        }
       }
     }
 

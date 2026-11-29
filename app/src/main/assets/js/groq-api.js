@@ -394,7 +394,7 @@
     );
   }
 
-  async function translateCuesDirect(batch, prevContext, targetLang, signal, ctx = {}) {
+  async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
     const primaryModel = ctx.primaryModel || 'openai/gpt-oss-120b';
     const fallbackModel = 'openai/gpt-oss-20b';
@@ -423,11 +423,13 @@
         parsed.items.forEach((item) => {
           const target = batch[item.id];
           if (target && typeof item.text === 'string') {
-            received.add(item.id);
             const txt = item.text.trim();
-            if (txt && txt !== target.text) {
-              target.text = txt;
-              target._translated = true;
+            if (txt) {
+              received.add(item.id);
+              if (txt !== target.text) {
+                target.text = txt;
+                target._translated = true;
+              }
             }
           }
         });
@@ -448,7 +450,25 @@
     return failed;
   }
 
-  async function translateSegments(cueArr, targetLang, statusElRef, signal, concurrency = 10, ctx = {}) {
+  async function translateCuesDirect(batch, prevContext, targetLang, signal, ctx = {}) {
+    if (!batch || !batch.length) return 0;
+    if (batch.length <= 60) {
+      return translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx);
+    }
+    const subBatches = [];
+    for (let i = 0; i < batch.length; i += 50) {
+      const slice = batch.slice(i, i + 50);
+      const subPrev = i >= 2 ? batch.slice(i - 2, i).map((c) => c.text) : prevContext;
+      subBatches.push({ slice, subPrev });
+    }
+    const counts = await runWithConcurrency(subBatches, 2, async ({ slice, subPrev }) => {
+      if (signal && signal.aborted) throw new Error('Cancelled by user.');
+      return translateCuesDirectSingle(slice, subPrev, targetLang, signal, ctx);
+    });
+    return counts.reduce((acc, n) => acc + (Number(n) || 0), 0);
+  }
+
+  async function translateSegments(cueArr, targetLang, statusElRef, signal, concurrency = 6, ctx = {}) {
     const batchSize = 50;
     let failedLines = 0;
 
@@ -461,7 +481,7 @@
 
     let completedBatches = 0;
     const tr = (key, vars, fallback) => (typeof ctx.t === 'function' ? ctx.t(key, vars) : fallback);
-    await runWithConcurrency(batches, Math.max(1, Number(concurrency) || 10), async (bObj) => {
+    await runWithConcurrency(batches, Math.max(1, Number(concurrency) || 6), async (bObj) => {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       const { startLine, batch, prevContext } = bObj;
       const failed = await translateCuesDirect(batch, prevContext, targetLang, signal, ctx);

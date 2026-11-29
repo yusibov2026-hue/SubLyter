@@ -1119,13 +1119,14 @@
     if (statusElRef) statusElRef.textContent = t('subMenu.translating');
     try {
       const cloned = subtitlesMod.cloneCues(sourceCues);
+      const dualConcurrency = Math.min(10, Math.max(2, getApiKeys().length * 3));
       const failed = await groqMod.translateSegments(
         cloned,
         dualLang,
         null,
         dualAbortCtrl.signal,
-        10,
-        { keyPool, primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b' }
+        dualConcurrency,
+        { keyPool, t, primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b' }
       );
       cachedWhisper.translations[dualLang] = cloned;
       if (statusElRef) {

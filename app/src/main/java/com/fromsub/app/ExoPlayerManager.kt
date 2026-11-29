@@ -183,6 +183,7 @@ class ExoPlayerManager(
                         if (playbackState == Player.STATE_READY) {
                             isVideoReady.value = true
                         }
+                        cachedIsPlaying = exoPlayer.isPlaying
                         syncStateOnMainThread()
                         notifyPlaybackStateToJs()
                         updatePositionPollerState()
@@ -768,6 +769,9 @@ class ExoPlayerManager(
                 abs(cur.heightRatio - next.heightRatio) >= 0.001f
             if (changed) {
                 videoBoundsState.value = next
+            }
+            if (videoBoundsState.value.isVisible && cachedIsPlaying && !pollerRunning) {
+                updatePositionPollerState()
             }
         }
     }

@@ -253,3 +253,34 @@ test('distributeWords assigns valid monotonic timestamps with punctuation rhythm
   assert.ok(durOfSecond > durOfThird, 'Strong punctuation boost should allocate extra pause time');
   assert.ok(Math.abs(cue.words[3].end - 6) < 1e-9);
 });
+
+test('smartSplitLongCues keeps short phrases intact across 0.4s breath pauses', () => {
+  const cues = [
+    {
+      start: 0,
+      end: 3.0,
+      text: 'Hello my good friend',
+      words: [
+        { word: 'Hello', start: 0.0, end: 0.4 },
+        { word: 'my', start: 0.45, end: 0.8 },
+        { word: 'good', start: 1.25, end: 1.7 },
+        { word: 'friend', start: 1.75, end: 2.3 }
+      ]
+    }
+  ];
+  const kept = smartSplitLongCues(cues, 14, true);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].text, 'Hello my good friend');
+});
+
+test('buildCues aligns boundary words up to 2.5s and anchors words[0].start to cue.start', () => {
+  const segs = [{ start: 10.0, end: 11.2, text: 'Hello world' }];
+  const words = [
+    { word: 'Hello', start: 10.2, end: 11.2 },
+    { word: 'world', start: 12.1, end: 13.7 } // midpoint 12.9 is 1.7s past seg.end (> 1.2s, within 2.5s)
+  ];
+  const built = buildCues(segs, words, true);
+  assert.equal(built.length, 1);
+  assert.equal(built[0].words.length, 2);
+  assert.equal(built[0].words[0].start, built[0].start);
+});
