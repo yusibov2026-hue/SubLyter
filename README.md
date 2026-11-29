@@ -82,11 +82,6 @@ There is **no other Android app like SubLyter (`com.fromsub.app`)**. Most subtit
       <img src="screenshots/6.jpg" alt="SubLyter Screenshot 6" width="250" />
     </td>
   </tr>
-  <tr>
-    <td align="center" colspan="2">
-      <img src="screenshots/7.jpg" alt="SubLyter Screenshot 7" width="250" />
-    </td>
-  </tr>
 </table>
 </div>
 

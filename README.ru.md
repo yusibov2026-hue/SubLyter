@@ -82,11 +82,6 @@
       <img src="screenshots/6.jpg" alt="Скриншот SubLyter 6" width="250" />
     </td>
   </tr>
-  <tr>
-    <td align="center" colspan="2">
-      <img src="screenshots/7.jpg" alt="Скриншот SubLyter 7" width="250" />
-    </td>
-  </tr>
 </table>
 </div>
 
