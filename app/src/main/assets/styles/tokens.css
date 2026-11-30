@@ -127,6 +127,20 @@ body {
 #settingsToggle {
   margin-right: -3px;
 }
+#reviewToggle {
+  color: #facc15;
+  background: color-mix(in srgb, #facc15 18%, var(--md-surface-container-highest));
+}
+#donateToggle {
+  color: #f43f5e;
+  background: color-mix(in srgb, #f43f5e 18%, var(--md-surface-container-highest));
+}
+body[data-m3-mode="light"] #reviewToggle {
+  background: color-mix(in srgb, #facc15 22%, var(--md-surface-container));
+}
+body[data-m3-mode="light"] #donateToggle {
+  background: color-mix(in srgb, #f43f5e 22%, var(--md-surface-container));
+}
 #reviewToggle:hover,
 #donateToggle:hover,
 #settingsToggle:hover { background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface)); }
@@ -285,13 +299,13 @@ input[type="range"] {
 button#btn {
   display: block;
   width: 100%;
-  min-height: 56px;
+  min-height: 50px;
   margin: 10px auto 4px;
-  padding: 17px 22px;
+  padding: 14px 18px;
   border-radius: 999px;
   font-family: inherit;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
   letter-spacing: 0.25px;
   cursor: pointer;
   background: var(--accent);

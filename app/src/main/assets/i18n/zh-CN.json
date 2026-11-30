@@ -328,6 +328,7 @@
   "donate.copied": "地址已复制",
   "donate.openBtn": "在钱包中打开",
   "donate.thanks": "感谢您的支持！",
+  "donate.walletHint": "未找到钱包应用 — 地址已复制，请手动粘贴。",
   "review.laterBtn": "稍后再说",
   "review.promptDesc": "喜欢 SubLyter 吗？欢迎分享优点、问题和未来更新建议。",
   "review.emptyHint": "请选择星级评分或至少填写一项内容。",

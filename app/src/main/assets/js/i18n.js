@@ -106,7 +106,7 @@
     'file.pill': 'File',
     'file.notSelected': 'Not selected',
     'btn.generate': 'Generate subtitles',
-    'btn.aiVideo': '✨ AI Video (ask about video)',
+    'btn.aiVideo': '✨ AI Video',
     'btn.restoreOrig': 'Restore original from cache',
     'btn.openCachedTrans': 'Open cached translation',
     'btn.quickTranslate': 'Quick translate from cache',
@@ -408,7 +408,8 @@
     'donate.copyBtn': 'Copy address',
     'donate.copied': 'Address copied',
     'donate.openBtn': 'Open in wallet',
-    'donate.thanks': 'Thank you for your support!'
+    'donate.thanks': 'Thank you for your support!',
+    'donate.walletHint': 'No wallet app found — address copied, paste it manually.'
   };
 
   const CACHE = { en: EN_FALLBACK };

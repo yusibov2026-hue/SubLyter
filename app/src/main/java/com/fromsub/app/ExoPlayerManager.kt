@@ -881,16 +881,22 @@ class ExoPlayerManager(
 
     fun openUri(uriString: String): Boolean {
         if (uriString.isBlank()) return false
-        mainHandler.post {
-            try {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriString)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            } catch (_: Exception) {
+        return try {
+            val uri = Uri.parse(uriString)
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            if (context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) == null) {
+                false
+            } else {
+                mainHandler.post {
+                    try { context.startActivity(intent) } catch (_: Exception) { }
+                }
+                true
+            }
+        } catch (_: Exception) {
+            false
         }
-        return true
     }
 
     fun openWithExternalApp() {

@@ -163,18 +163,26 @@
     if (statusEl) statusEl.textContent = '';
   }
 
-  function openWallet() {
+  async function openWallet() {
     markDonateDone();
-    if (statusEl) statusEl.textContent = t('donate.thanks');
-    const uri = (NETWORKS[currentNet] || NETWORKS.btc).uri;
+    const net = NETWORKS[currentNet] || NETWORKS.btc;
+    const uri = net.uri;
     const bridge = root.bridge && typeof root.bridge.getBridge === 'function' ? root.bridge.getBridge() : null;
     let opened = false;
     if (bridge && typeof bridge.openUri === 'function') {
-      try { opened = bridge.openUri(uri) !== false; } catch (_) { opened = false; }
+      try { opened = bridge.openUri(uri) === true; } catch (_) { opened = false; }
     }
     if (!opened) {
       try { window.location.href = uri; } catch (_) {}
+      // Give the OS a moment to hand off to a wallet app.
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      if (typeof document !== 'undefined' && !document.hidden) {
+        await copyTextBestEffort(net.address);
+        if (statusEl) statusEl.textContent = t('donate.walletHint');
+        return;
+      }
     }
+    if (statusEl) statusEl.textContent = t('donate.thanks');
   }
 
   function closePrompt() {
