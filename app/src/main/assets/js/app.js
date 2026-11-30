@@ -369,13 +369,20 @@
           settingsTrack.classList.add('dragging');
           if (settingsTabIndicator) settingsTabIndicator.classList.add('dragging');
         } else if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.12) {
-          mode = 'scroll';
-          return;
+          if (e.target && e.target.closest && e.target.closest('.m3-settings-viewport')) {
+            mode = 'scroll';
+            return;
+          }
+          mode = 'vert';
         } else {
           return;
         }
       }
 
+      if (mode === 'vert') {
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
       if (e.cancelable) e.preventDefault();
       const now = Date.now();
       if (now - lastT >= 16) {
@@ -402,6 +409,19 @@
     function endSettingsSwipe(e) {
       const curMode = mode;
       mode = 'none';
+      if (curMode === 'vert') {
+        const touch = e.changedTouches && e.changedTouches[0];
+        const endY = touch ? touch.clientY : startY;
+        const dragDy = endY - startY;
+        const curIdx = SETTINGS_TABS.indexOf(activeSettingsTab);
+        if (Math.abs(dragDy) > 40) {
+          const nextIdx = dragDy < 0
+            ? Math.min(SETTINGS_TABS.length - 1, curIdx + 1)
+            : Math.max(0, curIdx - 1);
+          switchSettingsTab(SETTINGS_TABS[nextIdx]);
+        }
+        return;
+      }
       if (curMode !== 'horiz') return;
 
       const touch = e.changedTouches && e.changedTouches[0];
