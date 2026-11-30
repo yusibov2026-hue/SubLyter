@@ -1279,9 +1279,22 @@
     </div>
     <p class="m3-review-sub m3-review-modal-sub" data-i18n="donate.desc">SubLyter is free. If it helps you, you can support its development with Bitcoin — thank you!</p>
 
+    <div class="m3-donate-networks" role="tablist" aria-label="Network">
+      <button type="button" class="m3-donate-net is-active" data-net="btc" role="tab" aria-selected="true">Bitcoin</button>
+      <button type="button" class="m3-donate-net" data-net="tron" role="tab" aria-selected="false">Tron</button>
+      <button type="button" class="m3-donate-net" data-net="ton" role="tab" aria-selected="false">TON</button>
+      <button type="button" class="m3-donate-net" data-net="sol" role="tab" aria-selected="false">Solana</button>
+      <button type="button" class="m3-donate-net" data-net="bnb" role="tab" aria-selected="false">BNB</button>
+      <button type="button" class="m3-donate-net" data-net="ltc" role="tab" aria-selected="false">Litecoin</button>
+    </div>
+
     <div class="m3-donate-address-card">
-      <span class="m3-donate-label">Bitcoin (BTC)</span>
+      <span class="m3-donate-label" id="donateNetLabel">Bitcoin (BTC)</span>
       <code class="m3-donate-address" id="donateAddress" tabindex="0">bc1q0m69grlhvyz68h4hcykpgkkyl443xvfets0exx</code>
+    </div>
+
+    <div class="m3-donate-qr-wrap" id="donateQrWrap">
+      <img class="m3-donate-qr" id="donateQr" src="img/btc-qr.png" alt="Bitcoin QR" />
     </div>
 
     <div id="donateStatus" class="m3-review-status" aria-live="polite"></div>

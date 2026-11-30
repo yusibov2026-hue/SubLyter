@@ -5,8 +5,52 @@
   const root = window.SubLyter = window.SubLyter || {};
   const $ = (id) => document.getElementById(id);
 
-  const ADDRESS = 'bc1q0m69grlhvyz68h4hcykpgkkyl443xvfets0exx';
-  const WALLET_URI = 'bitcoin:' + ADDRESS;
+  const NETWORKS = {
+    btc: {
+      address: 'bc1q0m69grlhvyz68h4hcykpgkkyl443xvfets0exx',
+      uri: 'bitcoin:bc1q0m69grlhvyz68h4hcykpgkkyl443xvfets0exx',
+      label: 'Bitcoin (BTC)',
+      qr: true,
+      qrSrc: 'img/btc-qr.png'
+    },
+    tron: {
+      address: 'TCFBng5qA5wT46TvXuqk7zKTKSFAAUDtrY',
+      uri: 'tron:TCFBng5qA5wT46TvXuqk7zKTKSFAAUDtrY',
+      label: 'Tron (TRC-20)',
+      qr: true,
+      qrSrc: 'img/tron-qr.png'
+    },
+    ton: {
+      address: 'UQDGGYufAyDRUuH4KwANanNqPv3m6xqFCttFc8i00SBRCXmj',
+      uri: 'ton://transfer/UQDGGYufAyDRUuH4KwANanNqPv3m6xqFCttFc8i00SBRCXmj',
+      label: 'TON',
+      qr: true,
+      qrSrc: 'img/ton-qr.png'
+    },
+    sol: {
+      address: '9L1eomHNKCbdSWpch6KjirLM6bNFsFczNM8rm5sKaJgj',
+      uri: 'solana:9L1eomHNKCbdSWpch6KjirLM6bNFsFczNM8rm5sKaJgj',
+      label: 'Solana (SOL)',
+      qr: true,
+      qrSrc: 'img/sol-qr.png'
+    },
+    bnb: {
+      address: '0x8e6fFFF7966124f0CDcb0bC3625837Ff00FcfFb0',
+      uri: 'bnb:0x8e6fFFF7966124f0CDcb0bC3625837Ff00FcfFb0',
+      label: 'BNB Smart Chain',
+      qr: true,
+      qrSrc: 'img/bnb-qr.png'
+    },
+    ltc: {
+      address: 'ltc1q5atk3eqrx8f9a5t7sfyjlc27dvk2fgynpqhqp7',
+      uri: 'litecoin:ltc1q5atk3eqrx8f9a5t7sfyjlc27dvk2fgynpqhqp7',
+      label: 'Litecoin (LTC)',
+      qr: true,
+      qrSrc: 'img/ltc-qr.png'
+    }
+  };
+  const ADDRESS = NETWORKS.btc.address;
+  const WALLET_URI = NETWORKS.btc.uri;
   const PROMPT_KEY = 'sublyter_donate_prompt_last_v1';
   const DONATE_DONE_KEY = 'sublyter_donate_done_v1';
   const REVIEW_DONE_KEY = 'sublyter_review_done_v1';
@@ -95,16 +139,41 @@
   let modal = null;
   let backdrop = null;
   let statusEl = null;
+  let addressEl = null;
+  let netLabelEl = null;
+  let qrWrapEl = null;
+  let qrImgEl = null;
+  let netBtns = [];
+  let currentNet = 'btc';
+
+  function renderNet() {
+    const net = NETWORKS[currentNet] || NETWORKS.btc;
+    if (addressEl) addressEl.textContent = net.address;
+    if (netLabelEl) netLabelEl.textContent = net.label;
+    if (qrWrapEl) qrWrapEl.hidden = !net.qr;
+    if (qrImgEl && net.qrSrc) {
+      qrImgEl.src = net.qrSrc;
+      qrImgEl.alt = net.label + ' QR';
+    }
+    netBtns.forEach((btn) => {
+      const active = btn.dataset.net === currentNet;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    if (statusEl) statusEl.textContent = '';
+  }
 
   function openWallet() {
     markDonateDone();
+    if (statusEl) statusEl.textContent = t('donate.thanks');
+    const uri = (NETWORKS[currentNet] || NETWORKS.btc).uri;
     const bridge = root.bridge && typeof root.bridge.getBridge === 'function' ? root.bridge.getBridge() : null;
     let opened = false;
     if (bridge && typeof bridge.openUri === 'function') {
-      try { opened = bridge.openUri(WALLET_URI) !== false; } catch (_) { opened = false; }
+      try { opened = bridge.openUri(uri) !== false; } catch (_) { opened = false; }
     }
     if (!opened) {
-      try { window.location.href = WALLET_URI; } catch (_) {}
+      try { window.location.href = uri; } catch (_) {}
     }
   }
 
@@ -129,7 +198,8 @@
 
   function openModal() {
     closePrompt();
-    if (statusEl) statusEl.textContent = '';
+    currentNet = 'btc';
+    renderNet();
     if (backdrop) backdrop.classList.add('show');
     if (modal) modal.classList.add('show');
     if (toggleEl) toggleEl.classList.add('open');
@@ -157,19 +227,28 @@
     modal = $('m3DonateModal');
     backdrop = $('donateBackdrop');
     statusEl = $('donateStatus');
+    addressEl = $('donateAddress');
+    netLabelEl = $('donateNetLabel');
+    qrWrapEl = $('donateQrWrap');
+    qrImgEl = $('donateQr');
+    netBtns = Array.from(document.querySelectorAll('#m3DonateModal .m3-donate-net'));
     const copyBtn = $('donateCopyBtn');
     const openBtn = $('donateOpenBtn');
     const closeBtn = $('donateCloseBtn');
     const promptOpenBtn = $('donatePromptOpenBtn');
     const promptLaterBtn = $('donatePromptLaterBtn');
-    const addressEl = $('donateAddress');
 
     if (!toggleEl || !modal) return;
 
     async function copyAddress() {
-      const ok = await copyTextBestEffort(ADDRESS);
-      if (ok) markDonateDone();
-      if (statusEl) statusEl.textContent = ok ? t('donate.copied') : t('donate.copyBtn');
+      const net = NETWORKS[currentNet] || NETWORKS.btc;
+      const ok = await copyTextBestEffort(net.address);
+      if (ok) {
+        markDonateDone();
+        if (statusEl) statusEl.textContent = t('donate.thanks');
+      } else if (statusEl) {
+        statusEl.textContent = t('donate.copyBtn');
+      }
     }
 
     toggleEl.addEventListener('click', () => {
@@ -181,6 +260,13 @@
     if (copyBtn) copyBtn.addEventListener('click', copyAddress);
     if (addressEl) addressEl.addEventListener('click', copyAddress);
     if (openBtn) openBtn.addEventListener('click', openWallet);
+    netBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentNet = NETWORKS[btn.dataset.net] ? btn.dataset.net : 'btc';
+        renderNet();
+      });
+    });
+    renderNet();
 
     if (promptOpenBtn) promptOpenBtn.addEventListener('click', openModal);
     if (promptLaterBtn) promptLaterBtn.addEventListener('click', closePrompt);
@@ -220,6 +306,7 @@
   root.donate = {
     ADDRESS,
     WALLET_URI,
+    NETWORKS,
     isPromptDue,
     maybeShowPrompt,
     openModal
