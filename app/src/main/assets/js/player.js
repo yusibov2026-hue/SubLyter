@@ -1490,6 +1490,8 @@
       });
     }
 
+    let pendingPlayTimer = null;
+
     playerBox.addEventListener('click', (e) => {
       if (controlsEl.contains(e.target) || settingsMenu.contains(e.target) || (subMenu && subMenu.contains(e.target)) || (e.target.closest && e.target.closest('#subtitleText .word.tappable, #subtitleSecondaryText .word.tappable'))) return;
       const rect = playerBox.getBoundingClientRect();
@@ -1497,23 +1499,15 @@
       const side = x < rect.width / 2 ? 'left' : 'right';
 
       if (tapTimer && lastTapSide === side) {
+        if (pendingPlayTimer) { clearTimeout(pendingPlayTimer); pendingPlayTimer = null; }
         clearTimeout(tapTimer);
         tapTimer = null;
-
-        if (firstTapPlayState === 'paused' && !videoEl.paused) {
-          videoEl.pause();
-          showPlayFlash(false);
-        } else if (firstTapPlayState === 'playing' && videoEl.paused) {
-          videoEl.play().catch(() => {});
-          showPlayFlash(true);
-        }
 
         const step = side === 'left' ? -10 : 10;
         seekAccum += step;
         seekBy(step);
         showSeekFlash(side, seekAccum);
 
-        firstTapPlayState = null;
         tapTimer = setTimeout(() => {
           tapTimer = null;
           lastTapSide = null;
@@ -1527,18 +1521,24 @@
         tapTimer = null;
         seekAccum = 0;
       }
+      if (pendingPlayTimer) {
+        clearTimeout(pendingPlayTimer);
+        pendingPlayTimer = null;
+      }
 
       lastTapSide = side;
-      firstTapPlayState = videoEl.paused ? 'paused' : 'playing';
-      togglePlay();
-      showControls();
+      seekAccum = 0;
+      pendingPlayTimer = setTimeout(() => {
+        pendingPlayTimer = null;
+        togglePlay();
+        showControls();
+      }, 220);
 
       tapTimer = setTimeout(() => {
         tapTimer = null;
         lastTapSide = null;
-        firstTapPlayState = null;
         seekAccum = 0;
-      }, 280);
+      }, 260);
     });
 
     document.addEventListener('keydown', (e) => {

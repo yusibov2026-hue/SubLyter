@@ -11,13 +11,15 @@
 }
 .home-drop-icon {
   flex-shrink: 0;
-  width: 40px; height: 40px;
-  border-radius: 12px;
+  width: 48px; height: 48px;
+  border-radius: 14px;
+  background: var(--md-surface-container-high);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
   display: grid; place-items: center;
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .home-drop-icon svg {
-  width: 21px; height: 21px;
+  width: 24px; height: 24px;
   fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round;
 }
 .home-drop-icon svg path { fill: var(--accent); stroke: none; }

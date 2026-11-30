@@ -544,7 +544,15 @@ body.player-fullscreen-open #playerControls,
 .ctrl-btn:hover { color: var(--accent); background: rgba(255,255,255,0.12); }
 .ctrl-btn:active { transform: scale(0.82); background: rgba(255,255,255,0.2); }
 .ctrl-btn svg { width: 20px; height: 20px; fill: currentColor; }
-#playerStyleBtn svg { width: 18px; height: 18px; fill: none; }
+#playerStyleBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--md-surface-container-high);
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+#playerStyleBtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .ctrl-speed-btn {
   width: auto;
   min-width: 38px;
