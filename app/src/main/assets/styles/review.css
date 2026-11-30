@@ -1,5 +1,7 @@
 #reviewPromptBackdrop,
-#reviewBackdrop {
+#reviewBackdrop,
+#donatePromptBackdrop,
+#donateBackdrop {
   position: fixed;
   inset: 0;
   background: rgba(8, 11, 20, 0.72);
@@ -12,7 +14,9 @@
   transition: opacity 0.24s ease, visibility 0s linear 0.24s;
 }
 #reviewPromptBackdrop.show,
-#reviewBackdrop.show {
+#reviewBackdrop.show,
+#donatePromptBackdrop.show,
+#donateBackdrop.show {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -20,7 +24,9 @@
 }
 
 #m3ReviewPromptModal,
-#m3ReviewModal {
+#m3ReviewModal,
+#m3DonatePromptModal,
+#m3DonateModal {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -50,16 +56,22 @@
     visibility 0s linear 0.22s;
 }
 #m3ReviewPromptModal::-webkit-scrollbar,
-#m3ReviewModal::-webkit-scrollbar {
+#m3ReviewModal::-webkit-scrollbar,
+#m3DonatePromptModal::-webkit-scrollbar,
+#m3DonateModal::-webkit-scrollbar {
   display: none;
 }
 body[data-m3-mode="light"] #m3ReviewPromptModal,
-body[data-m3-mode="light"] #m3ReviewModal {
+body[data-m3-mode="light"] #m3ReviewModal,
+body[data-m3-mode="light"] #m3DonatePromptModal,
+body[data-m3-mode="light"] #m3DonateModal {
   background: #ffffff;
   box-shadow: 0 26px 56px rgba(15, 23, 42, 0.20);
 }
 #m3ReviewPromptModal.show,
-#m3ReviewModal.show {
+#m3ReviewModal.show,
+#m3DonatePromptModal.show,
+#m3DonateModal.show {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
@@ -313,4 +325,59 @@ body[data-m3-mode="light"] .m3-review-field textarea {
 .m3-review-btn-primary:active,
 .m3-review-btn-tonal:active {
   transform: scale(0.97);
+}
+
+/* Send confirmation: "thank you" words pop in one by one, then a check in the header icon */
+.m3-review-thanks {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 0.16em;
+  padding: 28px;
+  text-align: center;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.m3-review-thanks[hidden] { display: none; }
+.m3-review-thanks.show { opacity: 1; }
+body[data-m3-mode="light"] .m3-review-thanks { background: #ffffff; }
+.m3-review-thanks-word {
+  display: inline-block;
+  color: var(--accent);
+  opacity: 0;
+  transform: translateY(10px) scale(0.86);
+  animation: m3ThanksWord 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.2) forwards;
+}
+@keyframes m3ThanksWord {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.review-check-ic { display: none; }
+#reviewToggle.thanks {
+  transform: scale(1.08);
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg-surface));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+#reviewToggle.thanks .review-star-ic { display: none; }
+#reviewToggle.thanks .review-check-ic {
+  display: block;
+  animation: m3ThanksPop 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+@keyframes m3ThanksPop {
+  0% { transform: scale(0.2) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
 }

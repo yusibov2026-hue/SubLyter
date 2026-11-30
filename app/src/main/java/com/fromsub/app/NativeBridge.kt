@@ -143,6 +143,9 @@ class NativeBridge(private val manager: ExoPlayerManager) {
     fun openWithExternalApp() = manager.openWithExternalApp()
 
     @JavascriptInterface
+    fun openUri(uriString: String): Boolean = manager.openUri(uriString)
+
+    @JavascriptInterface
     fun saveSubtitleFile(fileName: String, content: String, format: String): Boolean =
         manager.saveSubtitleFile(fileName, content, format)
 

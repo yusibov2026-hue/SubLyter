@@ -104,6 +104,7 @@ body {
 }
 
 #reviewToggle,
+#donateToggle,
 #settingsToggle {
   width: 42px;
   height: 42px;
@@ -127,10 +128,17 @@ body {
   margin-right: -3px;
 }
 #reviewToggle:hover,
+#donateToggle:hover,
 #settingsToggle:hover { background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface)); }
 #reviewToggle:active,
+#donateToggle:active,
 #settingsToggle:active { background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface)); }
 #reviewToggle:active { transform: scale(0.93); }
+#donateToggle.open {
+  transform: scale(1.06);
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
+}
 #reviewToggle.open {
   transform: scale(1.06);
   background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
@@ -142,6 +150,7 @@ body {
   box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 #reviewToggle svg,
+#donateToggle svg,
 #settingsToggle svg { width: 21px; height: 21px; fill: currentColor; }
 
 .api-get-link {
@@ -526,6 +535,7 @@ body[data-m3-mode="light"] #appTopSection {
 }
 body[data-m3-mode="light"] .app-header h2 { text-shadow: none; }
 body[data-m3-mode="light"] #reviewToggle,
+body[data-m3-mode="light"] #donateToggle,
 body[data-m3-mode="light"] #settingsToggle {
   background: var(--bg-elevated);
   border: 1px solid rgba(15, 23, 42, 0.12);

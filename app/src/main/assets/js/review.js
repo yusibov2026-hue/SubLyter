@@ -16,6 +16,8 @@
   'use strict';
 
   const PROMPT_DAY_KEY = 'sublyter_review_prompt_last_day';
+  const REVIEW_DONE_KEY = 'sublyter_review_done_v1';
+  const DONATE_DONE_KEY = 'sublyter_donate_done_v1';
   const DRAFT_KEY = 'sublyter_user_review_draft_v1';
   const ISSUE_BASE_URL = 'https://github.com/yusibov2026-hue/SubLyter/issues/new';
 
@@ -135,11 +137,54 @@
     const ideasEl = document.getElementById('reviewIdeasInput');
     const statusEl = document.getElementById('reviewStatusMsg');
     const sendBtn = document.getElementById('reviewSendBtn');
-    const copyBtn = document.getElementById('reviewCopyBtn');
+    const thanksEl = document.getElementById('reviewThanks');
 
     if (!reviewToggle || !reviewModal || !promptModal) return;
 
     let selectedRating = 0;
+    let thanksCloseTimer = null;
+    let thanksIconTimer = null;
+
+    function resetThanks() {
+      if (thanksCloseTimer) { clearTimeout(thanksCloseTimer); thanksCloseTimer = null; }
+      if (thanksEl) {
+        thanksEl.classList.remove('show');
+        thanksEl.hidden = true;
+        thanksEl.textContent = '';
+      }
+    }
+
+    function hideThanksIcon() {
+      if (thanksIconTimer) { clearTimeout(thanksIconTimer); thanksIconTimer = null; }
+      reviewToggle.classList.remove('thanks');
+    }
+
+    function showThanksIcon() {
+      if (thanksIconTimer) clearTimeout(thanksIconTimer);
+      reviewToggle.classList.add('thanks');
+      thanksIconTimer = setTimeout(() => reviewToggle.classList.remove('thanks'), 2400);
+    }
+
+    function animateThanks() {
+      const text = String(t('review.thanks') || '').trim();
+      if (!thanksEl || !text) {
+        setStatus(text, false);
+        return 0;
+      }
+      resetThanks();
+      const words = text.split(/\s+/);
+      words.forEach((word, i) => {
+        const span = document.createElement('span');
+        span.className = 'm3-review-thanks-word';
+        span.textContent = word;
+        span.style.animationDelay = (i * 85) + 'ms';
+        thanksEl.appendChild(span);
+        if (i < words.length - 1) thanksEl.appendChild(document.createTextNode(' '));
+      });
+      thanksEl.hidden = false;
+      requestAnimationFrame(() => thanksEl.classList.add('show'));
+      return words.length * 85 + 950;
+    }
 
     function syncPlayerBounds() {
       if (typeof window !== 'undefined' && typeof window.__syncNativePlayerBounds === 'function') {
@@ -231,6 +276,7 @@
       }
       closePromptModal();
       setStatus('');
+      resetThanks();
       if (reviewBackdrop) reviewBackdrop.classList.add('show');
       reviewModal.classList.add('show');
       syncBodyModalClass();
@@ -239,6 +285,7 @@
     function closeReviewModal() {
       if (reviewBackdrop) reviewBackdrop.classList.remove('show');
       reviewModal.classList.remove('show');
+      resetThanks();
       syncBodyModalClass();
     }
 
@@ -249,7 +296,7 @@
         cons: consEl ? consEl.value.trim() : '',
         ideas: ideasEl ? ideasEl.value.trim() : '',
         lang: appNs.i18n && typeof appNs.i18n.getLang === 'function' ? appNs.i18n.getLang() : 'en',
-        appVersion: '1.0.93'
+        appVersion: '1.0.94'
       };
     }
 
@@ -294,32 +341,34 @@
       });
     });
 
-    if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
-        const payload = getCurrentPayload();
-        if (!hasContent(payload)) {
-          setStatus(t('review.emptyHint'), true);
-          return;
-        }
-        saveDraft();
-        const ok = await copyTextBestEffort(formatReviewMarkdown(payload));
-        if (ok) setStatus(t('review.copiedMsg'), false);
-      });
-    }
-
     if (sendBtn) {
       sendBtn.addEventListener('click', async () => {
+        if (sendBtn.disabled) return;
         const payload = getCurrentPayload();
         if (!hasContent(payload)) {
           setStatus(t('review.emptyHint'), true);
           return;
         }
+        sendBtn.disabled = true;
         saveDraft();
         storage.safeSetStorage(PROMPT_DAY_KEY, getLocalDateKey(new Date()));
-        const md = formatReviewMarkdown(payload);
-        await copyTextBestEffort(md);
-        setStatus(t('review.sentMsg'), false);
-        openExternalUrl(buildReviewIssueUrl(payload));
+        storage.safeSetStorage(REVIEW_DONE_KEY, '1');
+        setStatus('');
+        const duration = animateThanks();
+        try {
+          await copyTextBestEffort(formatReviewMarkdown(payload));
+          openExternalUrl(buildReviewIssueUrl(payload));
+        } catch (_) {}
+        sendBtn.disabled = false;
+        if (thanksEl && duration > 0) {
+          thanksCloseTimer = setTimeout(() => {
+            closeReviewModal();
+            showThanksIcon();
+          }, duration);
+        } else {
+          closeReviewModal();
+          showThanksIcon();
+        }
       });
     }
 
@@ -333,6 +382,8 @@
     });
 
     function checkAndShowDailyPrompt() {
+      if (storage.safeGetStorage(REVIEW_DONE_KEY, '') === '1') return;
+      if (storage.safeGetStorage(DONATE_DONE_KEY, '') === '1') return;
       if (isReviewOpen()) return;
       if (document.body.classList.contains('global-settings-open')) return;
       if (document.body.classList.contains('player-fullscreen-open')) return;

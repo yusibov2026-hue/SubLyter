@@ -879,6 +879,20 @@ class ExoPlayerManager(
         }
     }
 
+    fun openUri(uriString: String): Boolean {
+        if (uriString.isBlank()) return false
+        mainHandler.post {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriString)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+        return true
+    }
+
     fun openWithExternalApp() {
         val uri = currentVideoUri ?: return
         mainHandler.post {

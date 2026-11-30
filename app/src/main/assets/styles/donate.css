@@ -1,0 +1,74 @@
+/* Donation sheet: heart accent, tap-to-copy Bitcoin address, wallet deep link */
+#donateToggle { position: relative; }
+#donateToggle:active { transform: scale(0.93); }
+#donateToggle.open { transform: scale(1.06); }
+
+.m3-donate-heart {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #f43f5e;
+  background: color-mix(in srgb, #f43f5e 18%, var(--md-surface-container-highest));
+}
+.m3-donate-heart svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.m3-donate-heart.big {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+}
+.m3-donate-heart.big svg {
+  width: 30px;
+  height: 30px;
+}
+
+.m3-donate-address-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--md-surface-container);
+}
+body[data-m3-mode="light"] .m3-donate-address-card {
+  background: var(--md-surface-container-low);
+}
+.m3-donate-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--md-on-surface-variant);
+}
+.m3-donate-address {
+  display: block;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  word-break: break-all;
+  color: var(--md-on-surface);
+  background: var(--md-surface-container-low);
+  border-radius: 12px;
+  padding: 9px 11px;
+  cursor: pointer;
+  user-select: all;
+  -webkit-user-select: all;
+  transition: background 0.2s ease;
+}
+body[data-m3-mode="light"] .m3-donate-address {
+  background: var(--md-surface-container);
+}
+.m3-donate-address:active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--md-surface-container-low));
+}
+
+.m3-donate-prompt-hero {
+  padding-top: 24px;
+}
