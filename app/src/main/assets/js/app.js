@@ -1175,6 +1175,7 @@
     return [];
   }
 
+  root.openHistoryProject = (p) => openHistoryProject(p);
   async function openHistoryProject(project) {
     if (!project || typeof project !== 'object') return;
     genCtrl.cancelActiveGeneration();

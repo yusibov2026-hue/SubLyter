@@ -81,6 +81,13 @@ body {
   margin-bottom: 16px;
 }
 
+.app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .app-header h2 {
   font-family: var(--title-font, 'Plus Jakarta Sans', 'Inter', sans-serif);
   font-weight: 700;
@@ -96,11 +103,11 @@ body {
   transition: color 0.3s, text-shadow 0.3s, font-size 0.15s ease;
 }
 
+#reviewToggle,
 #settingsToggle {
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  margin-right: -3px;
   background: var(--bg-elevated);
   border: none;
   color: var(--accent);
@@ -116,13 +123,25 @@ body {
     transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.25s ease;
 }
+#settingsToggle {
+  margin-right: -3px;
+}
+#reviewToggle:hover,
 #settingsToggle:hover { background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface)); }
+#reviewToggle:active,
 #settingsToggle:active { background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface)); }
+#reviewToggle:active { transform: scale(0.93); }
+#reviewToggle.open {
+  transform: scale(1.06);
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
+}
 #settingsToggle.open {
   transform: rotate(360deg);
   background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
   box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
 }
+#reviewToggle svg,
 #settingsToggle svg { width: 21px; height: 21px; fill: currentColor; }
 
 .api-get-link {
@@ -506,6 +525,7 @@ body[data-m3-mode="light"] #appTopSection {
   border: none;
 }
 body[data-m3-mode="light"] .app-header h2 { text-shadow: none; }
+body[data-m3-mode="light"] #reviewToggle,
 body[data-m3-mode="light"] #settingsToggle {
   background: var(--bg-elevated);
   border: 1px solid rgba(15, 23, 42, 0.12);

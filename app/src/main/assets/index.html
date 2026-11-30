@@ -18,17 +18,26 @@
   <link rel="stylesheet" href="styles/player.css">
   <link rel="stylesheet" href="styles/settings.css">
   <link rel="stylesheet" href="styles/studio.css">
+  <link rel="stylesheet" href="styles/home.css">
+  <link rel="stylesheet" href="styles/review.css">
 </head>
 <body>
   <div id="appWallpaper" aria-hidden="true" data-wallpaper="snow"></div>
   <div id="appTopSection">
   <header class="app-header">
     <h2>SubLyter</h2>
-    <button id="settingsToggle" aria-label="Settings">
-      <svg viewBox="0 0 24 24">
-        <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
-      </svg>
-    </button>
+    <div class="app-header-actions">
+      <button type="button" id="reviewToggle" aria-label="Add review" data-i18n-aria="review.btnAria" data-i18n-title="review.title" title="Add review">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/>
+        </svg>
+      </button>
+      <button id="settingsToggle" aria-label="Settings">
+        <svg viewBox="0 0 24 24">
+          <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <nav class="m3-hub-bar" id="hubTabs" role="tablist" aria-label="Workspace modes">
@@ -129,9 +138,13 @@
     <option value="Vietnamese">Translate to Vietnamese</option>
   </select>
 
-  <label class="file-box" for="mediaFile">
+  <label class="file-box home-drop" for="mediaFile">
+    <span class="home-drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4-2.5z"/></svg></span>
+    <span class="home-drop-text">
+      <span class="home-drop-title" id="homeDropTitle">Choose a video</span>
+      <span id="fileName" data-i18n="file.notSelected">Not selected</span>
+    </span>
     <span class="file-pill" data-i18n="file.pill">File</span>
-    <span id="fileName" data-i18n="file.notSelected">Not selected</span>
     <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv" style="display:none" />
   </label>
 
@@ -173,6 +186,10 @@
   </div>
 
   <p id="status"></p>
+  <section id="homeRecent" class="home-recent" hidden>
+    <div class="home-recent-head"><span id="homeRecentTitle">Recent</span><button type="button" id="homeRecentAll">All</button></div>
+    <div class="home-recent-list" id="homeRecentList"></div>
+  </section>
 
   <!-- Панель ИИ-видео в стиле YouTube (Вопросы по видео через Gemini) -->
   <div id="aiSummaryBox">
@@ -1163,6 +1180,71 @@
     </div>
   </div>
 
+  <div id="reviewPromptBackdrop"></div>
+  <div id="m3ReviewPromptModal" role="dialog" aria-modal="true" aria-labelledby="reviewPromptTitle">
+    <div class="m3-review-prompt-hero">
+      <div class="m3-review-star-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg>
+      </div>
+      <h3 class="m3-review-title" id="reviewPromptTitle" data-i18n="review.title">Add review</h3>
+      <p class="m3-review-sub" data-i18n="review.promptDesc">Enjoying SubLyter? Share what works well, what needs fixing, or features you would love to see.</p>
+    </div>
+    <div class="m3-review-actions">
+      <button type="button" class="m3-review-btn-primary" id="reviewPromptOpenBtn" data-i18n="review.title">Add review</button>
+      <button type="button" class="m3-review-btn-tonal" id="reviewPromptLaterBtn" data-i18n="review.laterBtn">Maybe later</button>
+    </div>
+  </div>
+
+  <div id="reviewBackdrop"></div>
+  <div id="m3ReviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="m3-review-head">
+      <div class="m3-review-head-left">
+        <div class="m3-review-star-badge small" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg>
+        </div>
+        <h3 class="m3-review-title" id="reviewModalTitle" data-i18n="review.title">Add review</h3>
+      </div>
+      <button type="button" class="m3-review-close" id="reviewCloseBtn" aria-label="Close" data-i18n-aria="review.close">✕</button>
+    </div>
+    <p class="m3-review-sub m3-review-modal-sub" data-i18n="review.subtitle">Your feedback helps improve SubLyter. Share pros, cons, and new ideas.</p>
+
+    <div class="m3-review-rating-card">
+      <div class="m3-review-rating-top">
+        <span class="m3-review-label" data-i18n="review.ratingLabel">Rating</span>
+        <span class="m3-review-rating-val" id="reviewRatingValue">0 / 5</span>
+      </div>
+      <div class="m3-review-stars" id="reviewStarsGroup" role="radiogroup" aria-label="Rating" data-i18n-aria="review.ratingLabel">
+        <button type="button" class="m3-review-star-btn" data-star="1" role="radio" aria-checked="false" aria-label="1 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="2" role="radio" aria-checked="false" aria-label="2 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="3" role="radio" aria-checked="false" aria-label="3 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="4" role="radio" aria-checked="false" aria-label="4 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="5" role="radio" aria-checked="false" aria-label="5 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+      </div>
+    </div>
+
+    <div class="m3-review-field">
+      <label for="reviewProsInput" data-i18n="review.prosLabel">Pros</label>
+      <textarea id="reviewProsInput" rows="2" placeholder="What did you like the most?" data-i18n-placeholder="review.prosPlaceholder"></textarea>
+    </div>
+
+    <div class="m3-review-field">
+      <label for="reviewConsInput" data-i18n="review.consLabel">Cons</label>
+      <textarea id="reviewConsInput" rows="2" placeholder="What was inconvenient or didn't work well?" data-i18n-placeholder="review.consPlaceholder"></textarea>
+    </div>
+
+    <div class="m3-review-field">
+      <label for="reviewIdeasInput" data-i18n="review.ideasLabel">What to add</label>
+      <textarea id="reviewIdeasInput" rows="2" placeholder="Features or improvements you'd like to see" data-i18n-placeholder="review.ideasPlaceholder"></textarea>
+    </div>
+
+    <div id="reviewStatusMsg" class="m3-review-status" aria-live="polite"></div>
+
+    <div class="m3-review-actions">
+      <button type="button" class="m3-review-btn-primary" id="reviewSendBtn" data-i18n="review.sendBtn">Send review</button>
+      <button type="button" class="m3-review-btn-tonal" id="reviewCopyBtn" data-i18n="review.copyBtn">Copy text</button>
+    </div>
+  </div>
+
   <script defer src="js/diagnostics.js"></script>
   <script defer src="js/bridge.js"></script>
   <script defer src="js/storage.js"></script>
@@ -1176,5 +1258,7 @@
   <script defer src="js/local-whisper.js"></script>
   <script defer src="js/audio-pipeline.js"></script>
   <script defer src="js/app.js"></script>
+  <script defer src="js/review.js"></script>
+  <script defer src="js/home.js"></script>
 </body>
 </html>

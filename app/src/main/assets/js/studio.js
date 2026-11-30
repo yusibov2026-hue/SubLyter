@@ -472,7 +472,7 @@
 
       function isSwipeBlocked(target) {
         const cl = document.body.classList;
-        if (cl.contains('global-settings-open') || cl.contains('welcome-modal-open') || cl.contains('player-fullscreen-open')) return true;
+        if (cl.contains('global-settings-open') || cl.contains('welcome-modal-open') || cl.contains('review-modal-open') || cl.contains('player-fullscreen-open')) return true;
         const wls = $('wordLookupSheet');
         const mps = $('modelPickerSheet');
         const pMenu = $('settingsMenu');

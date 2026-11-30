@@ -768,7 +768,8 @@
           usingNativeExoFallback &&
           playerBox.style.display !== 'none' &&
           !document.body.classList.contains('global-settings-open') &&
-          !document.body.classList.contains('welcome-modal-open')
+          !document.body.classList.contains('welcome-modal-open') &&
+          !document.body.classList.contains('review-modal-open')
         );
         if (!visible) {
           if (lastSentBoundsKey !== 'hidden') {
