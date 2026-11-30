@@ -1,5 +1,7 @@
 (function () {
   'use strict';
+  // Temporarily disabled: donate UI hidden, code kept for future re-enable.
+  const DONATE_DISABLED = true;
   // Donation: header heart button, tap-to-copy Bitcoin address, wallet deep link,
   // and a gentle reminder at most once every 2 days.
   const root = window.SubLyter = window.SubLyter || {};
@@ -49,8 +51,8 @@
       qrSrc: 'img/ltc-qr.png'
     }
   };
-  const ADDRESS = NETWORKS.btc.address;
-  const WALLET_URI = NETWORKS.btc.uri;
+  const ADDRESS = NETWORKS.ton.address;
+  const WALLET_URI = NETWORKS.ton.uri;
   const PROMPT_KEY = 'sublyter_donate_prompt_last_v1';
   const DONATE_DONE_KEY = 'sublyter_donate_done_v1';
   const REVIEW_DONE_KEY = 'sublyter_review_done_v1';
@@ -144,7 +146,7 @@
   let qrWrapEl = null;
   let qrImgEl = null;
   let netBtns = [];
-  let currentNet = 'btc';
+  let currentNet = 'ton';
 
   function renderNet() {
     const net = NETWORKS[currentNet] || NETWORKS.btc;
@@ -206,7 +208,7 @@
 
   function openModal() {
     closePrompt();
-    currentNet = 'btc';
+    currentNet = 'ton';
     renderNet();
     if (backdrop) backdrop.classList.add('show');
     if (modal) modal.classList.add('show');
@@ -220,12 +222,17 @@
   }
 
   function maybeShowPrompt() {
+    if (DONATE_DISABLED) return;
     if (!isPromptDue() || !welcomeSeen()) return;
     if (isBlockingOpen()) return;
     openPrompt();
   }
 
   function initUI() {
+    if (DONATE_DISABLED) {
+      const t = $('donateToggle'); if (t) t.style.display = 'none';
+      return;
+    }
     if (uiReady || typeof document === 'undefined') return;
     uiReady = true;
 
