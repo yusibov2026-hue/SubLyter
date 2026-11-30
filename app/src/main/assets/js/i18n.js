@@ -401,7 +401,14 @@
     'review.emptyHint': 'Select a star rating or write at least one point.',
     'review.sentMsg': 'Opening review form and copied text!',
     'review.copiedMsg': 'Review text copied!',
-    'review.close': 'Close'
+    'review.close': 'Close',
+    'review.thanks': 'Thank you for your feedback!',
+    'donate.title': 'Support SubLyter',
+    'donate.desc': 'SubLyter is free. If it helps you, you can support its development with Bitcoin — thank you!',
+    'donate.copyBtn': 'Copy address',
+    'donate.copied': 'Address copied',
+    'donate.openBtn': 'Open in wallet',
+    'donate.thanks': 'Thank you for your support!'
   };
 
   const CACHE = { en: EN_FALLBACK };
