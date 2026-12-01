@@ -334,5 +334,22 @@
   "review.emptyHint": "Pilih penilaian bintang atau isi sekurang-kurangnya satu ruangan.",
   "review.sentMsg": "Borang ulasan dibuka dan teks telah disalin!",
   "review.copiedMsg": "Teks ulasan disalin!",
-  "review.close": "Tutup"
+  "review.close": "Tutup",
+  "settings.or": "ATAU",
+  "settings.deepgramKey": "Kunci API Deepgram",
+  "settings.deepgramPlaceholder": "Masukkan kunci Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Langsung",
+  "model.dgNova3.desc": "Model utama Deepgram tanpa had 25 MB, pengasingan penutur, penyegerakan perkataan dan penstriman suara langsung.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Pantas",
+  "model.dgNova2.desc": "Model Deepgram pantas dan jimat dengan muat naik terus fail besar, pengasingan penutur dan penstriman suara langsung.",
+  "style.speakers": "Pengasingan penutur",
+  "style.speakersDesc": "Kenal pasti dan warnakan penutur dalam dialog",
+  "style.speakerLabel": "Penutur {n}",
+  "status.missingDeepgramKey": "Kunci API Deepgram tiada — tambahkannya dalam Tetapan (bahagian Kunci API).",
+  "status.deepgramUploading": "🚀 Memuat naik ke Deepgram (tiada had 25 MB)...",
+  "voice.liveBadge": "Strim Langsung",
+  "voice.liveConnecting": "📡 Menyambung ke strim langsung Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Live mendengar... Sila bercakap"
 }

@@ -334,5 +334,22 @@
   "review.emptyHint": "请选择星级评分或至少填写一项内容。",
   "review.sentMsg": "已打开评价表单并复制内容！",
   "review.copiedMsg": "评价内容已复制！",
-  "review.close": "关闭"
+  "review.close": "关闭",
+  "settings.or": "或",
+  "settings.deepgramKey": "Deepgram API 密钥",
+  "settings.deepgramPlaceholder": "输入 Deepgram 密钥",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · 实时",
+  "model.dgNova3.desc": "Deepgram 旗舰语音模型：突破 25 MB 限制，支持说话人分离、逐词同步和实时语音流。",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · 快速",
+  "model.dgNova2.desc": "快速经济的 Deepgram 模型，支持大文件直传、说话人区分和实时语音流。",
+  "style.speakers": "说话人分离",
+  "style.speakersDesc": "识别并用颜色区分对话中的不同说话人",
+  "style.speakerLabel": "说话人 {n}",
+  "status.missingDeepgramKey": "缺少 Deepgram API 密钥 — 请在设置（API 密钥部分）中添加。",
+  "status.deepgramUploading": "🚀 正在上传至 Deepgram（无 25 MB 限制）...",
+  "voice.liveBadge": "实时流式",
+  "voice.liveConnecting": "📡 正在连接 Deepgram 实时流...",
+  "voice.liveListening": "🟢 Deepgram 实时聆听中... 请说话"
 }

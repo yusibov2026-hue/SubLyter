@@ -334,5 +334,22 @@
   "review.emptyHint": "請選擇星等評分或至少填寫一個欄位。",
   "review.sentMsg": "已開啟評價表單並複製內容！",
   "review.copiedMsg": "評價內容已複製！",
-  "review.close": "關閉"
+  "review.close": "關閉",
+  "settings.or": "或",
+  "settings.deepgramKey": "Deepgram API 金鑰",
+  "settings.deepgramPlaceholder": "輸入 Deepgram 金鑰",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · 即時",
+  "model.dgNova3.desc": "Deepgram 旗艦語音模型：無 25 MB 限制，支援說話者分離、逐字同步與即時語音串流。",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · 快速",
+  "model.dgNova2.desc": "快速實惠的 Deepgram 模型，支援大檔案直接上傳、說話者辨識與即時語音串流。",
+  "style.speakers": "說話者分離",
+  "style.speakersDesc": "辨識並以顏色區分對話中的不同說話者",
+  "style.speakerLabel": "說話者 {n}",
+  "status.missingDeepgramKey": "缺少 Deepgram API 金鑰 — 請在設定（API 金鑰區段）中新增。",
+  "status.deepgramUploading": "🚀 正在上傳至 Deepgram（無 25 MB 限制）...",
+  "voice.liveBadge": "即時串流",
+  "voice.liveConnecting": "📡 正在連線至 Deepgram 即時串流...",
+  "voice.liveListening": "🟢 Deepgram 即時聆聽中... 請說話"
 }

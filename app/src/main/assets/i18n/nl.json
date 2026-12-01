@@ -334,5 +334,22 @@
   "review.emptyHint": "Kies een sterrenscore of vul minstens één veld in.",
   "review.sentMsg": "Formulier geopend en tekst gekopieerd!",
   "review.copiedMsg": "Reviewtekst gekopieerd!",
-  "review.close": "Sluiten"
+  "review.close": "Sluiten",
+  "settings.or": "OF",
+  "settings.deepgramKey": "Deepgram API-sleutel",
+  "settings.deepgramPlaceholder": "Voer Deepgram-sleutel in",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Het topmodel van Deepgram zonder 25 MB-limiet, met sprekerherkenning, woord-voor-woord sync en live spraakstreaming.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Snel",
+  "model.dgNova2.desc": "Snel en voordelig Deepgram-model met directe upload van grote bestanden, sprekerdiarisatie en live spraakstreaming.",
+  "style.speakers": "Sprekers scheiden",
+  "style.speakersDesc": "Herken sprekers in dialogen en geef ze een kleur",
+  "style.speakerLabel": "Spreker {n}",
+  "status.missingDeepgramKey": "Deepgram API-sleutel ontbreekt — voeg deze toe in Instellingen (API-sleutels).",
+  "status.deepgramUploading": "🚀 Uploaden naar Deepgram (geen 25 MB-limiet)...",
+  "voice.liveBadge": "Live streaming",
+  "voice.liveConnecting": "📡 Verbinden met Deepgram-livestream...",
+  "voice.liveListening": "🟢 Deepgram Live luistert... Spreek nu"
 }

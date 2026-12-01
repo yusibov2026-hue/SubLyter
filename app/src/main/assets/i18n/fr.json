@@ -334,5 +334,22 @@
   "review.emptyHint": "Choisissez une note ou remplissez au moins un champ.",
   "review.sentMsg": "Ouverture du formulaire et texte copié !",
   "review.copiedMsg": "Texte de l'avis copié !",
-  "review.close": "Fermer"
+  "review.close": "Fermer",
+  "settings.or": "OU",
+  "settings.deepgramKey": "Clé API Deepgram",
+  "settings.deepgramPlaceholder": "Entrez votre clé Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Direct",
+  "model.dgNova3.desc": "Modèle phare de Deepgram sans limite de 25 Mo, avec séparation des locuteurs, synchro mot à mot et dictée en direct.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Rapide",
+  "model.dgNova2.desc": "Modèle Deepgram rapide et économique avec envoi direct de gros fichiers, diarisation des locuteurs et streaming en direct.",
+  "style.speakers": "Séparation des locuteurs",
+  "style.speakersDesc": "Identifier et colorer chaque interlocuteur du dialogue",
+  "style.speakerLabel": "Locuteur {n}",
+  "status.missingDeepgramKey": "Clé API Deepgram manquante — ajoutez-la dans Paramètres (Clés API).",
+  "status.deepgramUploading": "🚀 Envoi vers Deepgram (sans limite de 25 Mo)...",
+  "voice.liveBadge": "Streaming en direct",
+  "voice.liveConnecting": "📡 Connexion au flux en direct Deepgram...",
+  "voice.liveListening": "🟢 Deepgram en direct écoute... Parlez"
 }

@@ -284,3 +284,30 @@ test('buildCues aligns boundary words up to 2.5s and anchors words[0].start to c
   assert.equal(built[0].words.length, 2);
   assert.equal(built[0].words[0].start, built[0].start);
 });
+
+test('buildCues, smartSplitLongCues, and exports support speaker separation cleanly', () => {
+  const segs = [
+    { start: 0.0, end: 2.0, text: 'Hi there. Good morning!', speaker: 0 }
+  ];
+  const words = [
+    { word: 'Hi', start: 0.0, end: 0.3, speaker: 0 },
+    { word: 'there.', start: 0.35, end: 0.7, speaker: 0 },
+    { word: 'Good', start: 0.9, end: 1.2, speaker: 1 },
+    { word: 'morning!', start: 1.25, end: 1.8, speaker: 1 }
+  ];
+  const cues = buildCues(segs, words, true);
+  assert.equal(cues.length, 2);
+  assert.equal(cues[0].speaker, 0);
+  assert.equal(cues[0].text, 'Hi there.');
+  assert.equal(cues[1].speaker, 1);
+  assert.equal(cues[1].text, 'Good morning!');
+
+  // Default exports remain unchanged without showSpeakers
+  assert.ok(!generateSRT(cues).includes('[Speaker'));
+  // Enabled showSpeakers prefixes speaker tags in SRT, VTT, TXT, ASS
+  const opts = { showSpeakers: true, formatSpeaker: (n) => `Спикер ${n}` };
+  assert.ok(generateSRT(cues, opts).includes('[Спикер 1] Hi there.'));
+  assert.ok(generateVTT(cues, opts).includes('[Спикер 2] Good morning!'));
+  assert.ok(generateTXT(cues, opts).includes('[Спикер 2] Good morning!'));
+  assert.ok(generateASS(cues, opts).includes('[Спикер 1]'));
+});

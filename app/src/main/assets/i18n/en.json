@@ -334,5 +334,22 @@
   "review.emptyHint": "Select a star rating or write at least one point.",
   "review.sentMsg": "Opening review form and copied text!",
   "review.copiedMsg": "Review text copied!",
-  "review.close": "Close"
+  "review.close": "Close",
+  "settings.or": "OR",
+  "settings.deepgramKey": "Deepgram API Key",
+  "settings.deepgramPlaceholder": "Enter Deepgram key",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Flagship Deepgram speech model with no 25 MB limit, speaker separation, word-level sync, and live voice streaming.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Fast",
+  "model.dgNova2.desc": "Fast and economical Deepgram model with direct large-file upload, speaker diarization, and live voice streaming.",
+  "style.speakers": "Speaker separation",
+  "style.speakersDesc": "Identify and color-code speakers in dialogue",
+  "style.speakerLabel": "Speaker {n}",
+  "status.missingDeepgramKey": "Deepgram API key is missing — add it in Settings (API Keys section).",
+  "status.deepgramUploading": "🚀 Uploading to Deepgram (no 25 MB limit)...",
+  "voice.liveBadge": "Live Streaming",
+  "voice.liveConnecting": "📡 Connecting to Deepgram live stream...",
+  "voice.liveListening": "🟢 Deepgram Live listening... Speak now"
 }

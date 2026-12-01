@@ -334,5 +334,22 @@
   "review.emptyHint": "একটি স্টার রেটিং দিন বা অন্তত একটি ঘর পূরণ করুন।",
   "review.sentMsg": "রিভিউ ফর্ম খোলা হয়েছে এবং টেক্সট কপি করা হয়েছে!",
   "review.copiedMsg": "রিভিউ টেক্সট কপি হয়েছে!",
-  "review.close": "বন্ধ করুন"
+  "review.close": "বন্ধ করুন",
+  "settings.or": "অথবা",
+  "settings.deepgramKey": "Deepgram API কী",
+  "settings.deepgramPlaceholder": "Deepgram কী লিখুন",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · লাইভ",
+  "model.dgNova3.desc": "২৫ MB সীমাহীন ফ্ল্যাগশিপ Deepgram মডেল — স্পিকার বিভাজন, শব্দ-ভিত্তিক সিঙ্ক এবং লাইভ ভয়েস স্ট্রিমিং সহ।",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · দ্রুত",
+  "model.dgNova2.desc": "দ্রুত ও সাশ্রয়ী Deepgram মডেল — বড় ফাইলের সরাসরি আপলোড, স্পিকার ডায়ারাইজেশন এবং লাইভ ভয়েস স্ট্রিমিং সহ।",
+  "style.speakers": "স্পিকার বিভাজন",
+  "style.speakersDesc": "সংলাপে বক্তাদের আলাদা করুন ও রঙ দিয়ে চিহ্নিত করুন",
+  "style.speakerLabel": "বক্তা {n}",
+  "status.missingDeepgramKey": "Deepgram API কী নেই — সেটিংসে (API কী বিভাগ) যোগ করুন।",
+  "status.deepgramUploading": "🚀 Deepgram-এ আপলোড হচ্ছে (২৫ MB সীমা নেই)...",
+  "voice.liveBadge": "লাইভ স্ট্রিমিং",
+  "voice.liveConnecting": "📡 Deepgram লাইভ স্ট্রিমে সংযুক্ত হচ্ছে...",
+  "voice.liveListening": "🟢 Deepgram লাইভ শুনছে... এখন বলুন"
 }

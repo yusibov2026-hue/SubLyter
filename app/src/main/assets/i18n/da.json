@@ -334,5 +334,22 @@
   "review.emptyHint": "Vælg en stjernebedømmelse eller udfyld mindst ét felt.",
   "review.sentMsg": "Åbner anmeldelsesformular og kopierede teksten!",
   "review.copiedMsg": "Anmeldelsestekst kopieret!",
-  "review.close": "Luk"
+  "review.close": "Luk",
+  "settings.or": "ELLER",
+  "settings.deepgramKey": "Deepgram API-nøgle",
+  "settings.deepgramPlaceholder": "Indtast Deepgram-nøgle",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Flagskibsmodel fra Deepgram uden 25 MB-grænse, med taleradskillelse, ordsynkronisering og live stemmestreaming.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Hurtig",
+  "model.dgNova2.desc": "Hurtig og økonomisk Deepgram-model med direkte upload af store filer, talerdiarisering og live stemmestreaming.",
+  "style.speakers": "Taleradskillelse",
+  "style.speakersDesc": "Identificer og farvekod talere i dialog",
+  "style.speakerLabel": "Taler {n}",
+  "status.missingDeepgramKey": "Deepgram API-nøgle mangler — tilføj den i Indstillinger (API-nøgler).",
+  "status.deepgramUploading": "🚀 Uploader til Deepgram (ingen 25 MB-grænse)...",
+  "voice.liveBadge": "Live-streaming",
+  "voice.liveConnecting": "📡 Opretter forbindelse til Deepgram live-stream...",
+  "voice.liveListening": "🟢 Deepgram Live lytter... Tal nu"
 }

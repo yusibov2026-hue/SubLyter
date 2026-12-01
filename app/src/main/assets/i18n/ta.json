@@ -334,5 +334,22 @@
   "review.emptyHint": "நட்சத்திர மதிப்பீட்டைத் தேர்ந்தெடுக்கவும் அல்லது குறைந்தது ஒரு புலத்தையாவது நிரப்பவும்.",
   "review.sentMsg": "விமர்சன படிவம் திறக்கப்பட்டது, உரை நகலெடுக்கப்பட்டது!",
   "review.copiedMsg": "விமர்சன உரை நகலெடுக்கப்பட்டது!",
-  "review.close": "மூடு"
+  "review.close": "மூடு",
+  "settings.or": "அல்லது",
+  "settings.deepgramKey": "Deepgram API விசை",
+  "settings.deepgramPlaceholder": "Deepgram விசையை உள்ளிடவும்",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · நேரலை",
+  "model.dgNova3.desc": "25 MB வரம்பில்லாத Deepgram முதன்மை மாதிரி — பேச்சாளர் பிரிப்பு, வார்த்தை ஒத்திசைவு மற்றும் நேரலை குரல் ஸ்ட்ரீமிங் உடன்.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · வேகம்",
+  "model.dgNova2.desc": "பெரிய கோப்புகளை நேரடியாகப் பதிவேற்றும், பேச்சாளர் பிரிப்பு மற்றும் நேரலை குரல் ஸ்ட்ரீமிங் கொண்ட வேகமான Deepgram மாதிரி.",
+  "style.speakers": "பேச்சாளர் பிரிப்பு",
+  "style.speakersDesc": "உரையாடலில் பேசுவோரைக் கண்டறிந்து வண்ணக் குறியிடவும்",
+  "style.speakerLabel": "பேச்சாளர் {n}",
+  "status.missingDeepgramKey": "Deepgram API விசை இல்லை — அமைப்புகளில் (API விசைகள் பகுதி) சேர்க்கவும்.",
+  "status.deepgramUploading": "🚀 Deepgram-க்கு பதிவேற்றப்படுகிறது (25 MB வரம்பு இல்லை)...",
+  "voice.liveBadge": "நேரலை ஸ்ட்ரீமிங்",
+  "voice.liveConnecting": "📡 Deepgram நேரலை ஸ்ட்ரீமுடன் இணைக்கிறது...",
+  "voice.liveListening": "🟢 Deepgram Live கேட்கிறது... இப்போது பேசுங்கள்"
 }

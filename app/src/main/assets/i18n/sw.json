@@ -334,5 +334,22 @@
   "review.emptyHint": "Chagua nyota au jaza angalau sehemu moja.",
   "review.sentMsg": "Fomu ya maoni imefunguliwa na maandishi yamenakiliwa!",
   "review.copiedMsg": "Maandishi ya maoni yamenakiliwa!",
-  "review.close": "Funga"
+  "review.close": "Funga",
+  "settings.or": "AU",
+  "settings.deepgramKey": "Ufunguo wa API ya Deepgram",
+  "settings.deepgramPlaceholder": "Weka ufunguo wa Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Moja kwa moja",
+  "model.dgNova3.desc": "Muundo mkuu wa Deepgram bila kikomo cha MB 25, wenye utenganishaji wa wasemaji, usawazishaji wa neno kwa neno na sauti ya moja kwa moja.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Haraka",
+  "model.dgNova2.desc": "Muundo wa haraka na wa gharama nafuu wa Deepgram wenye upakiaji wa moja kwa moja wa faili kubwa na utiririshaji wa moja kwa moja.",
+  "style.speakers": "Utenganishaji wa wasemaji",
+  "style.speakersDesc": "Tambua na tia rangi wasemaji katika mazungumzo",
+  "style.speakerLabel": "Msemaji {n}",
+  "status.missingDeepgramKey": "Ufunguo wa API ya Deepgram unakosekana — uongeze katika Mipangilio (sehemu ya Funguo za API).",
+  "status.deepgramUploading": "🚀 Inapakia kwa Deepgram (bila kikomo cha MB 25)...",
+  "voice.liveBadge": "Mtiririko wa Moja kwa Moja",
+  "voice.liveConnecting": "📡 Inaunganisha kwa mtiririko wa moja kwa moja wa Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Live inasikiliza... Zungumza sasa"
 }

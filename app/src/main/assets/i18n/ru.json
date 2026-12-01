@@ -334,5 +334,22 @@
   "review.emptyHint": "Поставьте оценку или заполните хотя бы одно поле.",
   "review.sentMsg": "Форма отзыва открыта, текст скопирован!",
   "review.copiedMsg": "Текст отзыва скопирован!",
-  "review.close": "Закрыть"
+  "review.close": "Закрыть",
+  "settings.or": "ИЛИ",
+  "settings.deepgramKey": "API-ключ Deepgram",
+  "settings.deepgramPlaceholder": "Введите ключ Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Поток",
+  "model.dgNova3.desc": "Флагманская модель Deepgram: без лимита 25 МБ, разделение спикеров, пословная синхронизация и потоковый диктофон.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Быстро",
+  "model.dgNova2.desc": "Быстрая и экономичная модель Deepgram с прямой загрузкой больших файлов, диаризацией спикеров и потоковым диктофоном.",
+  "style.speakers": "Разделение спикеров",
+  "style.speakersDesc": "Определять и подсвечивать цветом разных говорящих",
+  "style.speakerLabel": "Спикер {n}",
+  "status.missingDeepgramKey": "Не указан API-ключ Deepgram — добавьте его в Настройках (раздел API-ключи).",
+  "status.deepgramUploading": "🚀 Загрузка в Deepgram (без лимита 25 МБ)...",
+  "voice.liveBadge": "Потоковый режим",
+  "voice.liveConnecting": "📡 Подключение к потоку Deepgram...",
+  "voice.liveListening": "🟢 Поток Deepgram слушает... Говорите"
 }

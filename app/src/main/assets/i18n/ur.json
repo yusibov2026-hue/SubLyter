@@ -334,5 +334,22 @@
   "review.emptyHint": "اسٹار ریٹنگ منتخب کریں یا کم از کم ایک خانہ پُر کریں۔",
   "review.sentMsg": "جائزہ فارم کھل رہا ہے اور متن کاپی ہو گیا!",
   "review.copiedMsg": "جائزے کا متن کاپی ہو گیا!",
-  "review.close": "بند کریں"
+  "review.close": "بند کریں",
+  "settings.or": "یا",
+  "settings.deepgramKey": "Deepgram API کلید",
+  "settings.deepgramPlaceholder": "Deepgram کلید درج کریں",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · لائیو",
+  "model.dgNova3.desc": "25 MB حد کے بغیر Deepgram کا فلیگ شپ ماڈل — اسپیکر علیحدگی، لفظ بہ لفظ ہم آہنگی اور لائیو وائس اسٹریمنگ کے ساتھ۔",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · تیز",
+  "model.dgNova2.desc": "بڑی فائلوں کی براہ راست اپ لوڈ، اسپیکر کی پہچان اور لائیو وائس اسٹریمنگ والا تیز اور کم خرچ Deepgram ماڈل۔",
+  "style.speakers": "اسپیکرز کی علیحدگی",
+  "style.speakersDesc": "گفتگو میں بولنے والوں کی شناخت اور رنگ سے نمایاں کریں",
+  "style.speakerLabel": "بولنے والا {n}",
+  "status.missingDeepgramKey": "Deepgram API کلید غائب ہے — اسے ترتیبات (API کلیدیں) میں شامل کریں۔",
+  "status.deepgramUploading": "🚀 Deepgram پر اپ لوڈ ہو رہا ہے (25 MB کی کوئی حد نہیں)...",
+  "voice.liveBadge": "لائیو اسٹریمنگ",
+  "voice.liveConnecting": "📡 Deepgram لائیو اسٹریم سے منسلک ہو رہا ہے...",
+  "voice.liveListening": "🟢 Deepgram لائیو سن رہا ہے... اب بولیں"
 }

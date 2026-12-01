@@ -21,6 +21,7 @@
   /* ---- Защита ключей через EncryptedSharedPreferences (Android Keystore) ---- */
   let sessionGroqKeys = '';
   let sessionGeminiKey = '';
+  let sessionDeepgramKey = '';
 
   function parseKeyList(rawText) {
     const keys = [];
@@ -98,6 +99,38 @@
       }
     }
     return sessionGeminiKey;
+  }
+
+  function saveDeepgramApiKey(key) {
+    const clean = String(key || '').trim();
+    sessionDeepgramKey = clean;
+    const bridge = getBridge();
+    if (bridge && typeof bridge.saveDeepgramApiKey === 'function') {
+      try { bridge.saveDeepgramApiKey(clean); } catch (e) { diag.logError('keystore.saveDeepgram', e); }
+    } else if (bridge && typeof bridge.saveSecureKey === 'function') {
+      try { bridge.saveSecureKey('deepgram_api_key', clean); } catch (e) { diag.logError('keystore.saveDeepgram', e); }
+    }
+  }
+
+  function getDeepgramApiKeyFromKeystore() {
+    const bridge = getBridge();
+    if (bridge && typeof bridge.getDeepgramApiKey === 'function') {
+      try {
+        const k = String(bridge.getDeepgramApiKey() || '').trim();
+        if (k) return k;
+      } catch (e) {
+        diag.logWarn('keystore.getDeepgram', e);
+      }
+    }
+    if (bridge && typeof bridge.getSecureKey === 'function') {
+      try {
+        const k = String(bridge.getSecureKey('deepgram_api_key') || '').trim();
+        if (k) return k;
+      } catch (e) {
+        diag.logWarn('keystore.getDeepgramFallback', e);
+      }
+    }
+    return sessionDeepgramKey;
   }
 
   /* ---- Локальная история проектов (IndexedDB: переиспользуемое соединение + сериализация) ---- */
@@ -438,6 +471,8 @@
     getGroqApiKeysFromKeystore,
     saveGeminiKeyToKeystore,
     getGeminiKeyFromKeystore,
+    saveDeepgramApiKey,
+    getDeepgramApiKeyFromKeystore,
     saveProjectToHistory,
     getProjectFromHistory,
     listHistoryProjects,

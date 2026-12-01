@@ -334,5 +334,22 @@
   "review.emptyHint": "Bir yıldız puanı seçin veya en az bir alan doldurun.",
   "review.sentMsg": "Yorum formu açıldı ve metin kopyalandı!",
   "review.copiedMsg": "Yorum metni kopyalandı!",
-  "review.close": "Kapat"
+  "review.close": "Kapat",
+  "settings.or": "VEYA",
+  "settings.deepgramKey": "Deepgram API Anahtarı",
+  "settings.deepgramPlaceholder": "Deepgram anahtarını girin",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Canlı",
+  "model.dgNova3.desc": "25 MB sınırı olmayan, konuşmacı ayrımı, kelime bazlı senkronizasyon ve canlı ses akışı sunan amiral Deepgram modeli.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Hızlı",
+  "model.dgNova2.desc": "Büyük dosyaları doğrudan yükleyen, konuşmacı ayrımlı ve canlı ses akışlı hızlı ekonomik Deepgram modeli.",
+  "style.speakers": "Konuşmacı ayrımı",
+  "style.speakersDesc": "Diyalogdaki konuşmacıları ayırt et ve renklendir",
+  "style.speakerLabel": "Konuşmacı {n}",
+  "status.missingDeepgramKey": "Deepgram API anahtarı eksik — Ayarlar'dan (API Anahtarları) ekleyin.",
+  "status.deepgramUploading": "🚀 Deepgram'a yükleniyor (25 MB sınırı yok)...",
+  "voice.liveBadge": "Canlı Akış",
+  "voice.liveConnecting": "📡 Deepgram canlı akışına bağlanılıyor...",
+  "voice.liveListening": "🟢 Deepgram Canlı dinliyor... Konuşun"
 }

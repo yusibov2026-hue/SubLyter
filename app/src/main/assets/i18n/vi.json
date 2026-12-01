@@ -334,5 +334,22 @@
   "review.emptyHint": "Hãy chọn số sao hoặc nhập ít nhất một mục.",
   "review.sentMsg": "Đang mở biểu mẫu và đã sao chép nội dung!",
   "review.copiedMsg": "Đã sao chép nội dung đánh giá!",
-  "review.close": "Đóng"
+  "review.close": "Đóng",
+  "settings.or": "HOẶC",
+  "settings.deepgramKey": "Khóa API Deepgram",
+  "settings.deepgramPlaceholder": "Nhập khóa Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Trực tiếp",
+  "model.dgNova3.desc": "Mô hình Deepgram hàng đầu không giới hạn 25 MB, hỗ trợ tách người nói, đồng bộ từng từ và thu âm trực tiếp.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Nhanh",
+  "model.dgNova2.desc": "Mô hình Deepgram nhanh và tiết kiệm với tải lên trực tiếp tệp lớn, phân tách người nói và thu âm trực tiếp.",
+  "style.speakers": "Tách người nói",
+  "style.speakersDesc": "Nhận diện và tô màu từng người nói trong hội thoại",
+  "style.speakerLabel": "Người nói {n}",
+  "status.missingDeepgramKey": "Thiếu khóa API Deepgram — hãy thêm trong Cài đặt (mục Khóa API).",
+  "status.deepgramUploading": "🚀 Đang tải lên Deepgram (không giới hạn 25 MB)...",
+  "voice.liveBadge": "Phát trực tiếp",
+  "voice.liveConnecting": "📡 Đang kết nối luồng trực tiếp Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Live đang nghe... Hãy nói"
 }

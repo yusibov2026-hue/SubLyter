@@ -36,6 +36,8 @@
       getCues,
       getOriginalCues,
       getDualSubEnabled,
+      getSpeakerSepEnabled,
+      t: tArg,
       onWordTap,
       subMenuBtn,
       subMenu,
@@ -51,6 +53,10 @@
       requestWakeLock,
       releaseWakeLock
     } = deps;
+
+    const t = typeof tArg === 'function'
+      ? tArg
+      : (key, vars) => (root.i18n && typeof root.i18n.t === 'function' ? root.i18n.t(key, vars) : key);
 
     const TRANSPARENT_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     const secondarySubtitleEl = document.getElementById('subtitleSecondaryText');
@@ -281,6 +287,17 @@
       if (!mainCueSame) {
         const mainWrap = document.createElement('div');
         mainWrap.className = 'sub-main-line';
+        if (typeof getSpeakerSepEnabled === 'function' && getSpeakerSepEnabled() && typeof cue.speaker === 'number') {
+          const spNum = Math.max(0, Math.floor(cue.speaker));
+          const spColorIdx = spNum % 6;
+          mainWrap.dataset.speaker = String(spColorIdx);
+          const spTag = document.createElement('span');
+          spTag.className = 'sub-speaker-tag';
+          spTag.dataset.speaker = String(spColorIdx);
+          const spLabel = t('style.speakerLabel', { n: spNum + 1 });
+          spTag.textContent = spLabel === 'style.speakerLabel' ? `Speaker ${spNum + 1}` : spLabel;
+          mainWrap.appendChild(spTag);
+        }
         const cueWords = (Array.isArray(cue.words) && cue.words.length)
           ? cue.words
           : (cue.text ? [{ word: cue.text, start: cue.start, end: cue.end }] : []);

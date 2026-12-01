@@ -16,6 +16,7 @@
       .replace(/gsk_[A-Za-z0-9_\-]+/g, 'gsk_***')
       .replace(/AIza[0-9A-Za-z\-_]+/g, 'AIza***')
       .replace(/(Bearer\s+)[A-Za-z0-9._\-]+/gi, '$1***')
+      .replace(/(Token\s+)[A-Za-z0-9._\-]+/gi, '$1***')
       .replace(/([?&]key=)[^&\s]+/gi, '$1***');
   }
 

@@ -394,6 +394,31 @@
     );
   }
 
+  async function requestGeminiTranslationBatch(payload, prevContext, targetLang, signal, ctx = {}) {
+    const contextHint = prevContext.length
+      ? `\nPrevious lines for context only (DO NOT include in output): ${JSON.stringify(prevContext)}`
+      : '';
+    const model = ctx.geminiModel || 'gemini-2.5-flash';
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const systemPrompt = `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Keep the exact same "id" numbers, preserve natural flow and gender agreement using context, and return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]}. Do not merge, skip, or split items.${contextHint}`;
+    const genCfg = { responseMimeType: 'application/json', temperature: 0.1 };
+    if (String(model).startsWith('gemini-4')) {
+      genCfg.thinkingConfig = { thinkingLevel: 'LOW', includeThoughts: false };
+    }
+    return fetchWithTimeout(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': ctx.geminiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify({ items: payload }) }] }],
+        generationConfig: genCfg
+      })
+    }, 60000, signal);
+  }
+
   async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
     const primaryModel = ctx.primaryModel || 'openai/gpt-oss-120b';
@@ -407,19 +432,31 @@
     let failed = 0;
 
     try {
-      let res = await requestTranslationBatch(payload, prevContext, targetLang, primaryModel, signal, ctx);
-      if (!res.ok && primaryModel !== fallbackModel) {
-        res = await requestTranslationBatch(payload, prevContext, targetLang, fallbackModel, signal, ctx);
-      }
-      if (!res.ok) return batch.length;
+      const hasGroqKeys = Boolean(ctx.keyPool && typeof ctx.keyPool.getKeys === 'function' && ctx.keyPool.getKeys().length) ||
+        Boolean(typeof ctx.getKeys === 'function' && (ctx.getKeys() || []).length);
+      let parsed = null;
 
-      const data = await res.json();
-      let content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
-      content = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-      const parsed = JSON.parse(content);
+      if (!hasGroqKeys && ctx.geminiKey) {
+        const gRes = await requestGeminiTranslationBatch(payload, prevContext, targetLang, signal, ctx);
+        if (!gRes.ok) return batch.length;
+        const gData = await gRes.json();
+        const rawTxt = String((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
+        parsed = JSON.parse(rawTxt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '') || '{}');
+      } else {
+        let res = await requestTranslationBatch(payload, prevContext, targetLang, primaryModel, signal, ctx);
+        if (!res.ok && primaryModel !== fallbackModel) {
+          res = await requestTranslationBatch(payload, prevContext, targetLang, fallbackModel, signal, ctx);
+        }
+        if (!res.ok) return batch.length;
+
+        const data = await res.json();
+        let content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+        content = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+        parsed = JSON.parse(content);
+      }
 
       const received = new Set();
-      if (parsed.items && Array.isArray(parsed.items)) {
+      if (parsed && parsed.items && Array.isArray(parsed.items)) {
         parsed.items.forEach((item) => {
           const target = batch[item.id];
           if (target && typeof item.text === 'string') {

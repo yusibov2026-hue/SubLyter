@@ -334,5 +334,22 @@
   "review.emptyHint": "Selectează o notă sau completează cel puțin un câmp.",
   "review.sentMsg": "Se deschide formularul și textul a fost copiat!",
   "review.copiedMsg": "Textul recenziei a fost copiat!",
-  "review.close": "Închide"
+  "review.close": "Închide",
+  "settings.or": "SAU",
+  "settings.deepgramKey": "Cheie API Deepgram",
+  "settings.deepgramPlaceholder": "Introduceți cheia Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Modelul emblematic Deepgram fără limită de 25 MB, cu separare a vorbitorilor, sincronizare pe cuvinte și streaming live.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Rapid",
+  "model.dgNova2.desc": "Model Deepgram rapid și economic cu încărcare directă a fișierelor mari, diarizare a vorbitorilor și streaming live.",
+  "style.speakers": "Separare vorbitori",
+  "style.speakersDesc": "Identifică și colorează diferit vorbitorii din dialog",
+  "style.speakerLabel": "Vorbitor {n}",
+  "status.missingDeepgramKey": "Lipsește cheia API Deepgram — adaug-o în Setări (secțiunea Chei API).",
+  "status.deepgramUploading": "🚀 Se încarcă în Deepgram (fără limită de 25 MB)...",
+  "voice.liveBadge": "Streaming live",
+  "voice.liveConnecting": "📡 Se conectează la fluxul live Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Live ascultă... Vorbiți"
 }

@@ -206,7 +206,8 @@
       }
       let hasPause = false;
       for (let idx = 0; idx < words.length - 1; idx++) {
-        if ((words[idx + 1].start - words[idx].end) >= 0.75) {
+        const spChange = typeof words[idx].speaker === 'number' && typeof words[idx + 1].speaker === 'number' && words[idx].speaker !== words[idx + 1].speaker;
+        if (spChange || (words[idx + 1].start - words[idx].end) >= 0.75) {
           hasPause = true;
           break;
         }
@@ -224,11 +225,13 @@
         const isLast = i === words.length - 1;
         const nextW = !isLast ? words[i + 1] : null;
         const gap = nextW ? (nextW.start - w.end) : 0;
+        const speakerChange = Boolean(nextW && typeof w.speaker === 'number' && typeof nextW.speaker === 'number' && w.speaker !== nextW.speaker);
         const remaining = words.length - 1 - i;
         const hasStrongPunct = /[.!?…]$/.test(w.word);
         const hasSoftPunct = /[,;:—–-]$/.test(w.word);
 
         const shouldSplit = !isLast && (
+          speakerChange ||
           (gap >= 1.2 && currentWords.length >= 1 && remaining >= 1) ||
           (gap >= 0.75 && currentWords.length >= 2 && remaining >= 2) ||
           (words.length > maxWords && (
@@ -239,12 +242,16 @@
         );
 
         if (shouldSplit || isLast) {
-          out.push({
+          const spWord = currentWords.find((x) => typeof x.speaker === 'number');
+          const sp = spWord ? spWord.speaker : cue.speaker;
+          const nextCue = {
             start: currentWords[0].start,
             end: Math.max(currentWords[currentWords.length - 1].end, currentWords[0].start + 0.05),
             text: currentWords.map((x) => x.word).join(' '),
             words: currentWords
-          });
+          };
+          if (typeof sp === 'number') nextCue.speaker = sp;
+          out.push(nextCue);
           currentWords = [];
         }
       }
@@ -255,12 +262,16 @@
   /** Выравнивание слов по сегментам за O(W + S) двумя указателями вместо O(W * S). */
   function buildCues(rawSegments, rawWords, smartSplitEnabled = true) {
     const segs = (rawSegments || [])
-      .map((s) => ({
-        start: Number(s.start) || 0,
-        end: Number(s.end) || 0,
-        text: String(s.text || '').trim(),
-        words: []
-      }))
+      .map((s) => {
+        const item = {
+          start: Number(s.start) || 0,
+          end: Number(s.end) || 0,
+          text: String(s.text || '').trim(),
+          words: []
+        };
+        if (typeof s.speaker === 'number' && isFinite(s.speaker)) item.speaker = s.speaker;
+        return item;
+      })
       .filter((c) => c.text && c.end > c.start)
       .sort((a, b) => a.start - b.start);
 
@@ -273,7 +284,9 @@
         const text = String(w.word || '').trim();
         if (!text || !isFinite(start) || !isFinite(end)) return null;
         if (!(end > start)) end = start + 0.08;
-        return { word: text, start, end };
+        const item = { word: text, start, end };
+        if (typeof w.speaker === 'number' && isFinite(w.speaker)) item.speaker = w.speaker;
+        return item;
       })
       .filter(Boolean)
       .sort((a, b) => a.start - b.start);
@@ -313,14 +326,19 @@
             c.words[wi].end = c.words[wi].start + 0.05;
           }
         }
-        return {
+        const spWord = c.words.find((w) => typeof w.speaker === 'number');
+        const cueObj = {
           start: c.words[0].start,
           end: Math.max(c.words[c.words.length - 1].end, c.words[0].start + 0.05),
           text: c.words.map((w) => w.word).join(' '),
           words: c.words
         };
+        if (typeof c.speaker === 'number') cueObj.speaker = c.speaker;
+        else if (spWord) cueObj.speaker = spWord.speaker;
+        return cueObj;
       }
       const cue = { start: c.start, end: c.end, text: c.text, words: [] };
+      if (typeof c.speaker === 'number') cue.speaker = c.speaker;
       distributeWords(cue);
       return cue;
     });
@@ -442,33 +460,45 @@
       (item.segments || []).forEach((seg) => {
         const absMid = (seg.start + seg.end) / 2 + cPos;
         if (absMid < cCutoff || absMid >= cNextCutoff) return;
-        allSegments.push({
+        const outSeg = {
           start: seg.start + cPos,
           end: seg.end + cPos,
           text: seg.text
-        });
+        };
+        if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
+        allSegments.push(outSeg);
       });
 
       (item.words || []).forEach((w) => {
         const absMid = (w.start + w.end) / 2 + cPos;
         if (absMid < cCutoff || absMid >= cNextCutoff) return;
-        allWords.push({
+        const outWord = {
           word: w.word,
           start: w.start + cPos,
           end: w.end + cPos
-        });
+        };
+        if (typeof w.speaker === 'number') outWord.speaker = w.speaker;
+        allWords.push(outWord);
       });
     }
     return { allSegments, allWords };
   }
 
   function cloneCues(cueList) {
-    return (cueList || []).map((c) => ({
-      start: c.start,
-      end: c.end,
-      text: c.text,
-      words: (c.words || []).map((w) => ({ word: w.word, start: w.start, end: w.end }))
-    }));
+    return (cueList || []).map((c) => {
+      const cloned = {
+        start: c.start,
+        end: c.end,
+        text: c.text,
+        words: (c.words || []).map((w) => {
+          const cw = { word: w.word, start: w.start, end: w.end };
+          if (typeof w.speaker === 'number') cw.speaker = w.speaker;
+          return cw;
+        })
+      };
+      if (typeof c.speaker === 'number') cloned.speaker = c.speaker;
+      return cloned;
+    });
   }
 
   const timeVTT = (sec) => {
@@ -490,12 +520,20 @@
     return `&H${alphaHex}${b}${g}${r}`;
   }
 
-  function generateVTT(cueArr) {
-    return 'WEBVTT\n\n' + cueArr.map((c) => `${timeVTT(c.start)} --> ${timeVTT(c.end)}\n${c.text.replace(/-->/g, '—>')}\n`).join('\n');
+  function formatCueExportText(cue, opts) {
+    const baseText = String((cue && cue.text) || '').replace(/-->/g, '—>');
+    if (!opts || !opts.showSpeakers || typeof (cue && cue.speaker) !== 'number') return baseText;
+    const spNum = Math.max(0, Math.floor(cue.speaker)) + 1;
+    const label = typeof opts.formatSpeaker === 'function' ? opts.formatSpeaker(spNum) : `Speaker ${spNum}`;
+    return `[${label}] ${baseText}`;
   }
 
-  function generateSRT(cueArr) {
-    return cueArr.map((c, i) => `${i + 1}\n${timeSRT(c.start)} --> ${timeSRT(c.end)}\n${c.text.replace(/-->/g, '—>')}\n`).join('\n');
+  function generateVTT(cueArr, opts = {}) {
+    return 'WEBVTT\n\n' + cueArr.map((c) => `${timeVTT(c.start)} --> ${timeVTT(c.end)}\n${formatCueExportText(c, opts)}\n`).join('\n');
+  }
+
+  function generateSRT(cueArr, opts = {}) {
+    return cueArr.map((c, i) => `${i + 1}\n${timeSRT(c.start)} --> ${timeSRT(c.end)}\n${formatCueExportText(c, opts)}\n`).join('\n');
   }
 
   function generateASS(cueArr, styleOpts = {}) {
@@ -510,10 +548,18 @@
       ? Math.round(((100 - opacityVal) / 100) * 255).toString(16).padStart(2, '0').toUpperCase()
       : 'FF';
     const backCol = `&H${backAlpha}000000`;
+    const speakerPalette = ['&H00F8BD38&', '&H0024BFFB&', '&H0099D334&', '&H00B672F4&', '&H00FA8BA7&', '&H003C92FB&'];
 
     let out = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${cleanFont},${fontSize},${primaryCol},${secondaryCol},&H00000000,${backCol},-1,0,0,0,100,100,0,0,1,3,0,2,40,40,${marginV},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
     cueArr.forEach((c) => {
       let prevEnd = c.start;
+      let prefix = '';
+      if (styleOpts.showSpeakers && typeof c.speaker === 'number') {
+        const spIdx = Math.max(0, Math.floor(c.speaker));
+        const label = typeof styleOpts.formatSpeaker === 'function' ? styleOpts.formatSpeaker(spIdx + 1) : `Speaker ${spIdx + 1}`;
+        const spCol = speakerPalette[spIdx % speakerPalette.length];
+        prefix = `{\\c${spCol}}[${label}]{\\r} `;
+      }
       const txt = (c.words || []).map((w) => {
         const gapCs = Math.max(0, Math.round((w.start - prevEnd) * 100));
         const durCs = Math.max(1, Math.round((w.end - w.start) * 100));
@@ -522,13 +568,20 @@
         const cleanWord = String(w.word).replace(/\r?\n/g, '\\N');
         return `${gapTag}{\\kf${durCs}}${cleanWord} `;
       }).join('');
-      out += `Dialogue: 0,${timeASS(c.start)},${timeASS(c.end)},Default,,0,0,0,,${txt.trim()}\n`;
+      out += `Dialogue: 0,${timeASS(c.start)},${timeASS(c.end)},Default,,0,0,0,,${prefix}${txt.trim()}\n`;
     });
     return out;
   }
 
-  function generateTXT(cueArr) {
-    return cueArr.map((c) => c.text).join('\n');
+  function generateTXT(cueArr, opts = {}) {
+    return cueArr.map((c) => {
+      if (opts && opts.showSpeakers && typeof c.speaker === 'number') {
+        const spNum = Math.max(0, Math.floor(c.speaker)) + 1;
+        const label = typeof opts.formatSpeaker === 'function' ? opts.formatSpeaker(spNum) : `Speaker ${spNum}`;
+        return `[${label}] ${c.text}`;
+      }
+      return c.text;
+    }).join('\n');
   }
 
   return {

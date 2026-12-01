@@ -334,5 +334,22 @@
   "review.emptyHint": "Wybierz ocenę gwiazdkową lub wypełnij przynajmniej jedno pole.",
   "review.sentMsg": "Otwieranie formularza i skopiowano tekst!",
   "review.copiedMsg": "Tekst opinii skopiowany!",
-  "review.close": "Zamknij"
+  "review.close": "Zamknij",
+  "settings.or": "LUB",
+  "settings.deepgramKey": "Klucz API Deepgram",
+  "settings.deepgramPlaceholder": "Wpisz klucz Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Na żywo",
+  "model.dgNova3.desc": "Flagowy model Deepgram bez limitu 25 MB, z rozdzielaniem mówców, synchronizacją co do słowa i strumieniowaniem na żywo.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Szybki",
+  "model.dgNova2.desc": "Szybki i oszczędny model Deepgram z bezpośrednim przesyłaniem dużych plików, diaryzacją mówców i strumieniowaniem na żywo.",
+  "style.speakers": "Rozdzielanie mówców",
+  "style.speakersDesc": "Rozpoznawaj i oznaczaj kolorami mówców w dialogu",
+  "style.speakerLabel": "Mówca {n}",
+  "status.missingDeepgramKey": "Brak klucza API Deepgram — dodaj go w Ustawieniach (sekcja Klucze API).",
+  "status.deepgramUploading": "🚀 Przesyłanie do Deepgram (bez limitu 25 MB)...",
+  "voice.liveBadge": "Strumień na żywo",
+  "voice.liveConnecting": "📡 Łączenie ze strumieniem Deepgram na żywo...",
+  "voice.liveListening": "🟢 Deepgram Live słucha... Mów teraz"
 }

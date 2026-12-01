@@ -186,6 +186,10 @@ class NativeBridge(private val manager: ExoPlayerManager) {
     fun startNativeVoiceRecording(): String = manager.startNativeVoiceRecording()
 
     @JavascriptInterface
+    fun startNativeVoiceRecordingStream(streamPcm: Boolean): String =
+        manager.startNativeVoiceRecordingStream(streamPcm)
+
+    @JavascriptInterface
     fun stopNativeVoiceRecording(): String = manager.stopNativeVoiceRecording()
 
     @JavascriptInterface
@@ -202,6 +206,12 @@ class NativeBridge(private val manager: ExoPlayerManager) {
 
     @JavascriptInterface
     fun getGeminiApiKey(): String = manager.keyVault.getGeminiApiKey()
+
+    @JavascriptInterface
+    fun saveDeepgramApiKey(key: String): Boolean = manager.keyVault.saveDeepgramApiKey(key)
+
+    @JavascriptInterface
+    fun getDeepgramApiKey(): String = manager.keyVault.getDeepgramApiKey()
 
     @JavascriptInterface
     fun saveSecureKey(alias: String, plainValue: String): Boolean = manager.keyVault.saveSecureKey(alias, plainValue)

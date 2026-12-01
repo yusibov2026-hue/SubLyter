@@ -334,5 +334,22 @@
   "review.emptyHint": "აირჩიეთ ვარსკვლავებით შეფასება ან შეავსეთ ერთი ველი მაინც.",
   "review.sentMsg": "ფორმა იხსნება და ტექსტი დაკოპირდა!",
   "review.copiedMsg": "შეფასების ტექსტი დაკოპირდა!",
-  "review.close": "დახურვა"
+  "review.close": "დახურვა",
+  "settings.or": "ან",
+  "settings.deepgramKey": "Deepgram API გასაღები",
+  "settings.deepgramPlaceholder": "შეიყვანეთ Deepgram გასაღები",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · პირდაპირი",
+  "model.dgNova3.desc": "Deepgram-ის ფლაგმანური მოდელი 25 მბ ლიმიტის გარეშე, სპიკერების გამიჯვნით, სიტყვა-სიტყვით სინქრონიზაციით და ცოცხალი სტრიმინგით.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · სწრაფი",
+  "model.dgNova2.desc": "სწრაფი და ეკონომიური Deepgram მოდელი დიდი ფაილების პირდაპირი ატვირთვით, სპიკერების გამიჯვნით და ცოცხალი სტრიმინგით.",
+  "style.speakers": "სპიკერების გამიჯვნა",
+  "style.speakersDesc": "დიალოგში მოსაუბრეების ამოცნობა და ფერებით გამოყოფა",
+  "style.speakerLabel": "სპიკერი {n}",
+  "status.missingDeepgramKey": "Deepgram API გასაღები აკლია — დაამატეთ პარამეტრებში (API გასაღებები).",
+  "status.deepgramUploading": "🚀 იტვირთება Deepgram-ში (25 მბ ლიმიტის გარეშე)...",
+  "voice.liveBadge": "ცოცხალი სტრიმი",
+  "voice.liveConnecting": "📡 უკავშირდება Deepgram-ის ცოცხალ სტრიმს...",
+  "voice.liveListening": "🟢 Deepgram Live გისმენთ... ისაუბრეთ"
 }

@@ -334,5 +334,22 @@
   "review.emptyHint": "Баҳои ситорача интихоб кунед ё ақаллан як хонаро пур кунед.",
   "review.sentMsg": "Шакли тақриз кушода шуд ва матн нусхабардорӣ шуд!",
   "review.copiedMsg": "Матни тақриз нусхабардорӣ шуд!",
-  "review.close": "Пӯшидан"
+  "review.close": "Пӯшидан",
+  "settings.or": "Ё",
+  "settings.deepgramKey": "Калиди API Deepgram",
+  "settings.deepgramPlaceholder": "Калиди Deepgram-ро ворид кунед",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Ҷорӣ",
+  "model.dgNova3.desc": "Модели асосии Deepgram бе маҳдудияти 25 МБ, бо ҷудосозии гӯяндагон, ҳамоҳангсозии калима ба калима ва сабти ҷорӣ.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Суръатнок",
+  "model.dgNova2.desc": "Модели тез ва сарфакори Deepgram бо боргузории мустақими файлҳои калон, диаризатсия ва сабти ҷорӣ.",
+  "style.speakers": "Ҷудосозии гӯяндагон",
+  "style.speakersDesc": "Муайян ва рангбандии гӯяндагон дар муколама",
+  "style.speakerLabel": "Гӯянда {n}",
+  "status.missingDeepgramKey": "Калиди API Deepgram нест — онро дар Танзимот (бахши Калидҳои API) илова кунед.",
+  "status.deepgramUploading": "🚀 Боргузорӣ ба Deepgram (бе маҳдудияти 25 МБ)...",
+  "voice.liveBadge": "Ҷараёни зинда",
+  "voice.liveConnecting": "📡 Пайвастшавӣ ба ҷараёни зиндаи Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Live гӯш мекунад... Сухан гӯед"
 }

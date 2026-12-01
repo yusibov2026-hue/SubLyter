@@ -334,5 +334,22 @@
   "review.emptyHint": "Selecione uma nota ou preencha pelo menos um campo.",
   "review.sentMsg": "Abrindo formulário e texto copiado!",
   "review.copiedMsg": "Texto da avaliação copiado!",
-  "review.close": "Fechar"
+  "review.close": "Fechar",
+  "settings.or": "OU",
+  "settings.deepgramKey": "Chave API Deepgram",
+  "settings.deepgramPlaceholder": "Digite a chave Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Ao vivo",
+  "model.dgNova3.desc": "Modelo principal da Deepgram sem limite de 25 MB, com separação de falantes, sincronia por palavra e streaming de voz ao vivo.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Rápido",
+  "model.dgNova2.desc": "Modelo rápido e econômico da Deepgram com envio direto de arquivos grandes, diarização e streaming de voz ao vivo.",
+  "style.speakers": "Separação de falantes",
+  "style.speakersDesc": "Identifique e destaque por cor os falantes no diálogo",
+  "style.speakerLabel": "Falante {n}",
+  "status.missingDeepgramKey": "Chave API Deepgram ausente — adicione-a nas Configurações (Chaves API).",
+  "status.deepgramUploading": "🚀 Enviando para o Deepgram (sem limite de 25 MB)...",
+  "voice.liveBadge": "Streaming ao vivo",
+  "voice.liveConnecting": "📡 Conectando ao stream ao vivo Deepgram...",
+  "voice.liveListening": "🟢 Deepgram ao vivo ouvindo... Pode falar"
 }

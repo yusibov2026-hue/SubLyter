@@ -22,6 +22,8 @@
     return mod && typeof mod.t === 'function' ? mod.t(key, vars) : key;
   };
   const getBridgeMod = () => bridgeArg || (typeof globalThis !== 'undefined' && globalThis.SubLyter && globalThis.SubLyter.bridge) || null;
+  const getDeepgramMod = () => (typeof globalThis !== 'undefined' && globalThis.SubLyter && globalThis.SubLyter.deepgram) || null;
+  const getLocalWhisperMod = () => (typeof globalThis !== 'undefined' && globalThis.SubLyter && globalThis.SubLyter.localWhisper) || null;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const REVIEW_STEPS_DAYS = [1, 3, 7, 14, 30];
 
@@ -275,6 +277,46 @@
     let isRecording = false;
     let isNativeRec = false;
     let awaitingNativeMicPerm = false;
+    let pendingStreamMode = false;
+    let dgLiveStream = null;
+
+    function getActiveSpeechModel() {
+      return (deps.getActiveWhisperModel ? deps.getActiveWhisperModel() : '') || 'whisper-large-v3-turbo';
+    }
+
+    function isDeepgramSpeechModel(m) {
+      const dg = getDeepgramMod();
+      return Boolean(dg && dg.isDeepgramModel(m));
+    }
+
+    function ensureVoiceProviderKey(statusTargetEl) {
+      const model = getActiveSpeechModel();
+      const dgMod = getDeepgramMod();
+      const lwMod = getLocalWhisperMod();
+      const dgKey = deps.getDeepgramApiKey ? String(deps.getDeepgramApiKey() || '').trim() : '';
+      const keys = deps.getApiKeys ? deps.getApiKeys() : [];
+      const voiceTargetLang = ($('voiceTranslateLang') && $('voiceTranslateLang').value) || '';
+
+      if (dgMod && dgMod.isDeepgramModel(model)) {
+        if (!dgKey) {
+          if (statusTargetEl) statusTargetEl.textContent = t('status.missingDeepgramKey');
+          if (deps.showMissingApiStatus) deps.showMissingApiStatus(true, 'deepgram');
+          if (deps.openApiSettingsFocus) deps.openApiSettingsFocus('deepgram');
+          return false;
+        }
+        return true;
+      }
+      if (lwMod && lwMod.isLocalWhisperModel(model)) {
+        if (voiceTargetLang && !keys.length) {
+          if (statusTargetEl) statusTargetEl.textContent = t('status.missingApiGen');
+          if (deps.showMissingApiStatus) deps.showMissingApiStatus(true, 'groq');
+          if (deps.openApiSettingsFocus) deps.openApiSettingsFocus('groq');
+          return false;
+        }
+        return true;
+      }
+      return ensureGroqKey(statusTargetEl);
+    }
 
     const getGroqCtx = () => ({
       keyPool: deps.keyPool,
@@ -1166,8 +1208,21 @@
     const voiceFileNameEl = $('voiceFileName');
     const voiceTranslateLangEl = $('voiceTranslateLang');
     const voiceSearchInput = $('voiceSearchInput');
+    const voiceLiveBadgeEl = $('voiceLiveBadge');
+    const voiceLiveBoxEl = $('voiceLiveBox');
+    const voiceLiveFinalEl = $('voiceLiveFinal');
+    const voiceLiveInterimEl = $('voiceLiveInterim');
     let voiceTranslateLang = storageMod.safeGetStorage(KEYS.voiceTranslateLang, '') || '';
     let lastVoiceFileName = '';
+
+    function syncVoiceModelUI() {
+      const model = getActiveSpeechModel();
+      const isDg = isDeepgramSpeechModel(model);
+      if (voiceLiveBadgeEl) {
+        voiceLiveBadgeEl.style.display = isDg ? 'inline-flex' : 'none';
+      }
+    }
+    syncVoiceModelUI();
 
     function populateVoiceTranslateSelect() {
       if (!voiceTranslateLangEl) return;
@@ -1305,54 +1360,125 @@
 
     if (voiceSearchInput) voiceSearchInput.addEventListener('input', renderVoicePanel);
 
-    async function processAudioBlobToVoiceNote(blob, filename, durationSec) {
-      const model = 'whisper-large-v3-turbo';
+    function b64ToUint8(b64) {
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    }
+
+    function formatSpeakerTranscript(segments) {
+      const arr = Array.isArray(segments) ? segments : [];
+      if (!arr.length) return '';
+      const sepOn = typeof deps.getSpeakerSepEnabled === 'function' ? deps.getSpeakerSepEnabled() : false;
+      const speakers = new Set(arr.map((s) => s && s.speaker).filter((sp) => typeof sp === 'number'));
+      if (!sepOn || speakers.size < 2) {
+        return arr.map((s) => String((s && s.text) || '').trim()).filter(Boolean).join(' ').trim();
+      }
+      const lines = [];
+      let prevSp = null;
+      let buf = [];
+      const flush = () => {
+        if (!buf.length) return;
+        const lbl = typeof prevSp === 'number'
+          ? (() => {
+              const s = t('style.speakerLabel', { n: prevSp + 1 });
+              return s === 'style.speakerLabel' ? `Speaker ${prevSp + 1}` : s;
+            })()
+          : '';
+        lines.push((lbl ? `[${lbl}] ` : '') + buf.join(' '));
+        buf = [];
+      };
+      arr.forEach((s) => {
+        const txt = String((s && s.text) || '').trim();
+        if (!txt) return;
+        const sp = typeof s.speaker === 'number' ? s.speaker : prevSp;
+        if (buf.length && sp !== prevSp) flush();
+        prevSp = sp;
+        buf.push(txt);
+      });
+      flush();
+      return lines.join('\n').trim();
+    }
+
+    async function finalizeVoiceTranscriptToNote(rawTranscript, computedDur) {
       const voiceTargetLang = (voiceTranslateLangEl && voiceTranslateLangEl.value) || '';
       const keys = deps.getApiKeys ? deps.getApiKeys() : [];
+      if (!rawTranscript) {
+        if (voiceStatusEl) voiceStatusEl.textContent = t('voice.noSpeech');
+        return;
+      }
+      let noteData;
+      if (keys.length > 0) {
+        if (voiceStatusEl) voiceStatusEl.textContent = t('voice.structuring');
+        const outLang = voiceTargetLang || (deps.getAiOutputLang && deps.getAiOutputLang()) || 'English';
+        const structured = await groqMod.summarizeVoiceTranscript(
+          rawTranscript,
+          outLang,
+          null,
+          Object.assign(getGroqCtx(), { forceTranslate: Boolean(voiceTargetLang) })
+        );
+        noteData = Object.assign({}, structured, {
+          durationSec: computedDur,
+          transcript: (voiceTargetLang && structured.translatedTranscript) ? structured.translatedTranscript : rawTranscript
+        });
+      } else {
+        noteData = {
+          title: lastVoiceFileName ? lastVoiceFileName.replace(/\.[^/.]+$/, '') : t('voice.badgeDefault'),
+          summary: '',
+          actionItems: [],
+          keyDates: [],
+          tags: [],
+          durationSec: computedDur,
+          transcript: rawTranscript
+        };
+      }
+      const note = createVoiceNote(noteData);
+      voiceNotes.unshift(note);
+      writeJson(KEYS.voice, voiceNotes);
+      dirty.voice = true;
+      if (voiceLiveBoxEl) voiceLiveBoxEl.style.display = 'none';
+      if (voiceStatusEl) voiceStatusEl.textContent = t('voice.saved');
+      renderVoicePanel();
+    }
 
-      if (!ensureGroqKey(voiceStatusEl)) return;
+    async function processAudioBlobToVoiceNote(blob, filename, durationSec) {
+      const model = getActiveSpeechModel();
+      const dgMod = getDeepgramMod();
+      const lwMod = getLocalWhisperMod();
+      const isDg = Boolean(dgMod && dgMod.isDeepgramModel(model));
+      const isLocal = Boolean(lwMod && lwMod.isLocalWhisperModel(model));
+
+      if (!ensureVoiceProviderKey(voiceStatusEl)) return;
       if (voiceStatusEl) voiceStatusEl.textContent = t('voice.transcribing');
       try {
-        const sttRes = await groqMod.sendToGroq(blob, filename, model, '', null, Object.assign(getGroqCtx(), {
-          hallucinationFilter: true
-        }));
-        const rawTranscript = (sttRes.segments || []).map((s) => String(s.text || '').trim()).filter(Boolean).join(' ').trim();
+        let sttRes;
+        if (isDg) {
+          const dgKey = deps.getDeepgramApiKey ? String(deps.getDeepgramApiKey() || '').trim() : '';
+          sttRes = await dgMod.sendToDeepgram(blob, filename, model, null, { apiKey: dgKey, t });
+        } else if (isLocal) {
+          if (!lwMod.isModelDownloaded(model)) {
+            if (voiceStatusEl) voiceStatusEl.textContent = t('status.downloadingModel', { model });
+            await lwMod.downloadModel(model, ({ pct }) => {
+              if (voiceStatusEl) voiceStatusEl.textContent = t('status.downloadingModelPct', { model, pct: pct || 0 });
+            });
+          }
+          sttRes = await lwMod.transcribeBlob(model, blob);
+        } else {
+          sttRes = await groqMod.sendToGroq(blob, filename, model, '', null, Object.assign(getGroqCtx(), {
+            hallucinationFilter: true
+          }));
+        }
+        const segs = sttRes.segments || [];
+        const rawTranscript = isDg
+          ? formatSpeakerTranscript(segs)
+          : segs.map((s) => String(s.text || '').trim()).filter(Boolean).join(' ').trim();
         if (!rawTranscript) {
           if (voiceStatusEl) voiceStatusEl.textContent = t('voice.noSpeech');
           return;
         }
-        const computedDur = durationSec || Math.round((sttRes.segments[sttRes.segments.length - 1] && sttRes.segments[sttRes.segments.length - 1].end) || 0);
-        let noteData;
-        if (keys.length > 0) {
-          if (voiceStatusEl) voiceStatusEl.textContent = t('voice.structuring');
-          const outLang = voiceTargetLang || (deps.getAiOutputLang && deps.getAiOutputLang()) || 'English';
-          const structured = await groqMod.summarizeVoiceTranscript(
-            rawTranscript,
-            outLang,
-            null,
-            Object.assign(getGroqCtx(), { forceTranslate: Boolean(voiceTargetLang) })
-          );
-          noteData = Object.assign({}, structured, {
-            durationSec: computedDur,
-            transcript: (voiceTargetLang && structured.translatedTranscript) ? structured.translatedTranscript : rawTranscript
-          });
-        } else {
-          noteData = {
-            title: lastVoiceFileName ? lastVoiceFileName.replace(/\.[^/.]+$/, '') : t('voice.badgeDefault'),
-            summary: '',
-            actionItems: [],
-            keyDates: [],
-            tags: [],
-            durationSec: computedDur,
-            transcript: rawTranscript
-          };
-        }
-        const note = createVoiceNote(noteData);
-        voiceNotes.unshift(note);
-        writeJson(KEYS.voice, voiceNotes);
-        dirty.voice = true;
-        if (voiceStatusEl) voiceStatusEl.textContent = t('voice.saved');
-        renderVoicePanel();
+        const computedDur = durationSec || Math.round((segs[segs.length - 1] && segs[segs.length - 1].end) || 0);
+        await finalizeVoiceTranscriptToNote(rawTranscript, computedDur);
       } catch (e) {
         diag.logError('voice.transcribe', e);
         if (voiceStatusEl) voiceStatusEl.textContent = e && e.message ? e.message : String(e);
@@ -1387,17 +1513,71 @@
     function resetRecordingUi() {
       isRecording = false;
       isNativeRec = false;
+      window.__onNativeVoicePcmChunk = null;
       stopMicTracks();
       if (voiceRecordBtn) voiceRecordBtn.classList.remove('recording');
       if (voiceRecordLabel) voiceRecordLabel.textContent = t('voice.tapToRecord');
     }
 
+    function openDeepgramLiveSocket(useLinear16) {
+      const dgMod = getDeepgramMod();
+      const model = getActiveSpeechModel();
+      const dgKey = deps.getDeepgramApiKey ? String(deps.getDeepgramApiKey() || '').trim() : '';
+      if (!dgMod || !dgKey) return null;
+
+      if (voiceLiveFinalEl) voiceLiveFinalEl.textContent = '';
+      if (voiceLiveInterimEl) voiceLiveInterimEl.textContent = '';
+      if (voiceLiveBoxEl) voiceLiveBoxEl.style.display = 'block';
+      if (voiceStatusEl) voiceStatusEl.textContent = t('voice.liveConnecting');
+
+      try {
+        return dgMod.createDeepgramLiveStream({
+          apiKey: dgKey,
+          model,
+          encoding: useLinear16 ? 'linear16' : undefined,
+          sampleRate: 16000,
+          channels: 1,
+          language: 'multi',
+          onOpen: () => {
+            if (isRecording && voiceStatusEl) voiceStatusEl.textContent = t('voice.liveListening');
+          },
+          onTranscript: (state) => {
+            if (voiceLiveFinalEl) voiceLiveFinalEl.textContent = state.finalText ? state.finalText + (state.interimText ? ' ' : '') : '';
+            if (voiceLiveInterimEl) voiceLiveInterimEl.textContent = state.interimText || '';
+            if (voiceLiveBoxEl) voiceLiveBoxEl.scrollTop = voiceLiveBoxEl.scrollHeight;
+          },
+          onError: () => {
+            diag.logWarn('voice.dgLive', 'Live socket error; backup WAV ready');
+          }
+        });
+      } catch (e) {
+        diag.logWarn('voice.dgLiveInit', e);
+        return null;
+      }
+    }
+
     async function stopNativeRecorderAndProcess(b) {
+      const activeLive = dgLiveStream;
+      dgLiveStream = null;
       resetRecordingUi();
       if (voiceStatusEl) voiceStatusEl.textContent = t('voice.transcribing');
       try {
         const raw = b.stopNativeVoiceRecording();
         const info = raw ? JSON.parse(raw) : null;
+
+        if (activeLive) {
+          const liveRes = await activeLive.finish();
+          const liveText = formatSpeakerTranscript(liveRes.segments) || liveRes.transcript;
+          if (liveText) {
+            if (info && info.path && typeof b.deleteChunkFile === 'function') {
+              try { b.deleteChunkFile(info.path); } catch (_) {}
+            }
+            const dur = (info && Number(info.durationSec)) || Math.max(1, Math.round((Date.now() - recStartAt) / 1000));
+            await finalizeVoiceTranscriptToNote(liveText, dur);
+            return;
+          }
+        }
+
         if (!info || !info.path) {
           if (voiceStatusEl) voiceStatusEl.textContent = t('voice.tooShort');
           return;
@@ -1417,15 +1597,35 @@
       }
     }
 
-    function tryStartNativeRecorder(b) {
-      const startRes = String(b.startNativeVoiceRecording() || '');
+    function tryStartNativeRecorder(b, streamPcm = false) {
+      if (streamPcm) {
+        dgLiveStream = openDeepgramLiveSocket(true);
+        window.__onNativeVoicePcmChunk = (b64) => {
+          if (!dgLiveStream || !b64) return;
+          try { dgLiveStream.sendAudio(b64ToUint8(b64)); } catch (_) {}
+        };
+      }
+      const startRes = (streamPcm && typeof b.startNativeVoiceRecordingStream === 'function')
+        ? String(b.startNativeVoiceRecordingStream(true) || '')
+        : String(b.startNativeVoiceRecording() || '');
       if (startRes === 'ok') {
         isNativeRec = true;
         beginRecordingTimerUi();
+        if (streamPcm && dgLiveStream && dgLiveStream.isOpen() && voiceStatusEl) {
+          voiceStatusEl.textContent = t('voice.liveListening');
+        } else if (streamPcm && dgLiveStream && voiceStatusEl) {
+          voiceStatusEl.textContent = t('voice.liveConnecting');
+        }
         return true;
       }
+      if (dgLiveStream) {
+        dgLiveStream.abort();
+        dgLiveStream = null;
+      }
+      window.__onNativeVoicePcmChunk = null;
       if (startRes === 'permission_required') {
         awaitingNativeMicPerm = true;
+        pendingStreamMode = streamPcm;
         if (voiceStatusEl) voiceStatusEl.textContent = t('voice.requestingPerm');
         if (typeof b.requestMicPermission === 'function') b.requestMicPermission();
         return true;
@@ -1437,10 +1637,12 @@
     window.__onNativeMicPermission = (granted) => {
       if (!awaitingNativeMicPerm) return;
       awaitingNativeMicPerm = false;
+      const useStream = pendingStreamMode;
+      pendingStreamMode = false;
       const bMod = getBridgeMod();
       const b = (bMod && bMod.getBridge()) || window.AndroidBridge || window.ExoPlayerManager || null;
       if (granted && b && typeof b.startNativeVoiceRecording === 'function') {
-        tryStartNativeRecorder(b);
+        tryStartNativeRecorder(b, useStream);
       } else {
         if (voiceStatusEl) voiceStatusEl.textContent = t('voice.micDenied');
       }
@@ -1465,10 +1667,11 @@
         }
       }
 
-      if (!ensureGroqKey(voiceStatusEl)) return;
+      if (!ensureVoiceProviderKey(voiceStatusEl)) return;
+      const useDeepgramLive = isDeepgramSpeechModel(getActiveSpeechModel());
 
       if (hasNativeRec) {
-        tryStartNativeRecorder(b);
+        tryStartNativeRecorder(b, useDeepgramLive);
         return;
       }
 
@@ -1484,17 +1687,35 @@
         mediaRecorder = chosenMime ? new MediaRecorder(recStream, { mimeType: chosenMime }) : new MediaRecorder(recStream);
         recChunks = [];
         isNativeRec = false;
+        dgLiveStream = useDeepgramLive ? openDeepgramLiveSocket(false) : null;
         beginRecordingTimerUi();
+        if (useDeepgramLive && dgLiveStream && voiceStatusEl) {
+          voiceStatusEl.textContent = dgLiveStream.isOpen() ? t('voice.liveListening') : t('voice.liveConnecting');
+        }
 
         mediaRecorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) recChunks.push(ev.data);
+          if (ev.data && ev.data.size > 0) {
+            recChunks.push(ev.data);
+            if (dgLiveStream) dgLiveStream.sendAudio(ev.data);
+          }
         };
         mediaRecorder.onstop = async () => {
           const elapsedSec = Math.max(1, Math.round((Date.now() - recStartAt) / 1000));
           const type = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || 'audio/webm';
           const ext = type.includes('mp4') ? 'm4a' : (type.includes('ogg') ? 'ogg' : 'webm');
           const blob = new Blob(recChunks, { type });
+          const activeLive = dgLiveStream;
+          dgLiveStream = null;
           resetRecordingUi();
+          if (activeLive) {
+            if (voiceStatusEl) voiceStatusEl.textContent = t('voice.transcribing');
+            const liveRes = await activeLive.finish();
+            const liveText = formatSpeakerTranscript(liveRes.segments) || liveRes.transcript;
+            if (liveText) {
+              await finalizeVoiceTranscriptToNote(liveText, elapsedSec);
+              return;
+            }
+          }
           if (blob.size < 256) {
             if (voiceStatusEl) voiceStatusEl.textContent = t('voice.tooShort');
             return;
@@ -1504,6 +1725,10 @@
 
         mediaRecorder.start(250);
       } catch (e) {
+        if (dgLiveStream) {
+          dgLiveStream.abort();
+          dgLiveStream = null;
+        }
         resetRecordingUi();
         diag.logWarn('voice.mic', e);
         const msg = e && (e.message || e.name) ? `${e.name || ''} ${e.message || ''}`.trim() : 'Permission denied';
@@ -1538,6 +1763,7 @@
       dirty.voice = true;
       populateDualLangSelects();
       populateVoiceTranslateSelect();
+      syncVoiceModelUI();
       if (voiceFileNameEl && !lastVoiceFileName) voiceFileNameEl.textContent = t('file.notSelected');
       if (activeTab === 'learn') renderLearnPanel();
       if (activeTab === 'history') renderHistoryPanel();
@@ -1556,6 +1782,7 @@
       renderLearnPanel,
       renderHistoryPanel,
       renderVoicePanel,
+      syncVoiceModelUI,
       onLanguageChanged
     };
   }

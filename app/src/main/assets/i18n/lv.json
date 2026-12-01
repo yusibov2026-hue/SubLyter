@@ -334,5 +334,22 @@
   "review.emptyHint": "Izvēlieties vērtējumu vai aizpildiet vismaz vienu lauku.",
   "review.sentMsg": "Atveru formu un nokopēju tekstu!",
   "review.copiedMsg": "Atsauksmes teksts nokopēts!",
-  "review.close": "Aizvērt"
+  "review.close": "Aizvērt",
+  "settings.or": "VAI",
+  "settings.deepgramKey": "Deepgram API atslēga",
+  "settings.deepgramPlaceholder": "Ievadiet Deepgram atslēgu",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Tiešraide",
+  "model.dgNova3.desc": "Deepgram vadošais runas modelis bez 25 MB ierobežojuma ar runātāju atdalīšanu, vārdu sinhronizāciju un tiešraides straumēšanu.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Ātrs",
+  "model.dgNova2.desc": "Ātrs un ekonomisks Deepgram modelis ar lielu failu tiešu augšupielādi, runātāju diarizāciju un tiešraides straumēšanu.",
+  "style.speakers": "Runātāju atdalīšana",
+  "style.speakersDesc": "Atpazīt un iekrāsot dialoga runātājus",
+  "style.speakerLabel": "Runātājs {n}",
+  "status.missingDeepgramKey": "Trūkst Deepgram API atslēgas — pievienojiet to Iestatījumos (API atslēgu sadaļā).",
+  "status.deepgramUploading": "🚀 Augšupielādē Deepgram (bez 25 MB limita)...",
+  "voice.liveBadge": "Tiešraides straume",
+  "voice.liveConnecting": "📡 Izveido savienojumu ar Deepgram tiešraides straumi...",
+  "voice.liveListening": "🟢 Deepgram Live klausās... Runājiet"
 }

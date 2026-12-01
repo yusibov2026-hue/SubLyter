@@ -334,5 +334,22 @@
   "review.emptyHint": "Изберете оценка или попълнете поне едно поле.",
   "review.sentMsg": "Формата за отзив е отворена и текстът е копиран!",
   "review.copiedMsg": "Текстът на отзива е копиран!",
-  "review.close": "Затвори"
+  "review.close": "Затвори",
+  "settings.or": "ИЛИ",
+  "settings.deepgramKey": "Deepgram API ключ",
+  "settings.deepgramPlaceholder": "Въведете Deepgram ключ",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · На живо",
+  "model.dgNova3.desc": "Водещ модел на Deepgram без ограничение от 25 MB, с разделяне на говорещи, синхронизация по думи и поточно записване.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Бърз",
+  "model.dgNova2.desc": "Бърз и икономичен модел на Deepgram с директно качване на големи файлове, диаризация и поточно записване.",
+  "style.speakers": "Разделяне на говорещи",
+  "style.speakersDesc": "Разпознаване и цветно маркиране на говорещите в диалог",
+  "style.speakerLabel": "Говорещ {n}",
+  "status.missingDeepgramKey": "Липсва Deepgram API ключ — добавете го в Настройки (API ключове).",
+  "status.deepgramUploading": "🚀 Качване в Deepgram (без лимит 25 MB)...",
+  "voice.liveBadge": "Поточен режим",
+  "voice.liveConnecting": "📡 Свързване към потока на Deepgram...",
+  "voice.liveListening": "🟢 Deepgram на живо слуша... Говорете"
 }

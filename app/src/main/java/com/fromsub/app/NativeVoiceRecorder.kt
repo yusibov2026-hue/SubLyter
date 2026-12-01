@@ -9,17 +9,24 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicBoolean
 
-class NativeVoiceRecorder(private val context: Context) {
+class NativeVoiceRecorder(
+    private val context: Context,
+    private val onPcmChunk: ((ByteArray, Int) -> Unit)? = null
+) {
 
     private val recordingFlag = AtomicBoolean(false)
     private var audioRecord: AudioRecord? = null
     private var writerThread: Thread? = null
     private var outputFile: File? = null
     private var raf: RandomAccessFile? = null
+
+    @Volatile
+    private var streamPcmEnabled: Boolean = false
 
     @Volatile
     private var totalPcmBytes: Int = 0
@@ -36,7 +43,7 @@ class NativeVoiceRecorder(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun start(): String {
+    fun start(streamPcm: Boolean = false): String {
         if (!hasPermission()) return "permission_required"
         if (recordingFlag.get()) return "ok"
 
@@ -84,12 +91,15 @@ class NativeVoiceRecorder(private val context: Context) {
             raf = randomAccess
             totalPcmBytes = 0
             startedAtMs = System.currentTimeMillis()
+            streamPcmEnabled = streamPcm
             recordingFlag.set(true)
 
             recorder.startRecording()
 
             val t = Thread({
                 val buffer = ByteArray(bufSize)
+                val pcmAccum = if (streamPcmEnabled && onPcmChunk != null) ByteArrayOutputStream(8192) else null
+                val streamChunkTargetBytes = 6400 // ~200 ms of 16 kHz mono PCM16
                 while (recordingFlag.get()) {
                     val read = try {
                         recorder.read(buffer, 0, buffer.size)
@@ -103,6 +113,25 @@ class NativeVoiceRecorder(private val context: Context) {
                         } catch (_: Exception) {
                             break
                         }
+                        if (pcmAccum != null && streamPcmEnabled && onPcmChunk != null) {
+                            pcmAccum.write(buffer, 0, read)
+                            if (pcmAccum.size() >= streamChunkTargetBytes) {
+                                val chunkBytes = pcmAccum.toByteArray()
+                                pcmAccum.reset()
+                                try {
+                                    onPcmChunk.invoke(chunkBytes, chunkBytes.size)
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                    }
+                }
+                if (pcmAccum != null && pcmAccum.size() > 0 && onPcmChunk != null) {
+                    val tailBytes = pcmAccum.toByteArray()
+                    pcmAccum.reset()
+                    try {
+                        onPcmChunk.invoke(tailBytes, tailBytes.size)
+                    } catch (_: Exception) {
                     }
                 }
             }, "SubLyter-VoiceRec").apply {
@@ -120,6 +149,7 @@ class NativeVoiceRecorder(private val context: Context) {
     @Synchronized
     fun stop(): String {
         recordingFlag.set(false)
+        streamPcmEnabled = false
         try { writerThread?.join(1500) } catch (_: Exception) {}
         writerThread = null
 
@@ -161,6 +191,7 @@ class NativeVoiceRecorder(private val context: Context) {
     @Synchronized
     fun cancel() {
         recordingFlag.set(false)
+        streamPcmEnabled = false
         try { writerThread?.join(600) } catch (_: Exception) {}
         writerThread = null
         cleanupQuiet()

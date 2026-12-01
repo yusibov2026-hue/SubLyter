@@ -334,5 +334,22 @@
   "review.emptyHint": "اختر تقييماً بالنجوم أو املأ حقلاً واحداً على الأقل.",
   "review.sentMsg": "تم فتح نموذج التقييم ونسخ النص!",
   "review.copiedMsg": "تم نسخ نص التقييم!",
-  "review.close": "إغلاق"
+  "review.close": "إغلاق",
+  "settings.or": "أو",
+  "settings.deepgramKey": "مفتاح Deepgram API",
+  "settings.deepgramPlaceholder": "أدخل مفتاح Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · مباشر",
+  "model.dgNova3.desc": "نموذج Deepgram الرائد بدون حد 25 ميجابايت، مع فصل المتحدثين ومزامنة الكلمات والبث الصوتي المباشر.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · سريع",
+  "model.dgNova2.desc": "نموذج Deepgram سريع واقتصادي يرفع الملفات الكبيرة مباشرة مع تمييز المتحدثين والبث الصوتي المباشر.",
+  "style.speakers": "فصل المتحدثين",
+  "style.speakersDesc": "تمييز المتحدثين في الحوار وتلوينهم",
+  "style.speakerLabel": "المتحدث {n}",
+  "status.missingDeepgramKey": "مفتاح Deepgram API مفقود — أضفه في الإعدادات (قسم مفاتيح API).",
+  "status.deepgramUploading": "🚀 جارٍ الرفع إلى Deepgram (بدون حد 25 ميجابايت)...",
+  "voice.liveBadge": "بث مباشر",
+  "voice.liveConnecting": "📡 جارٍ الاتصال ببث Deepgram المباشر...",
+  "voice.liveListening": "🟢 Deepgram المباشر يستمع... تكلّم الآن"
 }

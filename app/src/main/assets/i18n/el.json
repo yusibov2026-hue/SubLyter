@@ -334,5 +334,22 @@
   "review.emptyHint": "Επιλέξτε αστέρια ή συμπληρώστε τουλάχιστον ένα πεδίο.",
   "review.sentMsg": "Άνοιγμα φόρμας και αντιγραφή κειμένου!",
   "review.copiedMsg": "Το κείμενο αξιολόγησης αντιγράφηκε!",
-  "review.close": "Κλείσιμο"
+  "review.close": "Κλείσιμο",
+  "settings.or": "Ή",
+  "settings.deepgramKey": "Κλειδί API Deepgram",
+  "settings.deepgramPlaceholder": "Εισαγάγετε κλειδί Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Ζωντανά",
+  "model.dgNova3.desc": "Κορυφαίο μοντέλο ομιλίας Deepgram χωρίς όριο 25 MB, με διαχωρισμό ομιλητών, συγχρονισμό ανά λέξη και ζωντανή ροή.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Γρήγορο",
+  "model.dgNova2.desc": "Γρήγορο και οικονομικό μοντέλο Deepgram με απευθείας μεταφόρτωση μεγάλων αρχείων, διαχωρισμό ομιλητών και ζωντανή ροή.",
+  "style.speakers": "Διαχωρισμός ομιλητών",
+  "style.speakersDesc": "Αναγνώριση και χρωματική σήμανση ομιλητών στον διάλογο",
+  "style.speakerLabel": "Ομιλητής {n}",
+  "status.missingDeepgramKey": "Λείπει το κλειδί API Deepgram — προσθέστε το στις Ρυθμίσεις (Κλειδιά API).",
+  "status.deepgramUploading": "🚀 Μεταφόρτωση στο Deepgram (χωρίς όριο 25 MB)...",
+  "voice.liveBadge": "Ζωντανή ροή",
+  "voice.liveConnecting": "📡 Σύνδεση στη ζωντανή ροή Deepgram...",
+  "voice.liveListening": "🟢 Το Deepgram Live ακούει... Μιλήστε τώρα"
 }

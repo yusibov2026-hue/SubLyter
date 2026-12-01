@@ -334,5 +334,22 @@
   "review.emptyHint": "Vyberte hodnocení hvězdičkami nebo vyplňte alespoň jedno pole.",
   "review.sentMsg": "Otevírá se formulář a text byl zkopírován!",
   "review.copiedMsg": "Text recenze zkopírován!",
-  "review.close": "Zavřít"
+  "review.close": "Zavřít",
+  "settings.or": "NEBO",
+  "settings.deepgramKey": "Deepgram API klíč",
+  "settings.deepgramPlaceholder": "Zadejte klíč Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Živě",
+  "model.dgNova3.desc": "Vlajkový řečový model Deepgram bez limitu 25 MB, s rozlišením mluvčích, synchronizací po slovech a živým streamováním.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Rychlý",
+  "model.dgNova2.desc": "Rychlý a úsporný model Deepgram s přímým nahráváním velkých souborů, diarizací mluvčích a živým streamováním.",
+  "style.speakers": "Rozlišení mluvčích",
+  "style.speakersDesc": "Rozpoznat a barevně odlišit mluvčí v dialogu",
+  "style.speakerLabel": "Mluvčí {n}",
+  "status.missingDeepgramKey": "Chybí klíč Deepgram API — přidejte ho v Nastavení (sekce API klíče).",
+  "status.deepgramUploading": "🚀 Nahrávání do Deepgram (bez limitu 25 MB)...",
+  "voice.liveBadge": "Živý přenos",
+  "voice.liveConnecting": "📡 Připojování k živému streamu Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Živě poslouchá... Mluvte"
 }

@@ -334,5 +334,22 @@
   "review.emptyHint": "Velg en stjernevurdering eller fyll ut minst ett felt.",
   "review.sentMsg": "Åpner skjema og kopierte teksten!",
   "review.copiedMsg": "Vurderingstekst kopiert!",
-  "review.close": "Lukk"
+  "review.close": "Lukk",
+  "settings.or": "ELLER",
+  "settings.deepgramKey": "Deepgram API-nøkkel",
+  "settings.deepgramPlaceholder": "Skriv inn Deepgram-nøkkel",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Direkte",
+  "model.dgNova3.desc": "Deepgrams flaggskipmodell uten 25 MB-grense, med talerskille, ordsynkronisering og direktelydstrømming.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Rask",
+  "model.dgNova2.desc": "Rask og rimelig Deepgram-modell med direkte opplasting av store filer, talerdiarisering og direktelydstrømming.",
+  "style.speakers": "Talerskille",
+  "style.speakersDesc": "Identifiser og fargekode talere i dialog",
+  "style.speakerLabel": "Taler {n}",
+  "status.missingDeepgramKey": "Deepgram API-nøkkel mangler — legg den til i Innstillinger (API-nøkler).",
+  "status.deepgramUploading": "🚀 Laster opp til Deepgram (ingen 25 MB-grense)...",
+  "voice.liveBadge": "Direktestrømming",
+  "voice.liveConnecting": "📡 Kobler til Deepgram direktestrøm...",
+  "voice.liveListening": "🟢 Deepgram Live lytter... Snakk nå"
 }

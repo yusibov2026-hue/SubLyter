@@ -4,19 +4,21 @@ import diag from '../app/src/main/assets/js/diagnostics.js';
 
 const { redactSecrets, logWarn, logError, getLogs, formatLogsText, clearLogs } = diag;
 
-test('redactSecrets strips Groq, Gemini, Bearer, and URL query keys', () => {
+test('redactSecrets strips Groq, Gemini, Bearer, Token, and URL query keys', () => {
   const sample =
-    'Failed gsk_AbC123_xyz and AIzaSyD-1234567890_key with Bearer eyJhbGciOi.tok?key=secretVal&foo=1&key=anotherSecret';
+    'Failed gsk_AbC123_xyz and AIzaSyD-1234567890_key with Bearer eyJhbGciOi.tok and Token dg_secret_456?key=secretVal&foo=1&key=anotherSecret';
   const redacted = redactSecrets(sample);
 
   assert.ok(!redacted.includes('gsk_AbC123_xyz'));
   assert.ok(!redacted.includes('AIzaSyD-1234567890_key'));
   assert.ok(!redacted.includes('eyJhbGciOi.tok'));
+  assert.ok(!redacted.includes('dg_secret_456'));
   assert.ok(!redacted.includes('secretVal'));
   assert.ok(!redacted.includes('anotherSecret'));
   assert.ok(redacted.includes('gsk_***'));
   assert.ok(redacted.includes('AIza***'));
   assert.ok(redacted.includes('Bearer ***'));
+  assert.ok(redacted.includes('Token ***'));
   assert.ok(redacted.includes('?key=***'));
   assert.ok(redacted.includes('&key=***'));
 });

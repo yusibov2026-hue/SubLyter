@@ -70,7 +70,12 @@ class ExoPlayerManager(
     }
 
     val keyVault = SecureKeyVault(context)
-    val voiceRecorder = NativeVoiceRecorder(context)
+    val voiceRecorder = NativeVoiceRecorder(context) { bytes, len ->
+        if (!released && len > 0) {
+            val b64 = Base64.encodeToString(bytes, 0, len, Base64.NO_WRAP)
+            postJs("if (window.__onNativeVoicePcmChunk) window.__onNativeVoicePcmChunk('$b64');")
+        }
+    }
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var loudnessSessionId: Int = C.AUDIO_SESSION_ID_UNSET
@@ -941,6 +946,7 @@ class ExoPlayerManager(
     fun hasMicPermission(): Boolean = voiceRecorder.hasPermission()
     fun requestMicPermission() { activity?.requestNativeMicPermission() }
     fun startNativeVoiceRecording(): String = voiceRecorder.start()
+    fun startNativeVoiceRecordingStream(streamPcm: Boolean): String = voiceRecorder.start(streamPcm)
     fun stopNativeVoiceRecording(): String = voiceRecorder.stop()
     fun cancelNativeVoiceRecording() = voiceRecorder.cancel()
 

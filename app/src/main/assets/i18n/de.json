@@ -334,5 +334,22 @@
   "review.emptyHint": "Wähle Sterne oder fülle mindestens ein Feld aus.",
   "review.sentMsg": "Formular wird geöffnet und Text kopiert!",
   "review.copiedMsg": "Bewertungstext kopiert!",
-  "review.close": "Schließen"
+  "review.close": "Schließen",
+  "settings.or": "ODER",
+  "settings.deepgramKey": "Deepgram-API-Schlüssel",
+  "settings.deepgramPlaceholder": "Deepgram-Schlüssel eingeben",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Flaggschiff-Sprachmodell von Deepgram ohne 25-MB-Limit, mit Sprechertrennung, Wort-Synchronisation und Live-Streaming.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Schnell",
+  "model.dgNova2.desc": "Schnelles, sparsames Deepgram-Modell mit direktem Upload großer Dateien, Sprechererkennung und Live-Streaming.",
+  "style.speakers": "Sprechertrennung",
+  "style.speakersDesc": "Sprecher im Dialog erkennen und farblich markieren",
+  "style.speakerLabel": "Sprecher {n}",
+  "status.missingDeepgramKey": "Deepgram-API-Schlüssel fehlt — in den Einstellungen (API-Schlüssel) hinzufügen.",
+  "status.deepgramUploading": "🚀 Wird zu Deepgram hochgeladen (kein 25-MB-Limit)...",
+  "voice.liveBadge": "Live-Streaming",
+  "voice.liveConnecting": "📡 Verbinde mit Deepgram-Livestream...",
+  "voice.liveListening": "🟢 Deepgram Live hört zu... Jetzt sprechen"
 }

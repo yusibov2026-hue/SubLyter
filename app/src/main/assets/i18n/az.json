@@ -334,5 +334,22 @@
   "review.emptyHint": "Ulduz qiyməti seçin və ya ən azı bir xananı doldurun.",
   "review.sentMsg": "Rəy forması açıldı və mətn kopyalandı!",
   "review.copiedMsg": "Rəy mətni kopyalandı!",
-  "review.close": "Bağla"
+  "review.close": "Bağla",
+  "settings.or": "VƏ YA",
+  "settings.deepgramKey": "Deepgram API Açarı",
+  "settings.deepgramPlaceholder": "Deepgram açarını daxil edin",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Canlı",
+  "model.dgNova3.desc": "25 MB limiti olmayan, spiker ayrımı, söz-söz sinxronizasiya və canlı səs axını dəstəkləyən qabaqcıl Deepgram modeli.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Sürətli",
+  "model.dgNova2.desc": "Böyük faylları birbaşa yükləyən, spiker ayrımlı və canlı səs axınlı sürətli Deepgram modeli.",
+  "style.speakers": "Spikerlərin ayrılması",
+  "style.speakersDesc": "Dialoqda danışanları tanıyın və rənglərlə fərqləndirin",
+  "style.speakerLabel": "Spiker {n}",
+  "status.missingDeepgramKey": "Deepgram API açarı yoxdur — Ayarlardan (API Açarları bölməsi) əlavə edin.",
+  "status.deepgramUploading": "🚀 Deepgram-a yüklənir (25 MB limiti yoxdur)...",
+  "voice.liveBadge": "Canlı Axın",
+  "voice.liveConnecting": "📡 Deepgram canlı axınına qoşulur...",
+  "voice.liveListening": "🟢 Deepgram Canlı dinləyir... Danışın"
 }

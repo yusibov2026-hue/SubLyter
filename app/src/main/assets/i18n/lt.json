@@ -334,5 +334,22 @@
   "review.emptyHint": "Pasirinkite žvaigždučių įvertinimą arba užpildykite bent vieną lauką.",
   "review.sentMsg": "Atidaroma forma ir tekstas nukopijuotas!",
   "review.copiedMsg": "Atsiliepimo tekstas nukopijuotas!",
-  "review.close": "Uždaryti"
+  "review.close": "Uždaryti",
+  "settings.or": "ARBA",
+  "settings.deepgramKey": "Deepgram API raktas",
+  "settings.deepgramPlaceholder": "Įveskite Deepgram raktą",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Tiesiogiai",
+  "model.dgNova3.desc": "Pagrindinis Deepgram modelis be 25 MB limito, su kalbėtojų atskyrimu, žodžių sinchronizavimu ir tiesioginiu srautu.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Greitas",
+  "model.dgNova2.desc": "Greitas ir ekonomiškas Deepgram modelis su tiesioginiu didelių failų įkėlimu, kalbėtojų skyrimu ir tiesioginiu srautu.",
+  "style.speakers": "Kalbėtojų atskyrimas",
+  "style.speakersDesc": "Atpažinti ir spalvomis pažymėti dialogo kalbėtojus",
+  "style.speakerLabel": "Kalbėtojas {n}",
+  "status.missingDeepgramKey": "Trūksta Deepgram API rakto — pridėkite jį Nustatymuose (API raktų skiltis).",
+  "status.deepgramUploading": "🚀 Įkeliama į Deepgram (be 25 MB limito)...",
+  "voice.liveBadge": "Tiesioginis srautas",
+  "voice.liveConnecting": "📡 Jungiamasi prie Deepgram tiesioginio srauto...",
+  "voice.liveListening": "🟢 Deepgram Live klauso... Kalbėkite"
 }

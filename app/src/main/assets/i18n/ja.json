@@ -334,5 +334,22 @@
   "review.emptyHint": "星評価を選ぶか、1つ以上の項目を入力してください。",
   "review.sentMsg": "レビューフォームを開き、テキストをコピーしました！",
   "review.copiedMsg": "レビュー内容をコピーしました！",
-  "review.close": "閉じる"
+  "review.close": "閉じる",
+  "settings.or": "または",
+  "settings.deepgramKey": "Deepgram APIキー",
+  "settings.deepgramPlaceholder": "Deepgramキーを入力",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · ライブ",
+  "model.dgNova3.desc": "25 MB制限なしのDeepgram最上位音声モデル。話者分離、単語単位の同期、リアルタイム音声ストリーミングに対応。",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · 高速",
+  "model.dgNova2.desc": "大容量ファイルの直接アップロード、話者分離、リアルタイム音声ストリーミングに対応した高速・低コストモデル。",
+  "style.speakers": "話者分離",
+  "style.speakersDesc": "会話内の話者を識別して色分け表示します",
+  "style.speakerLabel": "話者 {n}",
+  "status.missingDeepgramKey": "Deepgram APIキーがありません — 設定（APIキー欄）で追加してください。",
+  "status.deepgramUploading": "🚀 Deepgramへアップロード中（25 MB制限なし）...",
+  "voice.liveBadge": "ライブ配信",
+  "voice.liveConnecting": "📡 Deepgramライブストリームに接続中...",
+  "voice.liveListening": "🟢 Deepgram Live 聴き取り中... お話しください"
 }

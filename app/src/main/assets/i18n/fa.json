@@ -334,5 +334,22 @@
   "review.emptyHint": "یک امتیاز ستاره‌ای انتخاب کنید یا حداقل یک بخش را پر کنید.",
   "review.sentMsg": "فرم نظر باز شد و متن کپی گردید!",
   "review.copiedMsg": "متن نظر کپی شد!",
-  "review.close": "بستن"
+  "review.close": "بستن",
+  "settings.or": "یا",
+  "settings.deepgramKey": "کلید API دیپ‌گرام",
+  "settings.deepgramPlaceholder": "کلید Deepgram را وارد کنید",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · زنده",
+  "model.dgNova3.desc": "مدل پرچمدار Deepgram بدون محدودیت ۲۵ مگابایت، با تفکیک گویندگان، همگام‌سازی کلمه‌به‌کلمه و پخش زنده صدا.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · سریع",
+  "model.dgNova2.desc": "مدل سریع و به‌صرفه Deepgram با آپلود مستقیم فایل‌های حجیم، تفکیک گویندگان و پخش زنده صدا.",
+  "style.speakers": "تفکیک گویندگان",
+  "style.speakersDesc": "تشخیص و رنگ‌بندی گویندگان در گفتگو",
+  "style.speakerLabel": "گوینده {n}",
+  "status.missingDeepgramKey": "کلید API دیپ‌گرام موجود نیست — آن را در تنظیمات (بخش کلیدهای API) اضافه کنید.",
+  "status.deepgramUploading": "🚀 در حال بارگذاری در Deepgram (بدون محدودیت ۲۵ مگابایت)...",
+  "voice.liveBadge": "پخش زنده",
+  "voice.liveConnecting": "📡 در حال اتصال به جریان زنده Deepgram...",
+  "voice.liveListening": "🟢 Deepgram زنده در حال شنیدن است... صحبت کنید"
 }

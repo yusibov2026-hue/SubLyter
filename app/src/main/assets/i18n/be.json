@@ -334,5 +334,22 @@
   "review.emptyHint": "Пастаўце ацэнку або запоўніце хаця б адно поле.",
   "review.sentMsg": "Форма водгуку адкрыта, тэкст скапіраваны!",
   "review.copiedMsg": "Тэкст водгуку скапіраваны!",
-  "review.close": "Закрыць"
+  "review.close": "Закрыць",
+  "settings.or": "АБО",
+  "settings.deepgramKey": "API-ключ Deepgram",
+  "settings.deepgramPlaceholder": "Увядзіце ключ Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Паток",
+  "model.dgNova3.desc": "Флагманская мадэль Deepgram без ліміту 25 МБ, з падзелам спікераў, паслоўнай сінхранізацыяй і патокавым дыктафонам.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Хутка",
+  "model.dgNova2.desc": "Хуткая і эканамічная мадэль Deepgram з прамой загрузкай вялікіх файлаў, дыярызацыяй спікераў і патокавым дыктафонам.",
+  "style.speakers": "Падзел спікераў",
+  "style.speakersDesc": "Вызначаць і падсвятляць колерам розных суразмоўцаў",
+  "style.speakerLabel": "Спікер {n}",
+  "status.missingDeepgramKey": "Адсутнічае API-ключ Deepgram — дадайце яго ў Наладах (раздзел API-ключы).",
+  "status.deepgramUploading": "🚀 Загрузка ў Deepgram (без ліміту 25 МБ)...",
+  "voice.liveBadge": "Патокавы рэжым",
+  "voice.liveConnecting": "📡 Падключэнне да патоку Deepgram...",
+  "voice.liveListening": "🟢 Паток Deepgram слухае... Гаварыце"
 }

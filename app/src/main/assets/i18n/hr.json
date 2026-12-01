@@ -334,5 +334,22 @@
   "review.emptyHint": "Odaberite ocjenu zvjezdicama ili ispunite barem jedno polje.",
   "review.sentMsg": "Otvaranje obrasca i tekst je kopiran!",
   "review.copiedMsg": "Tekst recenzije kopiran!",
-  "review.close": "Zatvori"
+  "review.close": "Zatvori",
+  "settings.or": "ILI",
+  "settings.deepgramKey": "Deepgram API ključ",
+  "settings.deepgramPlaceholder": "Unesite Deepgram ključ",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Uživo",
+  "model.dgNova3.desc": "Vodeći Deepgram govorni model bez ograničenja od 25 MB, s razdvajanjem govornika, sinkronizacijom po riječima i streamingom uživo.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Brzi",
+  "model.dgNova2.desc": "Brz i ekonomičan Deepgram model s izravnim učitavanjem velikih datoteka, diarizacijom govornika i streamingom uživo.",
+  "style.speakers": "Razdvajanje govornika",
+  "style.speakersDesc": "Prepoznaj i oboji različite govornike u dijalogu",
+  "style.speakerLabel": "Govornik {n}",
+  "status.missingDeepgramKey": "Nedostaje Deepgram API ključ — dodajte ga u Postavkama (API ključevi).",
+  "status.deepgramUploading": "🚀 Prijenos na Deepgram (bez ograničenja od 25 MB)...",
+  "voice.liveBadge": "Prijenos uživo",
+  "voice.liveConnecting": "📡 Povezivanje na Deepgram stream uživo...",
+  "voice.liveListening": "🟢 Deepgram uživo sluša... Govorite"
 }

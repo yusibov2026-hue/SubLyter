@@ -334,5 +334,22 @@
   "review.emptyHint": "Pumili ng star rating o maglagay ng kahit isang sagot.",
   "review.sentMsg": "Binubuksan ang form ng review at nakopya na ang teksto!",
   "review.copiedMsg": "Nakopya ang teksto ng review!",
-  "review.close": "Isara"
+  "review.close": "Isara",
+  "settings.or": "O",
+  "settings.deepgramKey": "Deepgram API Key",
+  "settings.deepgramPlaceholder": "Ilagay ang Deepgram key",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Pangunahing speech model ng Deepgram na walang 25 MB limit, may paghihiwalay ng nagsasalita, word sync, at live voice streaming.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Mabilis",
+  "model.dgNova2.desc": "Mabilis at matipid na modelo ng Deepgram na may direktang upload ng malalaking file, speaker diarization, at live voice streaming.",
+  "style.speakers": "Paghiwalay ng nagsasalita",
+  "style.speakersDesc": "Kilalanin at lagyan ng kulay ang mga nagsasalita sa diyalogo",
+  "style.speakerLabel": "Nagsasalita {n}",
+  "status.missingDeepgramKey": "Walang Deepgram API key — idagdag ito sa Mga Setting (seksyon ng API Keys).",
+  "status.deepgramUploading": "🚀 Nag-a-upload sa Deepgram (walang 25 MB limit)...",
+  "voice.liveBadge": "Live Streaming",
+  "voice.liveConnecting": "📡 Kumokonekta sa Deepgram live stream...",
+  "voice.liveListening": "🟢 Nakikinig ang Deepgram Live... Magsalita na"
 }

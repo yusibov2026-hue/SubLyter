@@ -334,5 +334,22 @@
   "review.emptyHint": "Valitse tähtiarvosana tai täytä vähintään yksi kenttä.",
   "review.sentMsg": "Avataan lomake ja teksti kopioitu!",
   "review.copiedMsg": "Arvosteluteksti kopioitu!",
-  "review.close": "Sulje"
+  "review.close": "Sulje",
+  "settings.or": "TAI",
+  "settings.deepgramKey": "Deepgram API-avain",
+  "settings.deepgramPlaceholder": "Syötä Deepgram-avain",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Live",
+  "model.dgNova3.desc": "Deepgramin lippulaivamalli ilman 25 Mt:n rajaa, puhujien erottelulla, sanakohtaisella synkronoinnilla ja live-suoratoistolla.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Nopea",
+  "model.dgNova2.desc": "Nopea ja edullinen Deepgram-malli suurten tiedostojen suoralla latauksella, puhujatunnistuksella ja live-äänivirralla.",
+  "style.speakers": "Puhujien erottelu",
+  "style.speakersDesc": "Tunnista ja värikoodaa dialogin puhujat",
+  "style.speakerLabel": "Puhuja {n}",
+  "status.missingDeepgramKey": "Deepgram API-avain puuttuu — lisää se Asetuksissa (API-avaimet).",
+  "status.deepgramUploading": "🚀 Ladataan Deepgramiin (ei 25 Mt:n rajaa)...",
+  "voice.liveBadge": "Live-suoratoisto",
+  "voice.liveConnecting": "📡 Yhdistetään Deepgram-live-suoratoistoon...",
+  "voice.liveListening": "🟢 Deepgram Live kuuntelee... Puhu nyt"
 }

@@ -334,5 +334,22 @@
   "review.emptyHint": "בחר דירוג כוכבים או מלא לפחות שדה אחד.",
   "review.sentMsg": "טופס הביקורת נפתח והטקסט הועתק!",
   "review.copiedMsg": "טקסט הביקורת הועתק!",
-  "review.close": "סגור"
+  "review.close": "סגור",
+  "settings.or": "או",
+  "settings.deepgramKey": "מפתח Deepgram API",
+  "settings.deepgramPlaceholder": "הזן מפתח Deepgram",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · חי",
+  "model.dgNova3.desc": "מודל הדגל של Deepgram ללא מגבלת 25 MB, עם הפרדת דוברים, סנכרון לפי מילים והזרמה חיה.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · מהיר",
+  "model.dgNova2.desc": "מודל מהיר וחסכוני של Deepgram עם העלאה ישירה של קבצים גדולים, זיהוי דוברים והזרמה חיה.",
+  "style.speakers": "הפרדת דוברים",
+  "style.speakersDesc": "זיהוי וצביעת דוברים שונים בדיאלוג",
+  "style.speakerLabel": "דובר {n}",
+  "status.missingDeepgramKey": "מפתח Deepgram API חסר — הוסף אותו בהגדרות (מפתחות API).",
+  "status.deepgramUploading": "🚀 מעלה ל-Deepgram (ללא מגבלת 25 MB)...",
+  "voice.liveBadge": "הזרמה חיה",
+  "voice.liveConnecting": "📡 מתחבר לשידור החי של Deepgram...",
+  "voice.liveListening": "🟢 Deepgram Live מאזין... דבר כעת"
 }

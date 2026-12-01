@@ -334,5 +334,22 @@
   "review.emptyHint": "स्टार रेटिंग चुनें या कम से कम एक फ़ील्ड भरें।",
   "review.sentMsg": "समीक्षा फ़ॉर्म खुल रहा है और टेक्स्ट कॉपी हो गया!",
   "review.copiedMsg": "समीक्षा टेक्स्ट कॉपी हो गया!",
-  "review.close": "बंद करें"
+  "review.close": "बंद करें",
+  "settings.or": "या",
+  "settings.deepgramKey": "Deepgram API कुंजी",
+  "settings.deepgramPlaceholder": "Deepgram कुंजी दर्ज करें",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · लाइव",
+  "model.dgNova3.desc": "बिना 25 MB सीमा वाला प्रमुख Deepgram मॉडल — स्पीकर विभाजन, शब्द-दर-शब्द सिंक और लाइव वॉइस स्ट्रीमिंग के साथ।",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · तेज़",
+  "model.dgNova2.desc": "बड़ी फ़ाइलों के सीधे अपलोड, स्पीकर पहचान और लाइव वॉइस स्ट्रीमिंग वाला तेज़ और किफ़ायती Deepgram मॉडल।",
+  "style.speakers": "स्पीकर विभाजन",
+  "style.speakersDesc": "संवाद में बोलने वालों की पहचान करें और रंग से दिखाएं",
+  "style.speakerLabel": "वक्ता {n}",
+  "status.missingDeepgramKey": "Deepgram API कुंजी गायब है — इसे सेटिंग्स (API कुंजियाँ) में जोड़ें।",
+  "status.deepgramUploading": "🚀 Deepgram पर अपलोड हो रहा है (कोई 25 MB सीमा नहीं)...",
+  "voice.liveBadge": "लाइव स्ट्रीमिंग",
+  "voice.liveConnecting": "📡 Deepgram लाइव स्ट्रीम से कनेक्ट हो रहा है...",
+  "voice.liveListening": "🟢 Deepgram लाइव सुन रहा है... अब बोलें"
 }

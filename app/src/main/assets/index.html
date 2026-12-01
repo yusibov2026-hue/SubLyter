@@ -78,6 +78,8 @@
     <option value="auto" selected>Choose model (Auto)</option>
     <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
     <option value="whisper-large-v3">whisper-large-v3</option>
+    <option value="deepgram-nova-3">Deepgram Nova-3</option>
+    <option value="deepgram-nova-2">Deepgram Nova-2</option>
     <option value="local-whisper-base">Whisper Base (Offline)</option>
     <option value="local-whisper-small">Whisper Small (Offline)</option>
   </select>
@@ -321,8 +323,23 @@
         </button>
         <div class="m3-voice-timer" id="voiceTimer">0:00</div>
         <div class="m3-studio-row-desc" id="voiceRecordLabel" data-i18n="voice.tapToRecord">Tap to record</div>
+        <div class="m3-voice-live-badge" id="voiceLiveBadge" style="display:none">
+          <span class="m3-live-dot" aria-hidden="true"></span>
+          <span id="voiceLiveBadgeText" data-i18n="voice.liveBadge">Live Streaming</span>
+        </div>
+        <div class="m3-voice-live-box" id="voiceLiveBox" style="display:none">
+          <span id="voiceLiveFinal"></span>
+          <span id="voiceLiveInterim" class="m3-voice-interim"></span>
+        </div>
       </div>
       <div class="m3-voice-controls">
+        <button type="button" id="voiceModelPickerBtn" class="m3-model-trigger m3-voice-model-trigger" aria-haspopup="dialog" aria-expanded="false">
+          <div class="m3-model-trigger-main">
+            <span class="m3-model-trigger-title" id="voiceModelPickerLabel" data-i18n="model.auto.title">Choose model (Auto)</span>
+          </div>
+          <span class="m3-model-trigger-badge" id="voiceModelPickerBadge" data-i18n="model.auto.badge">Auto</span>
+          <svg class="m3-model-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
         <select id="voiceTranslateLang" aria-label="Voice translation language"></select>
       </div>
       <div class="m3-status-line" id="voiceStatus"></div>
@@ -748,6 +765,7 @@
               <div class="m3-style-preview-overlay pos-bottom" id="stylePreviewOverlay">
                 <div class="m3-style-preview-text bg-on bg-style-black" id="stylePreviewText">
                   <div class="sub-main-line">
+                    <span class="sub-speaker-tag" id="stylePreviewSpeaker" data-speaker="0" style="display:none">Speaker 1</span>
                     <span class="word spoken" data-i18n="style.previewMainWord1">Words</span>
                     <span class="word spoken" data-i18n="style.previewMainWord2">appear</span>
                     <span class="word" data-i18n="style.previewMainWord3">in</span>
@@ -942,6 +960,17 @@
                 <span class="slider"></span>
               </label>
             </div>
+
+            <div class="m3-studio-row" id="styleSpeakerRow">
+              <div class="m3-studio-row-text">
+                <span class="m3-studio-row-title"><span data-i18n="style.speakers">Speaker separation</span><span class="m3-deepgram-pill">Deepgram</span></span>
+                <span class="m3-studio-row-desc" data-i18n="style.speakersDesc">Identify and color-code speakers in dialogue</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="styleSpeakerToggle">
+                <span class="slider"></span>
+              </label>
+            </div>
           </div>
         </div><!-- /#settingsPanelStyle -->
 
@@ -963,6 +992,23 @@
             <textarea id="apiKeysList" rows="3" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.groqPlaceholder" placeholder="Paste one or more Groq keys (one per line or comma-separated — gsk_...)" style="margin:0; width:100%; border-radius:14px; font-family:monospace; font-size:12px; padding:10px 12px; resize:vertical;"></textarea>
             <input type="hidden" id="apiKey" />
             <input type="hidden" id="apiKey2" />
+
+            <div class="m3-or-divider" role="separator" aria-hidden="true">
+              <span class="m3-or-line"></span>
+              <span class="m3-or-text" data-i18n="settings.or">OR</span>
+              <span class="m3-or-line"></span>
+            </div>
+
+            <div class="global-row api-key-row">
+              <span data-i18n="settings.deepgramKey">Deepgram API Key</span>
+              <div class="api-row-actions">
+                <a class="api-get-link" href="https://console.deepgram.com" target="_blank" rel="noopener">
+                  <span data-i18n="settings.getApi">Get API</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+              </div>
+            </div>
+            <input type="password" id="deepgramApiKey" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.deepgramPlaceholder" placeholder="Enter Deepgram key" style="margin:0; border-radius:14px; padding:10px 12px;" />
 
             <div class="m3-divider"></div>
 
@@ -1050,6 +1096,24 @@
         </div>
         <div class="m3-model-opt-desc" data-i18n="model.v3.desc">Full-size multilingual model for tricky accents, background music, quiet speech, or rare terminology.</div>
       </button>
+      <button type="button" class="m3-model-option" data-model="deepgram-nova-3">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.dgNova3.title">Deepgram Nova-3</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.dgNova3.badge">Deepgram · Live</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.dgNova3.desc">Flagship Deepgram speech model with no 25 MB limit, speaker separation, word-level sync, and live voice streaming.</div>
+      </button>
+      <button type="button" class="m3-model-option" data-model="deepgram-nova-2">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.dgNova2.title">Deepgram Nova-2</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.dgNova2.badge">Deepgram · Fast</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.dgNova2.desc">Fast and economical Deepgram model with direct large-file upload, speaker diarization, and live voice streaming.</div>
+      </button>
       <div class="m3-model-option m3-model-local" data-model="local-whisper-base" role="button" tabindex="0">
         <div class="m3-model-opt-head">
           <span class="m3-model-opt-title" data-i18n="model.base.title">Whisper Base (Offline)</span>
@@ -1110,42 +1174,49 @@
   <div id="welcomeBackdrop"></div>
   <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="m3-welcome-hero">
-      <div class="m3-welcome-pills" aria-hidden="true">
-        <span>Groq LPU™</span>
-        <span>Offline AI</span>
-        <span>54 Languages</span>
-        <span>Material You</span>
-      </div>
-      <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">Welcome to SubLyter Studio</h3>
-      <p class="m3-welcome-sub" data-i18n="welcome.sub">Groq-powered instant subtitles, Language Studio, Subtitle History &amp; AI Voice Notes — crafted in Material You.</p>
+      <span class="m3-welcome-eyebrow">SubLyter · 1.3.0</span>
+      <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
+      <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
     </div>
 
-    <div class="m3-welcome-steps">
-      <div class="m3-welcome-step m3-step-1">
+    <div class="m3-welcome-list">
+      <div class="m3-welcome-row m3-step-1">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M7 13h4"/><path d="M14 13h3"/><path d="M7 16h10"/></svg>
+        </span>
         <div class="m3-welcome-step-body">
-          <span class="m3-welcome-step-title" data-i18n="welcome.step1.title">Groq Speed + 53 Languages</span>
-          <span class="m3-welcome-step-desc" data-i18n="welcome.step1.desc">Instant speech subtitles, adaptive borderless player &amp; Gemini Video Q&amp;A.</span>
+          <span class="m3-welcome-step-title" data-i18n="welcome.step1.title">Deepgram, Groq &amp; Offline AI</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step1.desc">Word-by-word sync, speaker separation and direct upload with no 25 MB limit.</span>
         </div>
       </div>
 
-      <div class="m3-welcome-step m3-step-2">
+      <div class="m3-welcome-row m3-step-2">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </span>
         <div class="m3-welcome-step-body">
-          <span class="m3-welcome-step-title" data-i18n="welcome.step2.title">Language Studio (Learn)</span>
-          <span class="m3-welcome-step-desc" data-i18n="welcome.step2.desc">Dual subtitles, tap any word for contextual AI meaning, 0.75× shadowing &amp; flashcards.</span>
+          <span class="m3-welcome-step-title" data-i18n="welcome.step2.title">Live Streaming Voice</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step2.desc">Real-time Deepgram dictation, model picker, audio import &amp; AI notes.</span>
         </div>
       </div>
 
-      <div class="m3-welcome-step m3-step-3">
+      <div class="m3-welcome-row m3-step-3">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </span>
         <div class="m3-welcome-step-body">
-          <span class="m3-welcome-step-title" data-i18n="welcome.step3.title">Subtitle History</span>
-          <span class="m3-welcome-step-desc" data-i18n="welcome.step3.desc">Auto-saved archive of all generated subtitles with search, language badges &amp; one-tap reopen.</span>
+          <span class="m3-welcome-step-title" data-i18n="welcome.step3.title">Dual Subtitles &amp; Learn</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step3.desc">Synced two-language lines, tap any word to translate, shadowing &amp; flashcards.</span>
         </div>
       </div>
 
-      <div class="m3-welcome-step m3-step-4">
+      <div class="m3-welcome-row m3-step-4">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+        </span>
         <div class="m3-welcome-step-body">
-          <span class="m3-welcome-step-title" data-i18n="welcome.step4.title">AI Voice Recorder &amp; Notes</span>
-          <span class="m3-welcome-step-desc" data-i18n="welcome.step4.desc">Record live memos or import voice files for instant Groq transcripts &amp; action items.</span>
+          <span class="m3-welcome-step-title" data-i18n="welcome.step4.title">History, Style &amp; AI Video</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step4.desc">Auto-saved projects, subtitle style studio with speaker badges &amp; Gemini Q&amp;A.</span>
         </div>
       </div>
     </div>
@@ -1282,6 +1353,7 @@
   <script defer src="js/i18n.js"></script>
   <script defer src="js/subtitles.js"></script>
   <script defer src="js/groq-api.js"></script>
+  <script defer src="js/deepgram-api.js"></script>
   <script defer src="js/gemini-qa.js"></script>
   <script defer src="js/theme.js"></script>
   <script defer src="js/player.js"></script>

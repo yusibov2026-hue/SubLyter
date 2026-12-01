@@ -117,6 +117,10 @@ class SecureKeyVault(private val context: Context) {
 
     fun getGeminiApiKey(): String = getSecureKey("gemini_api_key")
 
+    fun saveDeepgramApiKey(key: String): Boolean = saveSecureKey("deepgram_api_key", key)
+
+    fun getDeepgramApiKey(): String = getSecureKey("deepgram_api_key")
+
     fun saveSecureKey(alias: String, plainValue: String): Boolean {
         val safeAlias = alias.trim()
         val cleanVal = plainValue.trim()

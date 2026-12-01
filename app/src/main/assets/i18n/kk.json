@@ -334,5 +334,22 @@
   "review.emptyHint": "Жұлдызша бағасын таңдаңыз немесе кемінде бір өрісті толтырыңыз.",
   "review.sentMsg": "Пікір пішіні ашылды, мәтін көшірілді!",
   "review.copiedMsg": "Пікір мәтіні көшірілді!",
-  "review.close": "Жабу"
+  "review.close": "Жабу",
+  "settings.or": "НЕМЕСЕ",
+  "settings.deepgramKey": "Deepgram API кілті",
+  "settings.deepgramPlaceholder": "Deepgram кілтін енгізіңіз",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Ағын",
+  "model.dgNova3.desc": "25 МБ шектеусіз Deepgram флагмандық моделі: спикерлерді бөлу, сөзбе-сөз синхрондау және тікелей дауыс ағыны.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Жылдам",
+  "model.dgNova2.desc": "Үлкен файлдарды тікелей жүктейтін, спикерлерді ажырататын және тікелей ағыны бар жылдам Deepgram моделі.",
+  "style.speakers": "Спикерлерді бөлу",
+  "style.speakersDesc": "Диалогтағы сөйлеушілерді анықтап, түспен белгілеу",
+  "style.speakerLabel": "Спикер {n}",
+  "status.missingDeepgramKey": "Deepgram API кілті жоқ — Баптаулардан (API кілттері бөлімі) қосыңыз.",
+  "status.deepgramUploading": "🚀 Deepgram-ға жүктелуде (25 МБ шектеусіз)...",
+  "voice.liveBadge": "Тікелей ағын",
+  "voice.liveConnecting": "📡 Deepgram тікелей ағынына қосылуда...",
+  "voice.liveListening": "🟢 Deepgram Live тыңдап тұр... Сөйлеңіз"
 }

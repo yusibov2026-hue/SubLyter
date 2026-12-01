@@ -334,5 +334,22 @@
   "review.emptyHint": "Изаберите оцену звездицама или попуните бар једно поље.",
   "review.sentMsg": "Отвара се формулар и текст је копиран!",
   "review.copiedMsg": "Текст рецензије је копиран!",
-  "review.close": "Затвори"
+  "review.close": "Затвори",
+  "settings.or": "ИЛИ",
+  "settings.deepgramKey": "Deepgram API кључ",
+  "settings.deepgramPlaceholder": "Унесите Deepgram кључ",
+  "model.dgNova3.title": "Deepgram Nova-3",
+  "model.dgNova3.badge": "Deepgram · Уживо",
+  "model.dgNova3.desc": "Водећи Deepgram говорни модел без ограничења од 25 MB, са раздвајањем говорника, синхронизацијом по речима и стримингом уживо.",
+  "model.dgNova2.title": "Deepgram Nova-2",
+  "model.dgNova2.badge": "Deepgram · Брзи",
+  "model.dgNova2.desc": "Брз и економичан Deepgram модел са директним слањем великих фајлова, дијаризацијом и стримингом уживо.",
+  "style.speakers": "Раздвајање говорника",
+  "style.speakersDesc": "Препознај и обоји различите говорнике у дијалогу",
+  "style.speakerLabel": "Говорник {n}",
+  "status.missingDeepgramKey": "Недостаје Deepgram API кључ — додајте га у Подешавањима (API кључеви).",
+  "status.deepgramUploading": "🚀 Слање на Deepgram (без лимита 25 MB)...",
+  "voice.liveBadge": "Пренос уживо",
+  "voice.liveConnecting": "📡 Повезивање са Deepgram стримом уживо...",
+  "voice.liveListening": "🟢 Deepgram уживо слуша... Говорите"
 }

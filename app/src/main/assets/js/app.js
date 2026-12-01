@@ -57,6 +57,7 @@
   const keysCountBadge = $('keysCountBadge');
   const keyInput = $('apiKey');
   const keyInput2 = $('apiKey2');
+  const deepgramKeyInput = $('deepgramApiKey');
   const geminiKeyInput = $('geminiApiKey');
   const geminiModelSelect = $('geminiModel');
   const aiActiveModelBadge = $('aiActiveModelBadge');
@@ -140,10 +141,18 @@
   let cachedApiKeys = null;
   let settingsSaveTimer = null;
 
+  function getDeepgramApiKey() {
+    return String((deepgramKeyInput && deepgramKeyInput.value.trim()) || storageMod.getDeepgramApiKeyFromKeystore() || '').trim();
+  }
+
   function getActiveWhisperModel() {
     const modelEl = $('model');
     const raw = modelEl ? modelEl.value : 'auto';
-    return raw === 'auto' ? 'whisper-large-v3-turbo' : raw;
+    if (raw === 'auto') {
+      if (!getApiKeys().length && Boolean(getDeepgramApiKey())) return 'deepgram-nova-3';
+      return 'whisper-large-v3-turbo';
+    }
+    return raw;
   }
 
   function getFileSignature(file) {
@@ -505,17 +514,18 @@
   settingsBackdrop.addEventListener('click', closeSettings);
   closeSettingsBtn.addEventListener('click', closeSettings);
 
-  function openApiSettingsFocus() {
+  function openApiSettingsFocus(provider = 'groq') {
     openSettings('advanced');
     setTimeout(() => {
       const advPanel = $('settingsPanelAdvanced');
       if (advPanel) advPanel.scrollTop = 0;
       if (settingsViewport && settingsViewport.scrollLeft !== 0) settingsViewport.scrollLeft = 0;
-      if (apiKeysListEl) {
+      const targetEl = provider === 'deepgram' ? (deepgramKeyInput || apiKeysListEl) : apiKeysListEl;
+      if (targetEl) {
         try {
-          apiKeysListEl.focus({ preventScroll: true });
+          targetEl.focus({ preventScroll: true });
         } catch (_) {
-          try { apiKeysListEl.focus(); } catch (__) {}
+          try { targetEl.focus(); } catch (__) {}
         }
         if (settingsViewport && settingsViewport.scrollLeft !== 0) settingsViewport.scrollLeft = 0;
       }
@@ -543,11 +553,11 @@
 
   const keyPool = new groqMod.KeyPool(getApiKeys);
 
-  function showMissingApiStatus(fromGenerate = false) {
+  function showMissingApiStatus(fromGenerate = false, provider = 'groq') {
     if (!statusEl) return;
-    const msg = fromGenerate
-      ? t('status.missingApiGen')
-      : t('status.missingApiIdle');
+    const msg = provider === 'deepgram'
+      ? t('status.missingDeepgramKey')
+      : (fromGenerate ? t('status.missingApiGen') : t('status.missingApiIdle'));
     statusEl.innerHTML = '';
     const wrap = document.createElement('span');
     wrap.className = 'status-api-hint';
@@ -557,7 +567,7 @@
     goBtn.type = 'button';
     goBtn.className = 'status-settings-btn';
     goBtn.textContent = t('status.openSettings');
-    goBtn.addEventListener('click', openApiSettingsFocus);
+    goBtn.addEventListener('click', () => openApiSettingsFocus(provider));
     wrap.appendChild(txt);
     wrap.appendChild(goBtn);
     statusEl.appendChild(wrap);
@@ -565,10 +575,10 @@
 
   function refreshMissingApiStatusHint() {
     if (!statusEl) return;
-    const keys = getApiKeys();
+    const hasAnyKey = getApiKeys().length > 0 || Boolean(getDeepgramApiKey());
     const hasMissingBtn = Boolean(statusEl.querySelector('.status-settings-btn'));
-    if (keys.length === 0) {
-      if (!statusEl.textContent.trim() || hasMissingBtn) showMissingApiStatus(false);
+    if (!hasAnyKey) {
+      if (!statusEl.textContent.trim() || hasMissingBtn) showMissingApiStatus(false, 'groq');
     } else if (hasMissingBtn) {
       statusEl.innerHTML = '';
     }
@@ -585,11 +595,23 @@
       if (keyInput) keyInput.value = keys[0] || '';
       if (keyInput2) keyInput2.value = keys[1] || '';
       refreshMissingApiStatusHint();
+      syncModelPickerUI();
     };
     apiKeysListEl.addEventListener('input', onKeysEdit);
     apiKeysListEl.addEventListener('change', onKeysEdit);
   }
   syncKeysBadge(getApiKeys());
+
+  if (deepgramKeyInput) {
+    deepgramKeyInput.value = storageMod.getDeepgramApiKeyFromKeystore();
+    const onDgKeyEdit = () => {
+      storageMod.saveDeepgramApiKey(deepgramKeyInput.value);
+      refreshMissingApiStatusHint();
+      syncModelPickerUI();
+    };
+    deepgramKeyInput.addEventListener('input', onDgKeyEdit);
+    deepgramKeyInput.addEventListener('change', onDgKeyEdit);
+  }
   refreshMissingApiStatusHint();
 
   geminiKeyInput.value = storageMod.getGeminiKeyFromKeystore();
@@ -696,28 +718,40 @@
   let styleDualOrder = 'trans-top';
   let styleBgStyle = 'black';
   let styleSubOutline = true;
+  let styleSpeakerSep = false;
+
+  function buildSpeakerExportOpts() {
+    return {
+      showSpeakers: styleSpeakerSep,
+      formatSpeaker: (n) => {
+        const lbl = t('style.speakerLabel', { n });
+        return lbl === 'style.speakerLabel' ? `Speaker ${n}` : lbl;
+      }
+    };
+  }
 
   function buildAssStyleOpts() {
     const opEl = $('styleBgOpacity') || bgOpacityEl;
-    return {
+    return Object.assign({
       size: sizeEl.value,
       bottom: bottomEl.value,
       textColor: subTextColorEl.value,
       accentColor: accentColorEl.value,
       bgOpacity: opEl ? opEl.value : '62',
       bgEnabled: bgToggle.checked
-    };
+    }, buildSpeakerExportOpts());
   }
 
   function getExportContent(fmt) {
     const key = fmt || 'vtt';
     if (!cues.length) return '';
     if (exportData[key] !== null && exportData[key] !== undefined) return exportData[key];
+    const expOpts = buildSpeakerExportOpts();
     let out = '';
-    if (key === 'vtt') out = subtitlesMod.generateVTT(cues);
-    else if (key === 'srt') out = subtitlesMod.generateSRT(cues);
+    if (key === 'vtt') out = subtitlesMod.generateVTT(cues, expOpts);
+    else if (key === 'srt') out = subtitlesMod.generateSRT(cues, expOpts);
     else if (key === 'ass') out = subtitlesMod.generateASS(cues, buildAssStyleOpts());
-    else if (key === 'txt') out = subtitlesMod.generateTXT(cues);
+    else if (key === 'txt') out = subtitlesMod.generateTXT(cues, expOpts);
     exportData[key] = out;
     return out;
   }
@@ -844,6 +878,8 @@
     const opInp = $('styleBgOpacity');
     const bgChk = $('styleBgToggle');
     const outChk = $('styleOutlineToggle');
+    const spChk = $('styleSpeakerToggle');
+    const prevSp = $('stylePreviewSpeaker');
     const fontSel = $('styleSubFont');
     const colorCust = $('styleSubColorCustom');
 
@@ -857,6 +893,12 @@
     if ($('styleBgOpacityVal')) $('styleBgOpacityVal').textContent = opts.bgOpacity + '%';
     if (bgChk) bgChk.checked = opts.bgEnabled;
     if (outChk) outChk.checked = styleSubOutline;
+    if (spChk) spChk.checked = styleSpeakerSep;
+    if (prevSp) {
+      prevSp.style.display = styleSpeakerSep ? 'inline-block' : 'none';
+      const lbl = t('style.speakerLabel', { n: 1 });
+      prevSp.textContent = lbl === 'style.speakerLabel' ? 'Speaker 1' : lbl;
+    }
     if (fontSel && Array.from(fontSel.options).some((o) => o.value === opts.fontFamily)) {
       fontSel.value = opts.fontFamily;
     }
@@ -987,6 +1029,7 @@
       dualOrder: styleDualOrder,
       bgStyle: styleBgStyle,
       subOutline: styleSubOutline,
+      speakerSeparation: styleSpeakerSep,
       subOffset, subHold,
       autoPlay: autoPlayToggle.checked,
       llmModel: llmModelEl.value,
@@ -1045,6 +1088,8 @@
       return (cachedWhisper.translations && cachedWhisper.translations[dualLang]) || [];
     },
     getDualSubEnabled: () => (studioCtrl ? studioCtrl.isDualSubEnabled() : false),
+    getSpeakerSepEnabled: () => styleSpeakerSep,
+    t,
     onWordTap: (info) => {
       if (studioCtrl) studioCtrl.openWordLookup(info);
     },
@@ -1347,11 +1392,12 @@
     const projectCues = getProjectExportCues(project);
     if (!projectCues.length) return;
     const ext = String(fmt || 'srt').toLowerCase();
+    const expOpts = buildSpeakerExportOpts();
     let content = '';
-    if (ext === 'vtt') content = subtitlesMod.generateVTT(projectCues);
+    if (ext === 'vtt') content = subtitlesMod.generateVTT(projectCues, expOpts);
     else if (ext === 'ass') content = subtitlesMod.generateASS(projectCues, buildAssStyleOpts());
-    else if (ext === 'txt') content = subtitlesMod.generateTXT(projectCues);
-    else content = subtitlesMod.generateSRT(projectCues);
+    else if (ext === 'txt') content = subtitlesMod.generateTXT(projectCues, expOpts);
+    else content = subtitlesMod.generateSRT(projectCues, expOpts);
     if (!content) return;
 
     const baseName = String((project && (project.fileName || project.fileSig)) || 'subtitles').replace(/\.[^/.]+$/, '') || 'subtitles';
@@ -1378,6 +1424,8 @@
   studioCtrl = studioMod ? studioMod.createStudioController({
     keyPool,
     getApiKeys,
+    getDeepgramApiKey,
+    getSpeakerSepEnabled: () => styleSpeakerSep,
     getGeminiKeys: () => {
       const k = (geminiKeyInput && geminiKeyInput.value.trim()) || storageMod.getGeminiKeyFromKeystore();
       return k ? [k] : [];
@@ -1479,6 +1527,7 @@
       if (s.dualOrder && (s.dualOrder === 'trans-top' || s.dualOrder === 'orig-top' || s.dualOrder === 'split-orig-top' || s.dualOrder === 'split-trans-top')) styleDualOrder = s.dualOrder;
       if (s.bgStyle && (s.bgStyle === 'black' || s.bgStyle === 'glass' || s.bgStyle === 'accent')) styleBgStyle = s.bgStyle;
       if (typeof s.subOutline === 'boolean') styleSubOutline = s.subOutline;
+      if (typeof s.speakerSeparation === 'boolean') styleSpeakerSep = s.speakerSeparation;
       if (s.bgOpacity !== undefined) {
         if (bgOpacityEl) bgOpacityEl.value = s.bgOpacity;
         if ($('styleBgOpacity')) $('styleBgOpacity').value = s.bgOpacity;
@@ -1556,6 +1605,17 @@
     $('styleOutlineToggle').addEventListener('change', (e) => {
       styleSubOutline = Boolean(e.target.checked);
       applySettings();
+    });
+  }
+  if ($('styleSpeakerToggle')) {
+    $('styleSpeakerToggle').addEventListener('change', (e) => {
+      styleSpeakerSep = Boolean(e.target.checked);
+      applySettings();
+      refreshAllExports();
+      if (playerCtrl) {
+        playerCtrl.resetCueCursor();
+        playerCtrl.updateSubtitleFrame();
+      }
     });
   }
   if ($('styleSubFont')) {
@@ -1693,6 +1753,9 @@
     getActiveMedia,
     getActiveWhisperModel,
     getApiKeys,
+    getDeepgramApiKey,
+    getGeminiApiKey: () => (geminiKeyInput && geminiKeyInput.value.trim()) || storageMod.getGeminiKeyFromKeystore(),
+    getActiveGeminiModel: () => (geminiModelSelect ? geminiModelSelect.value : 'gemini-2.5-flash'),
     getFileSignature,
     showMissingApiStatus,
     beginProgress,
@@ -1977,11 +2040,16 @@
   const closeModelPickerBtn = $('closeModelPickerBtn');
   const modelPickerLabel = $('modelPickerLabel');
   const modelPickerBadge = $('modelPickerBadge');
+  const voiceModelPickerBtn = $('voiceModelPickerBtn');
+  const voiceModelPickerLabel = $('voiceModelPickerLabel');
+  const voiceModelPickerBadge = $('voiceModelPickerBadge');
 
   const MODEL_META = {
     'auto': { titleKey: 'model.auto.title', badgeKey: 'model.auto.badge' },
     'whisper-large-v3-turbo': { titleKey: 'model.turbo.title', badgeKey: 'model.turbo.badge' },
     'whisper-large-v3': { titleKey: 'model.v3.title', badgeKey: 'model.v3.badge' },
+    'deepgram-nova-3': { titleKey: 'model.dgNova3.title', badgeKey: 'model.dgNova3.badge' },
+    'deepgram-nova-2': { titleKey: 'model.dgNova2.title', badgeKey: 'model.dgNova2.badge' },
     'local-whisper-base': { titleKey: 'model.base.title', badgeKey: 'model.base.badge' },
     'local-whisper-small': { titleKey: 'model.small.title', badgeKey: 'model.small.badge' }
   };
@@ -2020,10 +2088,15 @@
     const badgeTxt = isLocalDone ? t('model.downloaded') : t(meta.badgeKey);
     if (modelPickerLabel) modelPickerLabel.textContent = titleTxt;
     if (modelPickerBadge) modelPickerBadge.textContent = badgeTxt;
+    if (voiceModelPickerLabel) voiceModelPickerLabel.textContent = titleTxt;
+    if (voiceModelPickerBadge) voiceModelPickerBadge.textContent = badgeTxt;
     document.querySelectorAll('#modelPickerList .m3-model-option').forEach((opt) => {
       opt.classList.toggle('active', opt.dataset.model === val);
     });
     syncLocalModelCardsUI();
+    if (studioCtrl && typeof studioCtrl.syncVoiceModelUI === 'function') {
+      studioCtrl.syncVoiceModelUI();
+    }
   }
 
   function openModelPicker() {
@@ -2031,12 +2104,14 @@
     if (modelPickerBackdrop) modelPickerBackdrop.classList.add('show');
     if (modelPickerSheet) modelPickerSheet.classList.add('show');
     if (modelPickerBtn) modelPickerBtn.setAttribute('aria-expanded', 'true');
+    if (voiceModelPickerBtn) voiceModelPickerBtn.setAttribute('aria-expanded', 'true');
   }
 
   function closeModelPicker() {
     if (modelPickerBackdrop) modelPickerBackdrop.classList.remove('show');
     if (modelPickerSheet) modelPickerSheet.classList.remove('show');
     if (modelPickerBtn) modelPickerBtn.setAttribute('aria-expanded', 'false');
+    if (voiceModelPickerBtn) voiceModelPickerBtn.setAttribute('aria-expanded', 'false');
   }
 
   if (modelSelectEl) {
@@ -2044,6 +2119,7 @@
     if (MODEL_META[savedSpeechModel]) modelSelectEl.value = savedSpeechModel;
   }
   if (modelPickerBtn) modelPickerBtn.addEventListener('click', openModelPicker);
+  if (voiceModelPickerBtn) voiceModelPickerBtn.addEventListener('click', openModelPicker);
   if (modelPickerBackdrop) modelPickerBackdrop.addEventListener('click', closeModelPicker);
   if (closeModelPickerBtn) closeModelPickerBtn.addEventListener('click', closeModelPicker);
 
@@ -2232,14 +2308,18 @@
     document.body.classList.add('welcome-modal-open');
     if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
     if (welcomeOpenSettingsBtn) {
-      welcomeOpenSettingsBtn.textContent = getApiKeys().length > 0 ? t('welcome.openSettingsBtn') : t('welcome.addKeyBtn');
+      const hasAnyApi = getApiKeys().length > 0 || Boolean(getDeepgramApiKey());
+      welcomeOpenSettingsBtn.textContent = hasAnyApi ? t('welcome.openSettingsBtn') : t('welcome.addKeyBtn');
     }
     welcomeBackdropEl.classList.add('show');
     welcomeModalEl.classList.add('show');
   }
 
   function closeWelcomeModal(markSeen = true) {
-    if (markSeen) storageMod.safeSetStorage('sublater_welcome_seen_v2', '1');
+    if (markSeen) {
+      storageMod.safeSetStorage('sublater_welcome_seen_v2', '1');
+      storageMod.safeSetStorage('sublater_welcome_seen_v3', '1');
+    }
     document.body.classList.remove('welcome-modal-open');
     if (welcomeBackdropEl) welcomeBackdropEl.classList.remove('show');
     if (welcomeModalEl) welcomeModalEl.classList.remove('show');
@@ -2259,11 +2339,11 @@
   if (welcomeOpenSettingsBtn) {
     welcomeOpenSettingsBtn.addEventListener('click', () => {
       closeWelcomeModal(true);
-      openApiSettingsFocus();
+      openApiSettingsFocus(!getApiKeys().length && Boolean(getDeepgramApiKey()) ? 'deepgram' : 'groq');
     });
   }
 
-  if (storageMod.safeGetStorage('sublater_welcome_seen_v2', '') !== '1') {
+  if (storageMod.safeGetStorage('sublater_welcome_seen_v3', '') !== '1') {
     setTimeout(openWelcomeModal, 120);
   }
 
