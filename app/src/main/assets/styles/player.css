@@ -472,27 +472,19 @@ video#videoPlayer.fill-stretch { object-fit: fill; }
 .sub-main-line {
   word-spacing: -0.05em;
 }
-.sub-speaker-tag {
-  display: inline-block;
-  font-size: 0.72em;
-  font-weight: 800;
-  padding: 0.08em 0.48em;
-  margin-right: 0.42em;
-  border-radius: 999px;
-  vertical-align: 0.08em;
-  line-height: 1.25;
-  letter-spacing: 0.01em;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  background: rgba(56, 189, 248, 0.18);
-  color: #38bdf8;
-}
-.sub-speaker-tag[data-speaker="0"] { color: #38bdf8; background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.48); }
-.sub-speaker-tag[data-speaker="1"] { color: #fbbf24; background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.48); }
-.sub-speaker-tag[data-speaker="2"] { color: #34d399; background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.48); }
-.sub-speaker-tag[data-speaker="3"] { color: #f472b6; background: rgba(244, 114, 182, 0.18); border-color: rgba(244, 114, 182, 0.48); }
-.sub-speaker-tag[data-speaker="4"] { color: #a78bfa; background: rgba(167, 139, 250, 0.18); border-color: rgba(167, 139, 250, 0.48); }
-.sub-speaker-tag[data-speaker="5"] { color: #fb923c; background: rgba(251, 146, 60, 0.18); border-color: rgba(251, 146, 60, 0.48); }
-.word { opacity: 0; color: inherit; transition: opacity 0.12s ease, background 0.14s ease; }
+.sub-main-line.has-speaker-color[data-speaker="0"],
+.word[data-speaker="0"] { color: #38bdf8; }
+.sub-main-line.has-speaker-color[data-speaker="1"],
+.word[data-speaker="1"] { color: #fbbf24; }
+.sub-main-line.has-speaker-color[data-speaker="2"],
+.word[data-speaker="2"] { color: #34d399; }
+.sub-main-line.has-speaker-color[data-speaker="3"],
+.word[data-speaker="3"] { color: #f472b6; }
+.sub-main-line.has-speaker-color[data-speaker="4"],
+.word[data-speaker="4"] { color: #c084fc; }
+.sub-main-line.has-speaker-color[data-speaker="5"],
+.word[data-speaker="5"] { color: #fb923c; }
+.word { opacity: 0; color: inherit; transition: opacity 0.045s ease-out, background 0.14s ease; }
 .word.tappable {
   pointer-events: auto;
   cursor: pointer;
@@ -564,7 +556,6 @@ body.player-fullscreen-open #playerControls,
 .ctrl-btn:hover { color: var(--accent); background: rgba(255,255,255,0.12); }
 .ctrl-btn:active { transform: scale(0.82); background: rgba(255,255,255,0.2); }
 .ctrl-btn svg { width: 20px; height: 20px; fill: currentColor; }
-#playerStyleBtn svg { width: 18px; height: 18px; fill: none; }
 .ctrl-speed-btn {
   width: auto;
   min-width: 38px;
@@ -638,58 +629,154 @@ body.player-fullscreen-open #playerControls,
 
 .seek-flash {
   position: absolute;
-  top: calc(50% - 42px);
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.68);
-  border: 1.5px solid var(--accent);
+  top: 0;
+  width: 44%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   color: #fff;
   pointer-events: none;
   z-index: 18;
+  overflow: hidden;
   opacity: 0;
-  transform: scale(0.5);
-  animation: seekFlashAnim 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: transform, opacity;
+  animation: seekZoneFade 0.74s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity;
 }
-.seek-flash.left { left: 8%; }
-.seek-flash.right { right: 8%; }
-.seek-flash svg { width: 24px; height: 24px; fill: var(--accent); margin-bottom: 2px; }
-.seek-flash span { font-size: 12px; font-weight: 700; color: #fff; }
-
-.play-flash {
+.seek-flash.left {
+  left: 0;
+  border-radius: 0 50% 50% 0;
+  background: radial-gradient(circle at 22% 50%, color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, 0.16)) 0%, rgba(10, 14, 24, 0.42) 64%, transparent 100%);
+}
+.seek-flash.right {
+  right: 0;
+  border-radius: 50% 0 0 50%;
+  background: radial-gradient(circle at 78% 50%, color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, 0.16)) 0%, rgba(10, 14, 24, 0.42) 64%, transparent 100%);
+}
+.seek-ripple {
   position: absolute;
-  top: calc(50% - 32px);
-  left: calc(50% - 32px);
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.65);
-  border: 1.5px solid var(--accent);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.32) 0%, color-mix(in srgb, var(--accent) 28%, transparent) 60%, transparent 100%);
+  animation: seekRippleWave 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.seek-chevrons {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0;
+}
+.seek-chevrons i {
+  display: inline-flex;
+  opacity: 0.25;
+  margin: 0 -4px;
+  animation: seekChevronWave 0.62s ease-in-out infinite;
+}
+.seek-flash.right .seek-chevrons i:nth-child(1) { animation-delay: 0s; }
+.seek-flash.right .seek-chevrons i:nth-child(2) { animation-delay: 0.11s; }
+.seek-flash.right .seek-chevrons i:nth-child(3) { animation-delay: 0.22s; }
+.seek-flash.left .seek-chevrons i:nth-child(3) { animation-delay: 0s; }
+.seek-flash.left .seek-chevrons i:nth-child(2) { animation-delay: 0.11s; }
+.seek-flash.left .seek-chevrons i:nth-child(1) { animation-delay: 0.22s; }
+.seek-chevrons svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+.seek-sec {
+  position: relative;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  animation: seekPillPop 0.72s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+}
+
+.play-flash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  margin-left: -22px;
+  background: #ffffff;
+  border-radius: 9px;
+  border: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), 0 0 18px rgba(255, 255, 255, 0.26);
   pointer-events: none;
   z-index: 17;
   opacity: 0;
-  animation: playFlashAnim 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity, border-radius;
 }
-.play-flash svg { width: 28px; height: 28px; fill: #fff; }
+.play-flash::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  opacity: 0;
+  animation: playSquareHalo 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.play-flash.is-play {
+  animation: playSquareInOut 0.6s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+}
+.play-flash.is-pause {
+  animation: pauseSquareInOut 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 
-@keyframes seekFlashAnim {
-  0%   { opacity: 0; transform: scale(0.5); }
-  30%  { opacity: 1; transform: scale(1.06); }
-  70%  { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.15); }
+@keyframes seekZoneFade {
+  0%   { opacity: 0; }
+  18%  { opacity: 1; }
+  75%  { opacity: 1; }
+  100% { opacity: 0; }
 }
-@keyframes playFlashAnim {
-  0%   { opacity: 0; transform: scale(0.6); }
-  35%  { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.22); }
+@keyframes seekRippleWave {
+  0%   { transform: scale(0.35); opacity: 0.9; }
+  100% { transform: scale(3.8); opacity: 0; }
+}
+@keyframes seekChevronWave {
+  0%, 100% { opacity: 0.25; transform: scale(0.88); }
+  50%      { opacity: 1; transform: scale(1.16); }
+}
+@keyframes seekPillPop {
+  0%   { opacity: 0; transform: scale(0.76) translateY(4px); }
+  22%  { opacity: 1; transform: scale(1.06) translateY(0); }
+  75%  { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(0.94) translateY(-4px); }
+}
+@keyframes playSquareInOut {
+  0%   { opacity: 0; transform: scale(0.28) rotate(-22deg); border-radius: 50%; }
+  30%  { opacity: 1; transform: scale(1.06) rotate(0deg); border-radius: 9px; }
+  58%  { opacity: 1; transform: scale(1) rotate(0deg); border-radius: 9px; }
+  100% { opacity: 0; transform: scale(1.36) rotate(12deg); border-radius: 14px; }
+}
+@keyframes pauseSquareInOut {
+  0%   { opacity: 0; transform: scale(1.24) rotate(10deg); border-radius: 14px; }
+  26%  { opacity: 1; transform: scale(1) rotate(0deg); border-radius: 8px; }
+  60%  { opacity: 1; transform: scale(0.96) rotate(0deg); border-radius: 8px; }
+  100% { opacity: 0; transform: scale(0.32) rotate(-14deg); border-radius: 18px; }
+}
+@keyframes playSquareHalo {
+  0%   { opacity: 0; transform: scale(0.75); }
+  30%  { opacity: 0.7; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.7); }
 }
 
 html.native-exo-fallback,

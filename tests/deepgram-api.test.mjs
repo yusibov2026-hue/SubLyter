@@ -245,3 +245,87 @@ test('createDeepgramLiveStream authenticates via token subprotocol, buffers chun
   assert.equal(res.segments.length, 1);
   assert.equal(res.segments[0].speaker, 0);
 });
+
+test('parseDeepgramPrerecordedResponse attaches monotonic split words onto segments and preserves uncovered words', () => {
+  const payload = {
+    results: {
+      channels: [{
+        detected_language: 'en',
+        alternatives: [{
+          transcript: 'New York City today.',
+          words: [
+            { word: 'new york', punctuated_word: 'New York', start: 0.2, end: 0.8, speaker: 0 },
+            { word: 'city', punctuated_word: 'City', start: 0.85, end: 1.2, speaker: 0 },
+            { word: 'today', punctuated_word: 'today.', start: 2.0, end: 2.4, speaker: 1 }
+          ]
+        }]
+      }],
+      utterances: [
+        {
+          start: 0.2,
+          end: 1.2,
+          transcript: 'New York City',
+          speaker: 0,
+          words: [
+            { word: 'new york', punctuated_word: 'New York', start: 0.2, end: 0.8, speaker: 0 },
+            { word: 'city', punctuated_word: 'City', start: 0.85, end: 1.2, speaker: 0 }
+          ]
+        }
+      ]
+    }
+  };
+
+  const parsed = parseDeepgramPrerecordedResponse(payload);
+  assert.equal(parsed.words.length, 4);
+  assert.deepEqual(parsed.words.map((w) => w.word), ['New', 'York', 'City', 'today.']);
+  for (let i = 1; i < parsed.words.length; i++) {
+    assert.ok(parsed.words[i].start >= parsed.words[i - 1].start);
+    assert.ok(parsed.words[i].end > parsed.words[i].start);
+  }
+  assert.equal(parsed.segments.length, 2);
+  assert.equal(parsed.segments[0].words.length, 3);
+  assert.deepEqual(parsed.segments[0].words.map((w) => w.word), ['New', 'York', 'City']);
+  assert.equal(parsed.segments[1].text, 'today.');
+  assert.equal(parsed.segments[1].speaker, 1);
+});
+
+test('sendToDeepgram rotates keys through KeyPool on 401 and 429', async () => {
+  const groqApi = globalThis.SubLyter.groq;
+  const pool = new groqApi.KeyPool(() => ['dg_bad_401', 'dg_rate_429', 'dg_good']);
+  const seenAuths = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, opts) => {
+    const auth = opts.headers.Authorization;
+    seenAuths.push(auth);
+    if (auth === 'Token dg_bad_401') {
+      return new Response('unauthorized', { status: 401 });
+    }
+    if (seenAuths.length === 2) {
+      return new Response('rate', { status: 429, headers: { 'retry-after': '1' } });
+    }
+    return new Response(JSON.stringify({
+      results: {
+        channels: [{
+          detected_language: 'en',
+          alternatives: [{
+            transcript: 'Ready.',
+            words: [{ punctuated_word: 'Ready.', start: 0.1, end: 0.5, speaker: 0 }]
+          }]
+        }]
+      }
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  try {
+    const out = await sendToDeepgram(new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/mp4' }), 'a.mp4', 'deepgram-nova-3', null, {
+      keyPool: pool
+    });
+    assert.equal(seenAuths.length, 3);
+    assert.equal(seenAuths[0], 'Token dg_bad_401');
+    assert.notEqual(seenAuths[1], seenAuths[2]);
+    assert.equal(out.segments.length, 1);
+    assert.equal(out.segments[0].text, 'Ready.');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

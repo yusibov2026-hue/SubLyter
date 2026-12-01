@@ -463,6 +463,16 @@
     }
   }
 
+  function saveDeepgramApiKeys(rawText) {
+    const keys = parseKeyList(rawText);
+    saveDeepgramApiKey(keys.join('\n'));
+    return keys;
+  }
+
+  function getDeepgramApiKeysFromKeystore() {
+    return parseKeyList(getDeepgramApiKeyFromKeystore());
+  }
+
   root.storage = {
     safeGetStorage,
     safeSetStorage,
@@ -473,6 +483,8 @@
     getGeminiKeyFromKeystore,
     saveDeepgramApiKey,
     getDeepgramApiKeyFromKeystore,
+    saveDeepgramApiKeys,
+    getDeepgramApiKeysFromKeystore,
     saveProjectToHistory,
     getProjectFromHistory,
     listHistoryProjects,

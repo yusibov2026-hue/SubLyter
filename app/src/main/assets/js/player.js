@@ -248,7 +248,7 @@
       }
     }
 
-    function buildWordSpansInto(container, wordsList, tappable) {
+    function buildWordSpansInto(container, wordsList, tappable, speakerColorOn = false) {
       const spans = [];
       wordsList.forEach((w, i) => {
         if (i > 0) container.appendChild(document.createTextNode(' '));
@@ -256,6 +256,9 @@
         span.className = tappable ? 'word tappable' : 'word';
         span.textContent = w.word;
         span.dataset.state = 'h';
+        if (speakerColorOn && typeof w.speaker === 'number') {
+          span.dataset.speaker = String(Math.max(0, Math.floor(w.speaker)) % 6);
+        }
         container.appendChild(span);
         spans.push(span);
       });
@@ -284,24 +287,19 @@
       if (!cue) return;
 
       const tappable = typeof onWordTap === 'function';
+      const speakerColorOn = Boolean(typeof getSpeakerSepEnabled === 'function' && getSpeakerSepEnabled());
       if (!mainCueSame) {
         const mainWrap = document.createElement('div');
         mainWrap.className = 'sub-main-line';
-        if (typeof getSpeakerSepEnabled === 'function' && getSpeakerSepEnabled() && typeof cue.speaker === 'number') {
+        if (speakerColorOn && typeof cue.speaker === 'number') {
           const spNum = Math.max(0, Math.floor(cue.speaker));
-          const spColorIdx = spNum % 6;
-          mainWrap.dataset.speaker = String(spColorIdx);
-          const spTag = document.createElement('span');
-          spTag.className = 'sub-speaker-tag';
-          spTag.dataset.speaker = String(spColorIdx);
-          const spLabel = t('style.speakerLabel', { n: spNum + 1 });
-          spTag.textContent = spLabel === 'style.speakerLabel' ? `Speaker ${spNum + 1}` : spLabel;
-          mainWrap.appendChild(spTag);
+          mainWrap.dataset.speaker = String(spNum % 6);
+          mainWrap.classList.add('has-speaker-color');
         }
         const cueWords = (Array.isArray(cue.words) && cue.words.length)
           ? cue.words
           : (cue.text ? [{ word: cue.text, start: cue.start, end: cue.end }] : []);
-        wordSpans = buildWordSpansInto(mainWrap, cueWords, tappable);
+        wordSpans = buildWordSpansInto(mainWrap, cueWords, tappable, speakerColorOn);
         subtitleEl.appendChild(mainWrap);
       }
 
@@ -489,7 +487,7 @@
       if (rafId) return;
       lastRenderTs = 0;
       const loop = (now) => {
-        const minInterval = cachedWordMode === 'full' ? 66 : 32;
+        const minInterval = cachedWordMode === 'full' ? 66 : 16;
         if (!lastRenderTs || (now - lastRenderTs) >= minInterval) {
           lastRenderTs = now;
           syncTimeUI();
@@ -535,12 +533,9 @@
       const old = playerBox.querySelector('.play-flash');
       if (old) old.remove();
       const el = document.createElement('div');
-      el.className = 'play-flash';
-      el.innerHTML = isPlaying
-        ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
-        : '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+      el.className = 'play-flash ' + (isPlaying ? 'is-play' : 'is-pause');
       playerBox.appendChild(el);
-      setTimeout(() => el.remove(), 500);
+      setTimeout(() => el.remove(), 620);
     }
 
     function togglePlay() {
@@ -1209,8 +1204,8 @@
       if (document.fullscreenElement || document.webkitFullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
       }
-      document.documentElement.classList.remove('player-fullscreen-open');
-      document.body.classList.remove('player-fullscreen-open');
+      document.documentElement.classList.remove('player-fullscreen-open', 'player-fullscreen-portrait');
+      document.body.classList.remove('player-fullscreen-open', 'player-fullscreen-portrait');
       syncPlayerAspectRatio();
       const b = bridgeMod.getBridge();
       if (b && typeof b.setImmersiveFullscreen === 'function') {
@@ -1271,13 +1266,13 @@
       if (old) old.remove();
       const el = document.createElement('div');
       el.className = 'seek-flash ' + direction;
-      const svg = direction === 'left'
-        ? '<svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>'
-        : '<svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>';
+      const chevSvg = direction === 'left'
+        ? '<svg viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"/></svg>'
+        : '<svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>';
       const label = totalDelta < 0 ? `−${Math.abs(totalDelta)}s` : `+${totalDelta}s`;
-      el.innerHTML = svg + `<span>${label}</span>`;
+      el.innerHTML = `<div class="seek-ripple" aria-hidden="true"></div><div class="seek-chevrons" aria-hidden="true"><i>${chevSvg}</i><i>${chevSvg}</i><i>${chevSvg}</i></div><span class="seek-sec">${label}</span>`;
       playerBox.appendChild(el);
-      setTimeout(() => el.remove(), 650);
+      setTimeout(() => el.remove(), 760);
     }
 
     function seekBy(delta) {
@@ -1366,9 +1361,14 @@
       const isFull = document.body.classList.contains('player-fullscreen-open') || Boolean(document.fullscreenElement || document.webkitFullscreenElement);
       const b = bridgeMod.getBridge();
       if (!isFull) {
+        const vw = Number(videoEl.videoWidth) || lastVideoWidth || 0;
+        const vh = Number(videoEl.videoHeight) || lastVideoHeight || 0;
+        const isPortraitVideo = vh > 0 && vw > 0 && vh > vw;
+        document.documentElement.classList.toggle('player-fullscreen-portrait', isPortraitVideo);
+        document.body.classList.toggle('player-fullscreen-portrait', isPortraitVideo);
         enterFullscreenPlayer();
         if (b && typeof b.toggleLandscape === 'function') {
-          try { b.toggleLandscape(true); } catch (e) { diag.logWarn('native.landscapeEnter', e); }
+          try { b.toggleLandscape(!isPortraitVideo); } catch (e) { diag.logWarn('native.landscapeEnter', e); }
         } else if (playerBox.requestFullscreen && !b) {
           playerBox.requestFullscreen().catch(() => {});
         }

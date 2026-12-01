@@ -55,6 +55,7 @@
   const accentColorEl = $('accentColor');
   const apiKeysListEl = $('apiKeysList');
   const keysCountBadge = $('keysCountBadge');
+  const dgKeysCountBadge = $('dgKeysCountBadge');
   const keyInput = $('apiKey');
   const keyInput2 = $('apiKey2');
   const deepgramKeyInput = $('deepgramApiKey');
@@ -139,10 +140,29 @@
   let externalMedia = null;
   let lastPickedMediaUri = '';
   let cachedApiKeys = null;
+  let cachedDgApiKeys = null;
   let settingsSaveTimer = null;
 
+  function syncDgKeysBadge(keys) {
+    if (!dgKeysCountBadge) return;
+    const count = keys.length;
+    dgKeysCountBadge.style.color = '';
+    dgKeysCountBadge.classList.toggle('keys-empty', count === 0);
+    dgKeysCountBadge.classList.toggle('keys-ready', count > 0);
+    dgKeysCountBadge.textContent = count === 0 ? t('keys.zero') : (count === 1 ? t('keys.one') : t('keys.many', { n: count }));
+  }
+
+  function getDeepgramApiKeys() {
+    if (cachedDgApiKeys !== null) return cachedDgApiKeys;
+    const raw = (deepgramKeyInput && deepgramKeyInput.value.trim()) || storageMod.getDeepgramApiKeyFromKeystore();
+    const keys = storageMod.parseKeyList(raw);
+    cachedDgApiKeys = keys;
+    syncDgKeysBadge(keys);
+    return keys;
+  }
+
   function getDeepgramApiKey() {
-    return String((deepgramKeyInput && deepgramKeyInput.value.trim()) || storageMod.getDeepgramApiKeyFromKeystore() || '').trim();
+    return getDeepgramApiKeys()[0] || '';
   }
 
   function getActiveWhisperModel() {
@@ -552,6 +572,7 @@
   }
 
   const keyPool = new groqMod.KeyPool(getApiKeys);
+  const dgKeyPool = new groqMod.KeyPool(getDeepgramApiKeys);
 
   function showMissingApiStatus(fromGenerate = false, provider = 'groq') {
     if (!statusEl) return;
@@ -605,13 +626,17 @@
   if (deepgramKeyInput) {
     deepgramKeyInput.value = storageMod.getDeepgramApiKeyFromKeystore();
     const onDgKeyEdit = () => {
-      storageMod.saveDeepgramApiKey(deepgramKeyInput.value);
+      const dgKeys = storageMod.saveDeepgramApiKeys(deepgramKeyInput.value);
+      cachedDgApiKeys = dgKeys;
+      dgKeyPool.reset();
+      syncDgKeysBadge(dgKeys);
       refreshMissingApiStatusHint();
       syncModelPickerUI();
     };
     deepgramKeyInput.addEventListener('input', onDgKeyEdit);
     deepgramKeyInput.addEventListener('change', onDgKeyEdit);
   }
+  syncDgKeysBadge(getDeepgramApiKeys());
   refreshMissingApiStatusHint();
 
   geminiKeyInput.value = storageMod.getGeminiKeyFromKeystore();
@@ -873,63 +898,91 @@
 
   function syncStyleDesignerControls(opts) {
     const sizeInp = $('styleSubSize');
+    const psSizeInp = $('psSubSize');
     const widthInp = $('styleSubWidth');
+    const psWidthInp = $('psSubWidth');
     const bottomInp = $('styleSubBottom');
+    const psBottomInp = $('psSubBottom');
     const opInp = $('styleBgOpacity');
+    const psOpInp = $('psBgOpacity');
     const bgChk = $('styleBgToggle');
+    const psBgChk = $('psBgToggle');
     const outChk = $('styleOutlineToggle');
+    const psOutChk = $('psOutlineToggle');
     const spChk = $('styleSpeakerToggle');
-    const prevSp = $('stylePreviewSpeaker');
+    const psSpChk = $('psSpeakerToggle');
+    const prevMainLines = document.querySelectorAll('#stylePreviewText .sub-main-line, #psPreviewText .sub-main-line');
     const fontSel = $('styleSubFont');
+    const psFontSel = $('psSubFont');
     const colorCust = $('styleSubColorCustom');
+    const psColorCust = $('psSubColorCustom');
 
     if (sizeInp) { sizeInp.value = String(opts.size); themeCtrl.syncM3RangeSlider(sizeInp); }
+    if (psSizeInp) { psSizeInp.value = String(opts.size); themeCtrl.syncM3RangeSlider(psSizeInp); }
     if ($('styleSubSizeVal')) $('styleSubSizeVal').textContent = opts.size + 'px';
+    if ($('psSubSizeVal')) $('psSubSizeVal').textContent = opts.size + 'px';
+    if ($('psQuickSizeVal')) $('psQuickSizeVal').textContent = opts.size + 'px';
+
     if (widthInp) { widthInp.value = String(opts.width); themeCtrl.syncM3RangeSlider(widthInp); }
+    if (psWidthInp) { psWidthInp.value = String(opts.width); themeCtrl.syncM3RangeSlider(psWidthInp); }
     if ($('styleSubWidthVal')) $('styleSubWidthVal').textContent = opts.width + '%';
+    if ($('psSubWidthVal')) $('psSubWidthVal').textContent = opts.width + '%';
+
     if (bottomInp) { bottomInp.value = String(opts.bottom); themeCtrl.syncM3RangeSlider(bottomInp); }
+    if (psBottomInp) { psBottomInp.value = String(opts.bottom); themeCtrl.syncM3RangeSlider(psBottomInp); }
     if ($('styleSubBottomVal')) $('styleSubBottomVal').textContent = opts.bottom + '%';
+    if ($('psSubBottomVal')) $('psSubBottomVal').textContent = opts.bottom + '%';
+
     if (opInp) { opInp.value = String(opts.bgOpacity); themeCtrl.syncM3RangeSlider(opInp); }
+    if (psOpInp) { psOpInp.value = String(opts.bgOpacity); themeCtrl.syncM3RangeSlider(psOpInp); }
     if ($('styleBgOpacityVal')) $('styleBgOpacityVal').textContent = opts.bgOpacity + '%';
+    if ($('psBgOpacityVal')) $('psBgOpacityVal').textContent = opts.bgOpacity + '%';
+
     if (bgChk) bgChk.checked = opts.bgEnabled;
+    if (psBgChk) psBgChk.checked = opts.bgEnabled;
+    if ($('psQuickBgBtn')) $('psQuickBgBtn').classList.toggle('active', opts.bgEnabled);
     if (outChk) outChk.checked = styleSubOutline;
+    if (psOutChk) psOutChk.checked = styleSubOutline;
     if (spChk) spChk.checked = styleSpeakerSep;
-    if (prevSp) {
-      prevSp.style.display = styleSpeakerSep ? 'inline-block' : 'none';
-      const lbl = t('style.speakerLabel', { n: 1 });
-      prevSp.textContent = lbl === 'style.speakerLabel' ? 'Speaker 1' : lbl;
-    }
+    if (psSpChk) psSpChk.checked = styleSpeakerSep;
+    prevMainLines.forEach((lineEl) => {
+      lineEl.classList.toggle('speaker-color-preview', styleSpeakerSep);
+    });
     if (fontSel && Array.from(fontSel.options).some((o) => o.value === opts.fontFamily)) {
       fontSel.value = opts.fontFamily;
     }
+    if (psFontSel && Array.from(psFontSel.options).some((o) => o.value === opts.fontFamily)) {
+      psFontSel.value = opts.fontFamily;
+    }
     if (colorCust) colorCust.value = opts.textColor;
+    if (psColorCust) psColorCust.value = opts.textColor;
 
-    [$('styleBgOpacityBlock'), $('styleBgStyleBlock')].forEach((blk) => {
+    [$('styleBgOpacityBlock'), $('styleBgStyleBlock'), $('psBgOpacityBlock'), $('psBgStyleBlock')].forEach((blk) => {
       if (!blk) return;
       blk.style.opacity = opts.bgEnabled ? '1' : '0.45';
       blk.style.pointerEvents = opts.bgEnabled ? 'auto' : 'none';
     });
 
     const colorNorm = String(opts.textColor || '').toLowerCase();
-    document.querySelectorAll('#styleColorSwatches [data-sub-color]').forEach((btn) => {
+    document.querySelectorAll('#styleColorSwatches [data-sub-color], #psColorSwatches [data-sub-color]').forEach((btn) => {
       btn.classList.toggle('active', String(btn.dataset.subColor || '').toLowerCase() === colorNorm);
     });
-    document.querySelectorAll('#styleAlignGroup [data-sub-align]').forEach((btn) => {
+    document.querySelectorAll('#styleAlignGroup [data-sub-align], #psAlignGroup [data-sub-align]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.subAlign === styleSubAlign);
     });
-    document.querySelectorAll('#stylePosGroup [data-sub-pos]').forEach((btn) => {
+    document.querySelectorAll('#stylePosGroup [data-sub-pos], #psPosGroup [data-sub-pos]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.subPos === styleSubPos);
     });
-    document.querySelectorAll('#styleDualOrderGroup [data-dual-order]').forEach((btn) => {
+    document.querySelectorAll('#styleDualOrderGroup [data-dual-order], #psDualOrderGroup [data-dual-order]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.dualOrder === styleDualOrder);
     });
-    document.querySelectorAll('#styleWordModeGroup [data-word-mode]').forEach((btn) => {
+    document.querySelectorAll('#styleWordModeGroup [data-word-mode], #psWordModeGroup [data-word-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.wordMode === opts.wordMode);
     });
-    document.querySelectorAll('#styleBgStyleGroup [data-bg-style]').forEach((btn) => {
+    document.querySelectorAll('#styleBgStyleGroup [data-bg-style], #psBgStyleGroup [data-bg-style]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.bgStyle === styleBgStyle);
     });
-    document.querySelectorAll('#stylePresetsGrid [data-style-preset]').forEach((btn) => {
+    document.querySelectorAll('#stylePresetsGrid [data-style-preset], #psPresetsGrid [data-style-preset]').forEach((btn) => {
       const p = STYLE_PRESETS[btn.dataset.stylePreset];
       const matches = Boolean(p) &&
         Number(opts.size) === p.size &&
@@ -1001,10 +1054,13 @@
     videoEl.classList.toggle('fill-stretch', fitMode === 'fill');
     syncOverlayPositionClasses(overlayEl, dualEnabledForPlayer);
     syncOverlayPositionClasses($('stylePreviewOverlay'), true);
+    syncOverlayPositionClasses($('psPreviewOverlay'), true);
     syncSubtitleAppearanceClasses(subtitleEl, fontFamily, bgToggle.checked, wordMode);
     syncSubtitleAppearanceClasses($('subtitleSecondaryText'), fontFamily, bgToggle.checked, wordMode);
     syncSubtitleAppearanceClasses($('stylePreviewText'), fontFamily, bgToggle.checked, wordMode);
     syncSubtitleAppearanceClasses($('stylePreviewSecondaryText'), fontFamily, bgToggle.checked, wordMode);
+    syncSubtitleAppearanceClasses($('psPreviewText'), fontFamily, bgToggle.checked, wordMode);
+    syncSubtitleAppearanceClasses($('psPreviewSecondaryText'), fontFamily, bgToggle.checked, wordMode);
     syncStyleDesignerControls({ size, width, bottom, wordMode, fontFamily, textColor, bgEnabled: bgToggle.checked, bgOpacity });
 
     exportData.ass = null;
@@ -1045,6 +1101,67 @@
       storageMod.safeSetStorage('groq_sub_settings', payload);
     }, 250);
   }
+
+  const playerStyleSheetEl = $('playerStyleSheet');
+  const playerStyleBackdropEl = $('playerStyleBackdrop');
+  const closePlayerStyleBtn = $('closePlayerStyleBtn');
+  let resumePlayerAfterStyle = false;
+
+  function openPlayerStyleSheet() {
+    if (!playerStyleSheetEl || !playerStyleBackdropEl) {
+      openSettings('style');
+      return;
+    }
+    playerStyleBackdropEl.classList.add('show');
+    playerStyleSheetEl.classList.add('show');
+    applySettings();
+    requestAnimationFrame(() => {
+      [$('psSubSize'), $('psSubWidth'), $('psSubBottom'), $('psBgOpacity')].forEach((r) => {
+        if (r) themeCtrl.syncM3RangeSlider(r);
+      });
+    });
+  }
+
+  function closePlayerStyleSheet() {
+    if (playerStyleBackdropEl) playerStyleBackdropEl.classList.remove('show');
+    if (playerStyleSheetEl) playerStyleSheetEl.classList.remove('show');
+    if (playerCtrl && playerCtrl.isPlayerActive()) {
+      playerCtrl.updateOverlayGeometry();
+      playerCtrl.updateSubtitleFrame();
+    }
+    if (resumePlayerAfterStyle) {
+      resumePlayerAfterStyle = false;
+      setTimeout(() => {
+        if (playerCtrl && playerCtrl.isPlayerActive() && videoEl.paused) {
+          try {
+            const p = videoEl.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+      }, 80);
+    }
+  }
+
+  if (playerStyleBackdropEl) playerStyleBackdropEl.addEventListener('click', closePlayerStyleSheet);
+  if (closePlayerStyleBtn) closePlayerStyleBtn.addEventListener('click', closePlayerStyleSheet);
+  document.querySelectorAll('#playerStyleTabs [data-ps-tab]').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.dataset.psTab || 'look';
+      document.querySelectorAll('#playerStyleTabs [data-ps-tab]').forEach((b) => {
+        const on = b === tabBtn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('#playerStyleSheet [data-ps-pane]').forEach((pane) => {
+        pane.classList.toggle('active', pane.dataset.psPane === target);
+      });
+      requestAnimationFrame(() => {
+        [$('psSubSize'), $('psSubWidth'), $('psSubBottom'), $('psBgOpacity')].forEach((r) => {
+          if (r) themeCtrl.syncM3RangeSlider(r);
+        });
+      });
+    });
+  });
 
   playerCtrl = playerMod.createPlayerController({
     videoEl,
@@ -1099,12 +1216,12 @@
     playerStyleBtn: $('playerStyleBtn'),
     onOpenStyleSettings: () => {
       if (playerCtrl && playerCtrl.isPlayerActive() && !videoEl.paused) {
-        resumePlayerAfterSettings = true;
+        resumePlayerAfterStyle = true;
         try { videoEl.pause(); } catch (_) {}
       } else {
-        resumePlayerAfterSettings = false;
+        resumePlayerAfterStyle = false;
       }
-      openSettings('style');
+      openPlayerStyleSheet();
     },
     getAudioBoost: () => audioBoost,
     setAudioBoost: (v) => { audioBoost = v; },
@@ -1423,6 +1540,7 @@
 
   studioCtrl = studioMod ? studioMod.createStudioController({
     keyPool,
+    dgKeyPool,
     getApiKeys,
     getDeepgramApiKey,
     getSpeakerSepEnabled: () => styleSpeakerSep,
@@ -1501,9 +1619,12 @@
     styleBgStyle = p.bgStyle;
     styleSubOutline = p.subOutline;
     if ($('styleSubFont')) $('styleSubFont').value = p.fontFamily;
+    if ($('psSubFont')) $('psSubFont').value = p.fontFamily;
     if ($('styleBgOpacity')) $('styleBgOpacity').value = String(p.bgOpacity);
+    if ($('psBgOpacity')) $('psBgOpacity').value = String(p.bgOpacity);
     if (bgOpacityEl) bgOpacityEl.value = String(p.bgOpacity);
     if ($('styleSubColorCustom')) $('styleSubColorCustom').value = p.textColor;
+    if ($('psSubColorCustom')) $('psSubColorCustom').value = p.textColor;
     if (playerCtrl) playerCtrl.resetCueCursor();
     themeCtrl.syncColorPickers();
     applySettings();
@@ -1521,7 +1642,10 @@
       if (s.wordMode) wordModeSelect.value = s.wordMode;
       if (s.fitMode) fitModeSelect.value = s.fitMode;
       if (s.textColor) subTextColorEl.value = s.textColor;
-      if (s.fontFamily && $('styleSubFont')) $('styleSubFont').value = s.fontFamily;
+      if (s.fontFamily) {
+        if ($('styleSubFont')) $('styleSubFont').value = s.fontFamily;
+        if ($('psSubFont')) $('psSubFont').value = s.fontFamily;
+      }
       if (s.subAlign && (s.subAlign === 'left' || s.subAlign === 'center' || s.subAlign === 'right')) styleSubAlign = s.subAlign;
       if (s.subPos && (s.subPos === 'bottom' || s.subPos === 'middle' || s.subPos === 'top')) styleSubPos = s.subPos;
       if (s.dualOrder && (s.dualOrder === 'trans-top' || s.dualOrder === 'orig-top' || s.dualOrder === 'split-orig-top' || s.dualOrder === 'split-trans-top')) styleDualOrder = s.dualOrder;
@@ -1531,6 +1655,7 @@
       if (s.bgOpacity !== undefined) {
         if (bgOpacityEl) bgOpacityEl.value = s.bgOpacity;
         if ($('styleBgOpacity')) $('styleBgOpacity').value = s.bgOpacity;
+        if ($('psBgOpacity')) $('psBgOpacity').value = s.bgOpacity;
       }
       if (smoothHzEl && s.smoothHz) smoothHzEl.value = s.smoothHz;
       if (s.boost !== undefined) boostSlider.value = s.boost;
@@ -1570,8 +1695,11 @@
 
   [
     [$('styleSubSize'), sizeEl],
+    [$('psSubSize'), sizeEl],
     [$('styleSubWidth'), widthEl],
-    [$('styleSubBottom'), bottomEl]
+    [$('psSubWidth'), widthEl],
+    [$('styleSubBottom'), bottomEl],
+    [$('psSubBottom'), bottomEl]
   ].forEach(([styleRange, mirrorRange]) => {
     if (!styleRange || !mirrorRange) return;
     const onRangeUpdate = () => {
@@ -1584,31 +1712,55 @@
     styleRange.addEventListener('change', onRangeUpdate);
   });
 
-  if ($('styleBgOpacity')) {
-    const styleOpEl = $('styleBgOpacity');
-    const onOpUpdate = () => {
-      if (bgOpacityEl) bgOpacityEl.value = styleOpEl.value;
-      themeCtrl.syncM3RangeSlider(styleOpEl);
+  if ($('psSizeMinus')) {
+    $('psSizeMinus').addEventListener('click', () => {
+      sizeEl.value = String(Math.max(12, (parseInt(sizeEl.value, 10) || 18) - 2));
       applySettings();
-    };
-    styleOpEl.addEventListener('input', onOpUpdate);
-    styleOpEl.addEventListener('change', onOpUpdate);
+    });
+  }
+  if ($('psSizePlus')) {
+    $('psSizePlus').addEventListener('click', () => {
+      sizeEl.value = String(Math.min(48, (parseInt(sizeEl.value, 10) || 18) + 2));
+      applySettings();
+    });
+  }
+  if ($('psQuickBgBtn')) {
+    $('psQuickBgBtn').addEventListener('click', () => {
+      bgToggle.checked = !bgToggle.checked;
+      applySettings();
+    });
   }
 
-  if ($('styleBgToggle')) {
-    $('styleBgToggle').addEventListener('change', (e) => {
+  [$('styleBgOpacity'), $('psBgOpacity')].forEach((opEl) => {
+    if (!opEl) return;
+    const onOpUpdate = () => {
+      if (bgOpacityEl) bgOpacityEl.value = opEl.value;
+      if ($('styleBgOpacity') && $('styleBgOpacity') !== opEl) $('styleBgOpacity').value = opEl.value;
+      if ($('psBgOpacity') && $('psBgOpacity') !== opEl) $('psBgOpacity').value = opEl.value;
+      themeCtrl.syncM3RangeSlider(opEl);
+      applySettings();
+    };
+    opEl.addEventListener('input', onOpUpdate);
+    opEl.addEventListener('change', onOpUpdate);
+  });
+
+  [$('styleBgToggle'), $('psBgToggle')].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('change', (e) => {
       bgToggle.checked = Boolean(e.target.checked);
       applySettings();
     });
-  }
-  if ($('styleOutlineToggle')) {
-    $('styleOutlineToggle').addEventListener('change', (e) => {
+  });
+  [$('styleOutlineToggle'), $('psOutlineToggle')].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('change', (e) => {
       styleSubOutline = Boolean(e.target.checked);
       applySettings();
     });
-  }
-  if ($('styleSpeakerToggle')) {
-    $('styleSpeakerToggle').addEventListener('change', (e) => {
+  });
+  [$('styleSpeakerToggle'), $('psSpeakerToggle')].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('change', (e) => {
       styleSpeakerSep = Boolean(e.target.checked);
       applySettings();
       refreshAllExports();
@@ -1617,42 +1769,50 @@
         playerCtrl.updateSubtitleFrame();
       }
     });
-  }
-  if ($('styleSubFont')) {
-    $('styleSubFont').addEventListener('change', applySettings);
-  }
-  if ($('styleSubColorCustom')) {
+  });
+  [$('styleSubFont'), $('psSubFont')].forEach((fontSel) => {
+    if (!fontSel) return;
+    fontSel.addEventListener('change', () => {
+      if ($('styleSubFont') && $('styleSubFont') !== fontSel) $('styleSubFont').value = fontSel.value;
+      if ($('psSubFont') && $('psSubFont') !== fontSel) $('psSubFont').value = fontSel.value;
+      applySettings();
+    });
+  });
+  [$('styleSubColorCustom'), $('psSubColorCustom')].forEach((pickerEl) => {
+    if (!pickerEl) return;
     const onColorPick = (e) => {
       subTextColorEl.value = e.target.value;
       themeCtrl.syncColorPickers(e.target);
       applySettings();
     };
-    $('styleSubColorCustom').addEventListener('input', onColorPick);
-    $('styleSubColorCustom').addEventListener('change', onColorPick);
-  }
+    pickerEl.addEventListener('input', onColorPick);
+    pickerEl.addEventListener('change', onColorPick);
+  });
   if (subTextColorEl) {
     const syncCustomPicker = () => {
       if ($('styleSubColorCustom')) $('styleSubColorCustom').value = subTextColorEl.value;
+      if ($('psSubColorCustom')) $('psSubColorCustom').value = subTextColorEl.value;
       themeCtrl.syncColorPickers(subTextColorEl);
     };
     subTextColorEl.addEventListener('input', syncCustomPicker);
     subTextColorEl.addEventListener('change', syncCustomPicker);
   }
-  document.querySelectorAll('#styleColorSwatches [data-sub-color]').forEach((btn) => {
+  document.querySelectorAll('#styleColorSwatches [data-sub-color], #psColorSwatches [data-sub-color]').forEach((btn) => {
     btn.addEventListener('click', () => {
       subTextColorEl.value = btn.dataset.subColor;
       if ($('styleSubColorCustom')) $('styleSubColorCustom').value = btn.dataset.subColor;
+      if ($('psSubColorCustom')) $('psSubColorCustom').value = btn.dataset.subColor;
       themeCtrl.syncColorPickers();
       applySettings();
     });
   });
-  document.querySelectorAll('#styleAlignGroup [data-sub-align]').forEach((btn) => {
+  document.querySelectorAll('#styleAlignGroup [data-sub-align], #psAlignGroup [data-sub-align]').forEach((btn) => {
     btn.addEventListener('click', () => {
       styleSubAlign = btn.dataset.subAlign || 'center';
       applySettings();
     });
   });
-  document.querySelectorAll('#stylePosGroup [data-sub-pos]').forEach((btn) => {
+  document.querySelectorAll('#stylePosGroup [data-sub-pos], #psPosGroup [data-sub-pos]').forEach((btn) => {
     btn.addEventListener('click', () => {
       styleSubPos = btn.dataset.subPos || 'bottom';
       if (styleDualOrder === 'split-orig-top') styleDualOrder = 'orig-top';
@@ -1661,32 +1821,32 @@
       applySettings();
     });
   });
-  document.querySelectorAll('#styleDualOrderGroup [data-dual-order]').forEach((btn) => {
+  document.querySelectorAll('#styleDualOrderGroup [data-dual-order], #psDualOrderGroup [data-dual-order]').forEach((btn) => {
     btn.addEventListener('click', () => {
       styleDualOrder = btn.dataset.dualOrder || 'trans-top';
       if (playerCtrl) playerCtrl.resetCueCursor();
       applySettings();
     });
   });
-  document.querySelectorAll('#styleWordModeGroup [data-word-mode]').forEach((btn) => {
+  document.querySelectorAll('#styleWordModeGroup [data-word-mode], #psWordModeGroup [data-word-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       wordModeSelect.value = btn.dataset.wordMode || 'hidden';
       if (playerCtrl) playerCtrl.resetCueCursor();
       applySettings();
     });
   });
-  document.querySelectorAll('#styleBgStyleGroup [data-bg-style]').forEach((btn) => {
+  document.querySelectorAll('#styleBgStyleGroup [data-bg-style], #psBgStyleGroup [data-bg-style]').forEach((btn) => {
     btn.addEventListener('click', () => {
       styleBgStyle = btn.dataset.bgStyle || 'black';
       applySettings();
     });
   });
-  document.querySelectorAll('#stylePresetsGrid [data-style-preset]').forEach((btn) => {
+  document.querySelectorAll('#stylePresetsGrid [data-style-preset], #psPresetsGrid [data-style-preset]').forEach((btn) => {
     btn.addEventListener('click', () => applyStylePreset(btn.dataset.stylePreset));
   });
-  if ($('styleResetBtn')) {
-    $('styleResetBtn').addEventListener('click', () => applyStylePreset('classic'));
-  }
+  [$('styleResetBtn'), $('psResetBtn')].forEach((rstBtn) => {
+    if (rstBtn) rstBtn.addEventListener('click', () => applyStylePreset('classic'));
+  });
 
   accentColorEl.addEventListener('input', (e) => {
     const color = e.target.value;
@@ -1750,10 +1910,12 @@
     hallucinationFilterEl,
     llmModelEl,
     keyPool,
+    dgKeyPool,
     getActiveMedia,
     getActiveWhisperModel,
     getApiKeys,
     getDeepgramApiKey,
+    getDeepgramApiKeys,
     getGeminiApiKey: () => (geminiKeyInput && geminiKeyInput.value.trim()) || storageMod.getGeminiKeyFromKeystore(),
     getActiveGeminiModel: () => (geminiModelSelect ? geminiModelSelect.value : 'gemini-2.5-flash'),
     getFileSignature,
@@ -2117,6 +2279,11 @@
   if (modelSelectEl) {
     const savedSpeechModel = storageMod.safeGetStorage('sublater_whisper_model', 'auto');
     if (MODEL_META[savedSpeechModel]) modelSelectEl.value = savedSpeechModel;
+    if (modelSelectEl.value === 'deepgram-nova-3' && !styleSpeakerSep && storageMod.safeGetStorage('sublater_nova3_speaker_auto_v1', '') !== '1') {
+      styleSpeakerSep = true;
+      storageMod.safeSetStorage('sublater_nova3_speaker_auto_v1', '1');
+      applySettings();
+    }
   }
   if (modelPickerBtn) modelPickerBtn.addEventListener('click', openModelPicker);
   if (voiceModelPickerBtn) voiceModelPickerBtn.addEventListener('click', openModelPicker);
@@ -2184,6 +2351,16 @@
         storageMod.safeSetStorage('sublater_whisper_model', m);
         modelSelectEl.dispatchEvent(new Event('change'));
       }
+      if (m === 'deepgram-nova-3' && !styleSpeakerSep) {
+        styleSpeakerSep = true;
+        storageMod.safeSetStorage('sublater_nova3_speaker_auto_v1', '1');
+        applySettings();
+        refreshAllExports();
+        if (playerCtrl) {
+          playerCtrl.resetCueCursor();
+          playerCtrl.updateSubtitleFrame();
+        }
+      }
       syncModelPickerUI();
       closeModelPicker();
     };
@@ -2226,6 +2403,7 @@
     i18nMod.applyTranslations();
     syncModelPickerUI();
     syncKeysBadge(getApiKeys());
+    syncDgKeysBadge(getDeepgramApiKeys());
     refreshMissingApiStatusHint();
     updateButtonLabel();
     const f = getActiveMedia();

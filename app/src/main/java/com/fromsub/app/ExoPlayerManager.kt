@@ -240,7 +240,7 @@ class ExoPlayerManager(
             }
             syncStateOnMainThread()
             notifyPlaybackStateToJs()
-            mainHandler.postDelayed(this, 120L)
+            mainHandler.postDelayed(this, 60L)
         }
     }
 

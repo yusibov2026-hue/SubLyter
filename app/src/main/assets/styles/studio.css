@@ -1238,6 +1238,81 @@ body[data-m3-mode="light"] #wordLookupSheet {
   opacity: 0.9;
 }
 
+.m3-submode-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.m3-submode-opt-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.m3-submode-opt-ic svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.m3-submode-opt-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.m3-submode-chev {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--md-on-surface-variant);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.m3-submode-toggle-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--md-outline);
+  flex-shrink: 0;
+  position: relative;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.m3-submode-opt.active .m3-submode-toggle-dot {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+}
+
+.m3-submode-opt.active .m3-submode-toggle-dot::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--md-on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+
 .m3-submode-lang-box {
   display: flex;
   flex-direction: column;

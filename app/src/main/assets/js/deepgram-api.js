@@ -98,6 +98,45 @@
     return out;
   }
 
+  function expandDgWords(rawWords) {
+    if (!Array.isArray(rawWords) || !rawWords.length) return [];
+    const expanded = [];
+    for (let i = 0; i < rawWords.length; i++) {
+      const base = normalizeDgWord(rawWords[i]);
+      if (!base) continue;
+      const parts = base.word.split(/\s+/).filter(Boolean);
+      if (parts.length <= 1) {
+        expanded.push(base);
+        continue;
+      }
+      const weights = parts.map((p) => {
+        const core = p.replace(/[^\p{L}\p{N}]/gu, '');
+        return Math.max(1, core.length);
+      });
+      const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+      const dur = Math.max(0.05 * parts.length, base.end - base.start);
+      let acc = 0;
+      for (let pi = 0; pi < parts.length; pi++) {
+        const ws = base.start + (acc / totalW) * dur;
+        acc += weights[pi];
+        const we = Math.max(ws + 0.03, base.start + (acc / totalW) * dur);
+        const tok = { word: parts[pi], start: ws, end: we };
+        if (typeof base.speaker === 'number') tok.speaker = base.speaker;
+        expanded.push(tok);
+      }
+    }
+    expanded.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < expanded.length; i++) {
+      if (expanded[i].start < expanded[i - 1].start) {
+        expanded[i].start = expanded[i - 1].start;
+      }
+      if (!(expanded[i].end > expanded[i].start)) {
+        expanded[i].end = expanded[i].start + 0.05;
+      }
+    }
+    return expanded;
+  }
+
   function groupWordsIntoSegments(words) {
     if (!words || !words.length) return [];
     const segs = [];
@@ -109,7 +148,7 @@
       const end = Math.max(cur[cur.length - 1].end, start + 0.05);
       const text = cur.map((w) => w.word).join(' ').trim();
       const spWord = cur.find((w) => typeof w.speaker === 'number');
-      const seg = { start, end, text };
+      const seg = { start, end, text, words: cur.slice() };
       if (spWord) seg.speaker = spWord.speaker;
       segs.push(seg);
       cur = [];
@@ -135,9 +174,8 @@
   }
 
   function splitUtteranceBySpeaker(utt) {
-    const uWords = Array.isArray(utt.words) ? utt.words.map(normalizeDgWord).filter(Boolean) : [];
-    const hasWordSpeakers = uWords.some((w) => typeof w.speaker === 'number');
-    if (uWords.length && hasWordSpeakers) {
+    const uWords = expandDgWords(utt && utt.words);
+    if (uWords.length) {
       const runs = [];
       let cur = [];
       let curSpeaker = uWords[0].speaker;
@@ -147,6 +185,7 @@
             start: cur[0].start,
             end: Math.max(cur[cur.length - 1].end, cur[0].start + 0.05),
             text: cur.map((x) => x.word).join(' ').trim(),
+            words: cur.slice(),
             speaker: curSpeaker
           });
           cur = [w];
@@ -160,7 +199,8 @@
         const seg = {
           start: cur[0].start,
           end: Math.max(cur[cur.length - 1].end, cur[0].start + 0.05),
-          text: cur.map((x) => x.word).join(' ').trim()
+          text: cur.map((x) => x.word).join(' ').trim(),
+          words: cur.slice()
         };
         if (typeof curSpeaker === 'number') seg.speaker = curSpeaker;
         else if (typeof utt.speaker === 'number') seg.speaker = utt.speaker;
@@ -185,14 +225,29 @@
     const results = (data && data.results) || {};
     const channel = (results.channels && results.channels[0]) || {};
     const alt = (channel.alternatives && channel.alternatives[0]) || {};
-    const words = Array.isArray(alt.words) ? alt.words.map(normalizeDgWord).filter(Boolean) : [];
+    const words = expandDgWords(alt.words);
     const utterances = Array.isArray(results.utterances) ? results.utterances : [];
 
     let segments = [];
     if (utterances.length) {
+      const uttRanges = [];
       utterances.forEach((utt) => {
-        splitUtteranceBySpeaker(utt).forEach((s) => segments.push(s));
+        const split = splitUtteranceBySpeaker(utt);
+        split.forEach((s) => {
+          segments.push(s);
+          uttRanges.push({ start: s.start - 0.05, end: s.end + 0.05 });
+        });
       });
+      if (words.length) {
+        const uncovered = words.filter((w) => {
+          const mid = (w.start + w.end) * 0.5;
+          return !uttRanges.some((r) => mid >= r.start && mid <= r.end);
+        });
+        if (uncovered.length) {
+          groupWordsIntoSegments(uncovered).forEach((s) => segments.push(s));
+          segments.sort((a, b) => a.start - b.start);
+        }
+      }
     } else if (words.length) {
       segments = groupWordsIntoSegments(words);
     } else {
@@ -243,8 +298,16 @@
   }
 
   async function sendToDeepgram(blob, filename, modelId, signal, ctx = {}) {
-    const apiKey = String(typeof ctx.getApiKey === 'function' ? ctx.getApiKey() : (ctx.apiKey || '')).trim();
-    if (!apiKey) throw new Error('Missing Deepgram API key.');
+    const peak = typeof ctx.chunkPeak === 'number' ? ctx.chunkPeak : null;
+    const peakAlreadyGood = peak !== null && (peak >= 3500 || (peak > 0 && peak < 8));
+    if (!ctx.skipNormalize && !peakAlreadyGood && groqMod && typeof groqMod.normalizeWavBlob === 'function') {
+      blob = await groqMod.normalizeWavBlob(blob);
+    }
+
+    const keyPool = ctx.keyPool && typeof ctx.keyPool.pickKey === 'function' ? ctx.keyPool : null;
+    const usePool = Boolean(keyPool && typeof keyPool.getKeys === 'function' && keyPool.getKeys().length > 0);
+    const singleKey = String(typeof ctx.getApiKey === 'function' ? ctx.getApiKey() : (ctx.apiKey || '')).trim();
+    if (!usePool && !singleKey) throw new Error('Missing Deepgram API key.');
 
     const url = buildPrerecordedUrl(modelId, ctx);
     const contentType = (blob && blob.type && blob.type !== 'application/octet-stream')
@@ -255,29 +318,74 @@
     const tr = (key, vars, fallback) => (typeof ctx.t === 'function' ? ctx.t(key, vars) : fallback);
 
     const retries = 3;
+    const totalKeys = usePool ? Math.max(1, keyPool.getKeys().length) : 1;
+    let rotatedCount = 0;
+    let invalidSwitches = 0;
     let res = null;
     let lastErr = null;
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
+      let activeKey = singleKey;
+      if (usePool) {
+        let picked = keyPool.pickKey();
+        if (picked.allInvalid || !picked.key) {
+          throw new Error('Invalid Deepgram API key.');
+        }
+        if (picked.allLimited && picked.waitMs > 0) {
+          const waitSec = Math.max(1, Math.ceil(picked.waitMs / 1000));
+          onStatus(tr('status.rateLimitAll', { sec: waitSec }, `⏳ Rate limit on all keys. Waiting ${waitSec}s...`));
+          await delayWithAbort(picked.waitMs, signal);
+          picked = keyPool.pickKey();
+          if (picked.allInvalid || !picked.key) {
+            throw new Error('Invalid Deepgram API key.');
+          }
+        }
+        activeKey = picked.key;
+      }
+
       try {
         res = await abortableFetch(url, {
           method: 'POST',
           headers: {
-            Authorization: 'Token ' + apiKey,
+            Authorization: 'Token ' + activeKey,
             'Content-Type': contentType
           },
           body: blob
         }, timeoutMs, signal);
 
-        if (res.status === 429 && attempt < retries) {
+        if ((res.status === 401 || res.status === 402) && usePool) {
+          keyPool.markInvalid(activeKey);
+          if (keyPool.hasValidKeys() && invalidSwitches < totalKeys) {
+            invalidSwitches++;
+            attempt--;
+            onStatus(tr('status.keyRejectedSwitch', null, '🔑 Key rejected (401). Switching key...'));
+            continue;
+          }
+          break;
+        }
+
+        if (res.status === 429) {
           const ra = parseInt(res.headers.get('retry-after') || '0', 10);
           const waitSec = Math.max(1, ra > 0 ? ra : Math.ceil(Math.pow(2, attempt + 1)));
-          onStatus(tr('status.rateLimitWait', { sec: waitSec, attempt: attempt + 1, max: retries }, `⏳ Rate limit. Waiting ${waitSec}s...`));
-          await delayWithAbort(waitSec * 1000, signal);
-          continue;
+          if (usePool) {
+            keyPool.markRateLimited(activeKey, waitSec);
+            if (rotatedCount < totalKeys - 1) {
+              rotatedCount++;
+              attempt--;
+              onStatus(tr('status.keyRateLimitedSwitch', null, '🔄 Key rate-limited. Trying another key...'));
+              continue;
+            }
+          }
+          if (attempt < retries) {
+            rotatedCount = 0;
+            onStatus(tr('status.rateLimitWait', { sec: waitSec, attempt: attempt + 1, max: retries }, `⏳ Rate limit. Waiting ${waitSec}s...`));
+            await delayWithAbort(waitSec * 1000, signal);
+            continue;
+          }
         }
         if ((res.status === 502 || res.status === 503) && attempt < retries) {
+          rotatedCount = 0;
           const waitSec = Math.max(1, Math.ceil(Math.pow(2, attempt + 1)));
           onStatus(tr('status.serverBusyRetry', { code: res.status, sec: waitSec }, `⏳ Server busy (${res.status}). Retrying in ${waitSec}s...`));
           await delayWithAbort(waitSec * 1000, signal);

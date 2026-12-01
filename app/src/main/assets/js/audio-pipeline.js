@@ -128,6 +128,22 @@
         if (absMid < chunkItem.cutoff || absMid >= chunkItem.nextCutoff) return;
         const sObj = { start: seg.start + chunkItem.pos, end: seg.end + chunkItem.pos, text: seg.text };
         if (typeof seg.speaker === 'number') sObj.speaker = seg.speaker;
+        if (Array.isArray(seg.words) && seg.words.length) {
+          const shiftedWords = [];
+          seg.words.forEach((w) => {
+            const wMid = (w.start + w.end) / 2 + chunkItem.pos;
+            if (wMid < chunkItem.cutoff || wMid >= chunkItem.nextCutoff) return;
+            const wObj = { word: w.word, start: w.start + chunkItem.pos, end: w.end + chunkItem.pos };
+            if (typeof w.speaker === 'number') wObj.speaker = w.speaker;
+            shiftedWords.push(wObj);
+          });
+          if (shiftedWords.length) {
+            sObj.words = shiftedWords;
+            sObj.start = shiftedWords[0].start;
+            sObj.end = Math.max(shiftedWords[shiftedWords.length - 1].end, sObj.start + 0.05);
+            sObj.text = shiftedWords.map((x) => x.word).join(' ').trim();
+          }
+        }
         cSegs.push(sObj);
       });
       (chunkItem.words || []).forEach((w) => {
@@ -259,10 +275,12 @@
       hallucinationFilterEl,
       llmModelEl,
       keyPool,
+      dgKeyPool,
       getActiveMedia,
       getActiveWhisperModel,
       getApiKeys,
       getDeepgramApiKey,
+      getDeepgramApiKeys,
       getGeminiApiKey,
       getActiveGeminiModel,
       getFileSignature,
@@ -305,7 +323,11 @@
       }
     };
 
-    const getBatchConcurrency = () => Math.min(10, Math.max(BATCH_1024_CONCURRENCY, Math.max(1, getApiKeys().length) * 3));
+    const getBatchConcurrency = () => {
+      const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
+      const keyCount = Math.max(1, getApiKeys().length, dgLen);
+      return Math.min(10, Math.max(BATCH_1024_CONCURRENCY, keyCount * 3));
+    };
     const getTranslateConcurrency = () => Math.min(10, Math.max(3, Math.max(1, getApiKeys().length) * 3));
 
     let streamTranslatedChunks = 0;
@@ -529,14 +551,11 @@
               : {};
             const completedChunksObj = {};
             const isExtOrStream = Boolean(file.isExternalMedia) || Boolean(file.isStream);
-            const deepgramDirectLocal = isDeepgramModel && !isExtOrStream && startFromSec === 0 && (Number(file.size) || 0) <= 1900 * 1024 * 1024;
             const shouldCompress = isLocalModel
               ? true
-              : (isDeepgramModel
-                ? (!deepgramDirectLocal && (isExtOrStream || startFromSec > 0 || (Number(file.size) || 0) > 1900 * 1024 * 1024))
-                : (isBatchMode
-                  ? (isExtOrStream || file.size > 24 * 1024 * 1024 || (fastAudioCompressEl.checked && file.size > 14 * 1024 * 1024))
-                  : (isExtOrStream || file.size > 24 * 1024 * 1024 || fastAudioCompressEl.checked)));
+              : (isBatchMode
+                ? (isExtOrStream || file.size > 24 * 1024 * 1024 || (fastAudioCompressEl.checked && file.size > 14 * 1024 * 1024))
+                : (isExtOrStream || file.size > 24 * 1024 * 1024 || fastAudioCompressEl.checked));
             const canUseNativeExtractor = Boolean(
               shouldCompress &&
               bridge &&
@@ -546,8 +565,14 @@
             );
             // В точном режиме 1.0.24 (All at once) для локальных файлов сначала идёт WebAudio 12 кГц (или прямой upload),
             // а нативный MediaExtractor подключается при внешних URI/потоках, в Progressive или при откате кодека.
-            // Для Deepgram локальные файлы идут напрямую целиком без лимита 25 МБ и без сжатия/нарезки.
-            const preferNativeFirst = canUseNativeExtractor && !deepgramDirectLocal && (isExtOrStream || (!isBatchMode && !isLocalModel));
+            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || (!isBatchMode && !isLocalModel));
+            const dgCtx = {
+              keyPool: dgKeyPool,
+              apiKey: deepgramKey,
+              onStatus: (txt) => setStatus(txt),
+              t,
+              skipNormalize: isBatchMode
+            };
 
             const streamingTranslate = !isBatchMode && !isLocalModel && Boolean(targetLang && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
             const livePipeline = createLivePipeline({
@@ -699,12 +724,13 @@
                   if (isLocalModel) {
                     r = await lwMod.transcribeBlob(model, wavBlob, { signal });
                   } else if (isDeepgramModel) {
+                    const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
                     r = await dgMod.sendToDeepgram(
                       wavBlob,
                       chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
                       model,
                       signal,
-                      { apiKey: deepgramKey, onStatus: (txt) => setStatus(txt), t }
+                      chunkPeak !== undefined ? Object.assign({}, dgCtx, { chunkPeak }) : dgCtx
                     );
                   } else {
                     const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
@@ -828,15 +854,11 @@
               } else if (!audioBuffer) {
                 if (isDeepgramModel) {
                   setStatus(t('status.deepgramUploading'), 25);
-                  const r = await dgMod.sendToDeepgram(file, file.name, model, signal, {
-                    apiKey: deepgramKey,
-                    onStatus: (txt) => setStatus(txt),
-                    t,
-                    timeoutMs: 300000
-                  });
+                  const r = await dgMod.sendToDeepgram(file, file.name, model, signal, Object.assign({}, dgCtx, { timeoutMs: 300000 }));
                   (r.segments || []).forEach((s) => {
                     const seg = { start: s.start, end: s.end, text: s.text };
                     if (typeof s.speaker === 'number') seg.speaker = s.speaker;
+                    if (Array.isArray(s.words) && s.words.length) seg.words = s.words;
                     allSegments.push(seg);
                   });
                   (r.words || []).forEach((w) => {
@@ -919,11 +941,7 @@
                       const chunkSamples = channelData.subarray(task.startSample, task.endSample);
                       const wavBlob = encodeWAV(chunkSamples, sampleRate);
                       r = isDeepgramModel
-                        ? await dgMod.sendToDeepgram(wavBlob, `chunk_${task.index}.wav`, model, signal, {
-                            apiKey: deepgramKey,
-                            onStatus: (txt) => setStatus(txt),
-                            t
-                          })
+                        ? await dgMod.sendToDeepgram(wavBlob, `chunk_${task.index}.wav`, model, signal, dgCtx)
                         : await groqMod.sendToGroq(wavBlob, `chunk_${task.index}.wav`, model, customPrompt, signal, groqCtx);
                     }
 

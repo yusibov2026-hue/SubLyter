@@ -1,32 +1,51 @@
-/* Home screen: compact video picker */
+/* Home screen: Material You borderless video picker */
 #hubPanelVideo .file-box.home-drop {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 64px;
-  padding: 10px 12px;
-  border-radius: 18px;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  background: color-mix(in srgb, var(--accent) 9%, var(--bg-surface));
+  gap: 13px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  border: none;
+  background: color-mix(in srgb, var(--md-primary-container) 34%, var(--bg-elevated));
+  transition: transform 0.14s ease, background-color 0.16s ease;
+}
+#hubPanelVideo .file-box.home-drop:hover {
+  background: color-mix(in srgb, var(--md-primary-container) 46%, var(--bg-elevated));
 }
 .home-drop-icon {
   flex-shrink: 0;
-  width: 40px; height: 40px;
-  border-radius: 12px;
-  display: grid; place-items: center;
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  border: none;
+  display: grid;
+  place-items: center;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 .home-drop-icon svg {
-  width: 21px; height: 21px;
-  fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round;
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: none;
 }
-.home-drop-icon svg path { fill: var(--accent); stroke: none; }
 .home-drop-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.home-drop-title { font-size: 15px; font-weight: 700; color: var(--text, #f1f5f9); }
+.home-drop-title { font-size: 15px; font-weight: 700; color: var(--md-on-surface, #f1f5f9); }
 .home-drop.has-file .home-drop-title { display: none; }
-.home-drop.has-file .home-drop-icon { width: 42px; height: 42px; }
-.home-drop #fileName { font-size: 12px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-drop.has-file #fileName { font-size: 14px; font-weight: 600; opacity: 0.92; }
-.home-drop .file-pill { padding: 5px 10px; font-size: 12px; }
+.home-drop.has-file .home-drop-icon { width: 48px; height: 48px; }
+.home-drop #fileName { font-size: 12px; opacity: 0.78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-drop.has-file #fileName { font-size: 14px; font-weight: 600; opacity: 0.94; }
+.home-drop .file-pill {
+  padding: 7px 14px;
+  font-size: 12.5px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border: none;
+}
 
+body[data-m3-mode="light"] #hubPanelVideo .file-box.home-drop {
+  background: color-mix(in srgb, var(--md-primary-container) 42%, #e8eef7);
+  border: none;
+}
 body[data-m3-mode="light"] .home-drop-title { color: #0f172a; }

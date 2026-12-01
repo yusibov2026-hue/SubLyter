@@ -311,3 +311,72 @@ test('buildCues, smartSplitLongCues, and exports support speaker separation clea
   assert.ok(generateTXT(cues, opts).includes('[Спикер 2] Good morning!'));
   assert.ok(generateASS(cues, opts).includes('[Спикер 1]'));
 });
+
+test('buildCues preserves inline seg.words timestamps directly without midpoint drift', () => {
+  const segs = [
+    {
+      start: 1.0,
+      end: 3.0,
+      text: 'Exact word sync',
+      speaker: 0,
+      words: [
+        { word: 'Exact', start: 1.02, end: 1.35, speaker: 0 },
+        { word: 'word', start: 1.40, end: 1.78, speaker: 0 },
+        { word: 'sync', start: 2.15, end: 2.88, speaker: 0 }
+      ]
+    }
+  ];
+  const cues = buildCues(segs, [], true);
+  assert.equal(cues.length, 1);
+  assert.equal(cues[0].words.length, 3);
+  assert.equal(cues[0].words[0].start, 1.02);
+  assert.equal(cues[0].words[2].start, 2.15);
+  assert.equal(cues[0].words[2].end, 2.88);
+});
+
+test('mergeChunkResults filters inline seg.words cleanly across chunk cutoff boundaries', () => {
+  const merged = mergeChunkResults([
+    {
+      pos: 0,
+      cutoff: 0,
+      nextCutoff: 59.5,
+      segments: [
+        {
+          start: 58.0,
+          end: 60.2,
+          text: 'Keep this drop that',
+          words: [
+            { word: 'Keep', start: 58.0, end: 58.4 },
+            { word: 'this', start: 58.5, end: 59.0 },
+            { word: 'drop', start: 59.6, end: 59.9 },
+            { word: 'that', start: 60.0, end: 60.2 }
+          ]
+        }
+      ],
+      words: []
+    },
+    {
+      pos: 59,
+      cutoff: 59.5,
+      nextCutoff: 120,
+      segments: [
+        {
+          start: 0.6,
+          end: 1.2,
+          text: 'drop that',
+          words: [
+            { word: 'drop', start: 0.6, end: 0.9 },
+            { word: 'that', start: 1.0, end: 1.2 }
+          ]
+        }
+      ],
+      words: []
+    }
+  ]);
+
+  assert.equal(merged.allSegments.length, 2);
+  assert.equal(merged.allSegments[0].text, 'Keep this');
+  assert.equal(merged.allSegments[0].words.length, 2);
+  assert.equal(merged.allSegments[1].text, 'drop that');
+  assert.ok(Math.abs(merged.allSegments[1].start - 59.6) < 1e-6);
+});

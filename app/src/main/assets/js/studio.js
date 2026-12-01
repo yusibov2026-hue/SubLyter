@@ -630,7 +630,10 @@
       storageMod.safeSetStorage(KEYS.dualSub, dualSubEnabled ? '1' : '0');
       if (dualSubToggle) dualSubToggle.checked = dualSubEnabled;
       if (subModeSingleBtn) subModeSingleBtn.classList.toggle('active', !dualSubEnabled);
-      if (subModeDualBtn) subModeDualBtn.classList.toggle('active', dualSubEnabled);
+      if (subModeDualBtn) {
+        subModeDualBtn.classList.toggle('active', dualSubEnabled);
+        subModeDualBtn.setAttribute('aria-pressed', dualSubEnabled ? 'true' : 'false');
+      }
       if (subMenuDualLangWrap) subMenuDualLangWrap.style.display = dualSubEnabled ? 'flex' : 'none';
       if (typeof deps.onDualSubToggled === 'function') {
         deps.onDualSubToggled(dualSubEnabled);
@@ -658,7 +661,7 @@
     syncDualToggles(dualSubEnabled);
     if (dualSubToggle) dualSubToggle.addEventListener('change', () => syncDualToggles(dualSubToggle.checked));
     if (subModeSingleBtn) subModeSingleBtn.addEventListener('click', () => syncDualToggles(false));
-    if (subModeDualBtn) subModeDualBtn.addEventListener('click', () => syncDualToggles(true));
+    if (subModeDualBtn) subModeDualBtn.addEventListener('click', () => syncDualToggles(!dualSubEnabled));
     if (learnDualLangSelect) {
       learnDualLangSelect.addEventListener('change', () => handleDualLangChange(learnDualLangSelect.value, learnStatusEl));
     }
@@ -1455,7 +1458,11 @@
         let sttRes;
         if (isDg) {
           const dgKey = deps.getDeepgramApiKey ? String(deps.getDeepgramApiKey() || '').trim() : '';
-          sttRes = await dgMod.sendToDeepgram(blob, filename, model, null, { apiKey: dgKey, t });
+          sttRes = await dgMod.sendToDeepgram(blob, filename, model, null, {
+            keyPool: deps.dgKeyPool,
+            apiKey: dgKey,
+            t
+          });
         } else if (isLocal) {
           if (!lwMod.isModelDownloaded(model)) {
             if (voiceStatusEl) voiceStatusEl.textContent = t('status.downloadingModel', { model });

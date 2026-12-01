@@ -87,7 +87,7 @@
     return 0;
   }
 
-  function extractSpeechSpans(sourceWords, fallbackStart, fallbackEnd, pauseThreshold = 0.18) {
+  function extractSpeechSpans(sourceWords, fallbackStart, fallbackEnd, pauseThreshold = 0.15) {
     const valid = [];
     for (let i = 0; i < (sourceWords || []).length; i++) {
       const w = sourceWords[i];
@@ -148,7 +148,7 @@
     const total = weights.reduce((a, b) => a + b, 0) || 1;
 
     if (Array.isArray(sourceWords) && sourceWords.length) {
-      const spans = extractSpeechSpans(sourceWords, start, end, 0.18);
+      const spans = extractSpeechSpans(sourceWords, start, end, 0.15);
       const totalActive = spans.reduce((s, sp) => s + Math.max(0.02, sp.end - sp.start), 0);
       if (totalActive >= 0.15) {
         let acc = 0;
@@ -261,13 +261,28 @@
 
   /** Выравнивание слов по сегментам за O(W + S) двумя указателями вместо O(W * S). */
   function buildCues(rawSegments, rawWords, smartSplitEnabled = true) {
+    const normalizeWordEntry = (w) => {
+      const start = Number(w && w.start);
+      let end = Number(w && w.end);
+      const text = String((w && (w.word || w.punctuated_word)) || '').trim();
+      if (!text || !isFinite(start) || !isFinite(end)) return null;
+      if (!(end > start)) end = start + 0.08;
+      const item = { word: text, start, end };
+      if (typeof w.speaker === 'number' && isFinite(w.speaker)) item.speaker = w.speaker;
+      return item;
+    };
+
     const segs = (rawSegments || [])
       .map((s) => {
+        const inlineWords = Array.isArray(s.words) && s.words.length
+          ? s.words.map(normalizeWordEntry).filter(Boolean)
+          : [];
         const item = {
           start: Number(s.start) || 0,
           end: Number(s.end) || 0,
           text: String(s.text || '').trim(),
-          words: []
+          words: inlineWords,
+          hasInlineWords: inlineWords.length > 0
         };
         if (typeof s.speaker === 'number' && isFinite(s.speaker)) item.speaker = s.speaker;
         return item;
@@ -278,39 +293,31 @@
     if (!segs.length) return [];
 
     const words = (rawWords || [])
-      .map((w) => {
-        const start = Number(w.start);
-        let end = Number(w.end);
-        const text = String(w.word || '').trim();
-        if (!text || !isFinite(start) || !isFinite(end)) return null;
-        if (!(end > start)) end = start + 0.08;
-        const item = { word: text, start, end };
-        if (typeof w.speaker === 'number' && isFinite(w.speaker)) item.speaker = w.speaker;
-        return item;
-      })
+      .map(normalizeWordEntry)
       .filter(Boolean)
       .sort((a, b) => a.start - b.start);
 
-    if (words.length) {
+    const flatSegs = segs.filter((s) => !s.hasInlineWords);
+    if (words.length && flatSegs.length) {
       const distToSeg = (mid, seg) => (mid < seg.start ? seg.start - mid : (mid > seg.end ? mid - seg.end : 0));
       let segIdx = 0;
       for (const w of words) {
         const mid = (w.start + w.end) / 2;
-        while (segIdx + 1 < segs.length && segs[segIdx].end < mid && distToSeg(mid, segs[segIdx + 1]) <= distToSeg(mid, segs[segIdx])) {
+        while (segIdx + 1 < flatSegs.length && flatSegs[segIdx].end < mid && distToSeg(mid, flatSegs[segIdx + 1]) <= distToSeg(mid, flatSegs[segIdx])) {
           segIdx++;
         }
         let bestIdx = segIdx;
-        let bestDist = distToSeg(mid, segs[segIdx]);
+        let bestDist = distToSeg(mid, flatSegs[segIdx]);
         // Проверяем соседний сегмент слева на случай граничных слов
         if (segIdx > 0) {
-          const prevDist = distToSeg(mid, segs[segIdx - 1]);
+          const prevDist = distToSeg(mid, flatSegs[segIdx - 1]);
           if (prevDist < bestDist) {
             bestDist = prevDist;
             bestIdx = segIdx - 1;
           }
         }
         if (bestDist <= 2.5) {
-          segs[bestIdx].words.push(w);
+          flatSegs[bestIdx].words.push(w);
         }
       }
     }
@@ -466,6 +473,22 @@
           text: seg.text
         };
         if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
+        if (Array.isArray(seg.words) && seg.words.length) {
+          const shiftedWords = [];
+          seg.words.forEach((w) => {
+            const wMid = (w.start + w.end) / 2 + cPos;
+            if (wMid < cCutoff || wMid >= cNextCutoff) return;
+            const wObj = { word: w.word, start: w.start + cPos, end: w.end + cPos };
+            if (typeof w.speaker === 'number') wObj.speaker = w.speaker;
+            shiftedWords.push(wObj);
+          });
+          if (shiftedWords.length) {
+            outSeg.words = shiftedWords;
+            outSeg.start = shiftedWords[0].start;
+            outSeg.end = Math.max(shiftedWords[shiftedWords.length - 1].end, outSeg.start + 0.05);
+            outSeg.text = shiftedWords.map((x) => x.word).join(' ').trim();
+          }
+        }
         allSegments.push(outSeg);
       });
 
