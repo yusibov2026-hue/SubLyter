@@ -53,11 +53,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +72,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -307,7 +304,6 @@ class MainActivity : ComponentActivity() {
         applyCutoutMode(false)
         val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         currentSurfaceColor = if (isNight) 0xFF161922.toInt() else 0xFFF8F9FF.toInt()
-        applyBarIconAppearance(currentSurfaceColor)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -383,6 +379,9 @@ class MainActivity : ComponentActivity() {
                     webViewRef = wv
                 }
             )
+        }
+        window.decorView.post {
+            runCatching { applyBarIconAppearance(currentSurfaceColor) }
         }
     }
 
@@ -935,6 +934,14 @@ fun HybridVideoApp(
     }
 }
 
+private data class SplashPalette(
+    val surface: ComposeColor,
+    val primary: ComposeColor,
+    val primaryContainer: ComposeColor,
+    val onSurface: ComposeColor,
+    val onPrimaryContainer: ComposeColor
+)
+
 @Composable
 private fun MaterialYouLaunchSplash(
     readyToDismiss: Boolean,
@@ -942,24 +949,31 @@ private fun MaterialYouLaunchSplash(
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
-    val colorScheme = remember(context, isDark) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else if (isDark) {
-            darkColorScheme(
-                surface = ComposeColor(0xFF161922),
-                primary = ComposeColor(0xFF73BAF7),
-                primaryContainer = ComposeColor(0xFF164B79),
-                onSurface = ComposeColor(0xFFE6E8F0),
-                onPrimaryContainer = ComposeColor(0xFFD3E7FD)
+
+    fun resolveSystemColor(resId: Int, fallback: ComposeColor): ComposeColor {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { ComposeColor(ContextCompat.getColor(context, resId)) }.getOrDefault(fallback)
+        } else {
+            fallback
+        }
+    }
+
+    val palette = remember(context, isDark) {
+        if (isDark) {
+            SplashPalette(
+                surface = resolveSystemColor(android.R.color.system_neutral1_900, ComposeColor(0xFF161922)),
+                primary = resolveSystemColor(android.R.color.system_accent1_200, ComposeColor(0xFF73BAF7)),
+                primaryContainer = resolveSystemColor(android.R.color.system_accent1_700, ComposeColor(0xFF164B79)),
+                onSurface = resolveSystemColor(android.R.color.system_neutral1_100, ComposeColor(0xFFE6E8F0)),
+                onPrimaryContainer = resolveSystemColor(android.R.color.system_accent1_100, ComposeColor(0xFFD3E7FD))
             )
         } else {
-            lightColorScheme(
-                surface = ComposeColor(0xFFF8F9FF),
-                primary = ComposeColor(0xFF1B8EF2),
-                primaryContainer = ComposeColor(0xFFD3E7FD),
-                onSurface = ComposeColor(0xFF111827),
-                onPrimaryContainer = ComposeColor(0xFF062A47)
+            SplashPalette(
+                surface = resolveSystemColor(android.R.color.system_neutral1_10, ComposeColor(0xFFF8F9FF)),
+                primary = resolveSystemColor(android.R.color.system_accent1_600, ComposeColor(0xFF1B8EF2)),
+                primaryContainer = resolveSystemColor(android.R.color.system_accent1_100, ComposeColor(0xFFD3E7FD)),
+                onSurface = resolveSystemColor(android.R.color.system_neutral1_900, ComposeColor(0xFF111827)),
+                onPrimaryContainer = resolveSystemColor(android.R.color.system_accent1_900, ComposeColor(0xFF062A47))
             )
         }
     }
@@ -982,58 +996,63 @@ private fun MaterialYouLaunchSplash(
     val exitScale = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        launch {
-            glowAlpha.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
-        }
-
-        delay(40L)
-        launch { subAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-        launch { subTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
-        launch { subScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-        launch { subPillAlpha.animateTo(0.55f, tween(200, easing = FastOutSlowInEasing)) }
-
-        delay(210L)
-        launch { subPillAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
-        launch { lyterAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-        launch { lyterTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
-        launch { lyterScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-        launch {
-            lyterPillAlpha.animateTo(0.62f, tween(220, easing = FastOutSlowInEasing))
-            lyterPillAlpha.animateTo(0.22f, tween(260, easing = FastOutSlowInEasing))
-        }
-
-        delay(640L)
-        if (!currentReady) {
-            withTimeoutOrNull(2200L) {
-                snapshotFlow { currentReady }.first { it }
+        try {
+            launch {
+                glowAlpha.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
             }
-        }
 
-        launch { exitAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing)) }
-        exitScale.animateTo(1.035f, tween(320, easing = FastOutSlowInEasing))
-        onDismissed()
+            delay(40L)
+            launch { subAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+            launch { subTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
+            launch { subScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+            launch { subPillAlpha.animateTo(0.55f, tween(200, easing = FastOutSlowInEasing)) }
+
+            delay(210L)
+            launch { subPillAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
+            launch { lyterAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+            launch { lyterTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
+            launch { lyterScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+            launch {
+                lyterPillAlpha.animateTo(0.62f, tween(220, easing = FastOutSlowInEasing))
+                lyterPillAlpha.animateTo(0.22f, tween(260, easing = FastOutSlowInEasing))
+            }
+
+            delay(640L)
+            if (!currentReady) {
+                withTimeoutOrNull(2200L) {
+                    snapshotFlow { currentReady }.first { it }
+                }
+            }
+
+            launch { exitAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing)) }
+            exitScale.animateTo(1.035f, tween(320, easing = FastOutSlowInEasing))
+        } finally {
+            onDismissed()
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = exitAlpha.value }
-            .background(colorScheme.surface),
+            .graphicsLayer { alpha = exitAlpha.value.coerceIn(0f, 1f) }
+            .background(palette.surface),
         contentAlignment = Alignment.Center
     ) {
-        val tintColor = colorScheme.primaryContainer.copy(alpha = 0.16f * glowAlpha.value)
+        val tintColor = palette.primaryContainer.copy(alpha = (0.16f * glowAlpha.value).coerceIn(0f, 1f))
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = maxOf(size.width, size.height) * 0.55f
-            val center = Offset(size.width * 0.5f, size.height * 0.5f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(tintColor, ComposeColor.Transparent),
+            if (radius > 1f && glowAlpha.value > 0.001f) {
+                val center = Offset(size.width * 0.5f, size.height * 0.5f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(tintColor, ComposeColor.Transparent),
+                        center = center,
+                        radius = radius
+                    ),
                     center = center,
                     radius = radius
-                ),
-                center = center,
-                radius = radius
-            )
+                )
+            }
         }
 
         Row(
@@ -1045,8 +1064,8 @@ private fun MaterialYouLaunchSplash(
             }
         ) {
             val subTextColor = lerp(
-                colorScheme.onSurface,
-                colorScheme.onPrimaryContainer,
+                palette.onSurface,
+                palette.onPrimaryContainer,
                 (subPillAlpha.value / 0.55f).coerceIn(0f, 1f)
             )
             Box(
@@ -1058,21 +1077,23 @@ private fun MaterialYouLaunchSplash(
                         scaleY = subScale.value
                     }
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = subPillAlpha.value))
+                    .background(palette.primaryContainer.copy(alpha = subPillAlpha.value.coerceIn(0f, 1f)))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text(
+                BasicText(
                     text = "Sub",
-                    color = subTextColor,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.5).sp
+                    style = TextStyle(
+                        color = subTextColor,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.5).sp
+                    )
                 )
             }
 
             val lyterTextColor = lerp(
-                colorScheme.primary,
-                colorScheme.onPrimaryContainer,
+                palette.primary,
+                palette.onPrimaryContainer,
                 (lyterPillAlpha.value / 0.62f).coerceIn(0f, 1f)
             )
             Box(
@@ -1084,15 +1105,17 @@ private fun MaterialYouLaunchSplash(
                         scaleY = lyterScale.value
                     }
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = lyterPillAlpha.value))
+                    .background(palette.primaryContainer.copy(alpha = lyterPillAlpha.value.coerceIn(0f, 1f)))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text(
+                BasicText(
                     text = "Lyter",
-                    color = lyterTextColor,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.5).sp
+                    style = TextStyle(
+                        color = lyterTextColor,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.5).sp
+                    )
                 )
             }
         }
