@@ -534,8 +534,11 @@
       if (old) old.remove();
       const el = document.createElement('div');
       el.className = 'play-flash ' + (isPlaying ? 'is-play' : 'is-pause');
+      el.innerHTML = isPlaying
+        ? '<svg class="play-flash-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14c-1.15-.68-2.6.15-2.6 1.49v10.74c0 1.34 1.45 2.17 2.6 1.49l9.2-5.37c1.13-.66 1.13-2.32 0-2.98L8 5.14z"/></svg>'
+        : '<svg class="play-flash-svg" viewBox="0 0 24 24" aria-hidden="true"><rect class="pause-bar left" x="6" y="4.8" width="4.4" height="14.4" rx="2.2"/><rect class="pause-bar right" x="13.6" y="4.8" width="4.4" height="14.4" rx="2.2"/></svg>';
       playerBox.appendChild(el);
-      setTimeout(() => el.remove(), 620);
+      setTimeout(() => el.remove(), 660);
     }
 
     function togglePlay() {
@@ -1270,7 +1273,7 @@
         ? '<svg viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"/></svg>'
         : '<svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>';
       const label = totalDelta < 0 ? `−${Math.abs(totalDelta)}s` : `+${totalDelta}s`;
-      el.innerHTML = `<div class="seek-ripple" aria-hidden="true"></div><div class="seek-chevrons" aria-hidden="true"><i>${chevSvg}</i><i>${chevSvg}</i><i>${chevSvg}</i></div><span class="seek-sec">${label}</span>`;
+      el.innerHTML = `<div class="seek-chevrons" aria-hidden="true"><i>${chevSvg}</i><i>${chevSvg}</i><i>${chevSvg}</i></div><span class="seek-sec">${label}</span>`;
       playerBox.appendChild(el);
       setTimeout(() => el.remove(), 760);
     }

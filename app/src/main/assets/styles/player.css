@@ -647,21 +647,13 @@ body.player-fullscreen-open #playerControls,
 }
 .seek-flash.left {
   left: 0;
-  border-radius: 0 50% 50% 0;
-  background: radial-gradient(circle at 22% 50%, color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, 0.16)) 0%, rgba(10, 14, 24, 0.42) 64%, transparent 100%);
+  border-radius: 0;
+  background: none;
 }
 .seek-flash.right {
   right: 0;
-  border-radius: 50% 0 0 50%;
-  background: radial-gradient(circle at 78% 50%, color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, 0.16)) 0%, rgba(10, 14, 24, 0.42) 64%, transparent 100%);
-}
-.seek-ripple {
-  position: absolute;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.32) 0%, color-mix(in srgb, var(--accent) 28%, transparent) 60%, transparent 100%);
-  animation: seekRippleWave 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  border-radius: 0;
+  background: none;
 }
 .seek-chevrons {
   position: relative;
@@ -673,7 +665,7 @@ body.player-fullscreen-open #playerControls,
 .seek-chevrons i {
   display: inline-flex;
   opacity: 0.25;
-  margin: 0 -4px;
+  margin: 0 -6px;
   animation: seekChevronWave 0.62s ease-in-out infinite;
 }
 .seek-flash.right .seek-chevrons i:nth-child(1) { animation-delay: 0s; }
@@ -683,28 +675,29 @@ body.player-fullscreen-open #playerControls,
 .seek-flash.left .seek-chevrons i:nth-child(2) { animation-delay: 0.11s; }
 .seek-flash.left .seek-chevrons i:nth-child(1) { animation-delay: 0.22s; }
 .seek-chevrons svg {
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   fill: none;
   stroke: #ffffff;
-  stroke-width: 2.6;
+  stroke-width: 2.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.78));
 }
 .seek-sec {
   position: relative;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(10, 14, 24, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  font-size: 13px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  border: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 4px rgba(0, 0, 0, 0.7);
   animation: seekPillPop 0.72s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
 }
 
@@ -712,33 +705,53 @@ body.player-fullscreen-open #playerControls,
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 44px;
-  height: 44px;
-  margin-top: -22px;
-  margin-left: -22px;
-  background: #ffffff;
-  border-radius: 9px;
+  width: 68px;
+  height: 68px;
+  margin-top: -34px;
+  margin-left: -34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-radius: 50%;
   border: none;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), 0 0 18px rgba(255, 255, 255, 0.26);
+  box-shadow: none;
   pointer-events: none;
   z-index: 17;
-  opacity: 0;
-  will-change: transform, opacity, border-radius;
+  will-change: transform, opacity;
 }
-.play-flash::after {
+.play-flash::before {
   content: "";
   position: absolute;
-  inset: -6px;
-  border-radius: 13px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
+  inset: 4px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.62);
   opacity: 0;
-  animation: playSquareHalo 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-.play-flash.is-play {
-  animation: playSquareInOut 0.6s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+.play-flash-svg {
+  width: 48px;
+  height: 48px;
+  fill: #ffffff;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.54)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.24));
+  will-change: transform, opacity;
 }
-.play-flash.is-pause {
-  animation: pauseSquareInOut 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.play-flash.is-play::before {
+  animation: playRingExpand 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.play-flash.is-pause::before {
+  animation: pauseRingSettle 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.play-flash.is-play .play-flash-svg {
+  animation: playTriGlide 0.62s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+}
+.play-flash.is-pause .play-flash-svg {
+  animation: pauseBarsSnap 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.play-flash.is-pause .pause-bar.left {
+  animation: pauseBarLeft 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.play-flash.is-pause .pause-bar.right {
+  animation: pauseBarRight 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes seekZoneFade {
@@ -746,10 +759,6 @@ body.player-fullscreen-open #playerControls,
   18%  { opacity: 1; }
   75%  { opacity: 1; }
   100% { opacity: 0; }
-}
-@keyframes seekRippleWave {
-  0%   { transform: scale(0.35); opacity: 0.9; }
-  100% { transform: scale(3.8); opacity: 0; }
 }
 @keyframes seekChevronWave {
   0%, 100% { opacity: 0.25; transform: scale(0.88); }
@@ -761,22 +770,37 @@ body.player-fullscreen-open #playerControls,
   75%  { opacity: 1; transform: scale(1) translateY(0); }
   100% { opacity: 0; transform: scale(0.94) translateY(-4px); }
 }
-@keyframes playSquareInOut {
-  0%   { opacity: 0; transform: scale(0.28) rotate(-22deg); border-radius: 50%; }
-  30%  { opacity: 1; transform: scale(1.06) rotate(0deg); border-radius: 9px; }
-  58%  { opacity: 1; transform: scale(1) rotate(0deg); border-radius: 9px; }
-  100% { opacity: 0; transform: scale(1.36) rotate(12deg); border-radius: 14px; }
+@keyframes playTriGlide {
+  0%   { opacity: 0; transform: scale(0.48) translateX(-8px); }
+  30%  { opacity: 1; transform: scale(1.14) translateX(2px); }
+  56%  { opacity: 1; transform: scale(1) translateX(0); }
+  100% { opacity: 0; transform: scale(1.36) translateX(9px); }
 }
-@keyframes pauseSquareInOut {
-  0%   { opacity: 0; transform: scale(1.24) rotate(10deg); border-radius: 14px; }
-  26%  { opacity: 1; transform: scale(1) rotate(0deg); border-radius: 8px; }
-  60%  { opacity: 1; transform: scale(0.96) rotate(0deg); border-radius: 8px; }
-  100% { opacity: 0; transform: scale(0.32) rotate(-14deg); border-radius: 18px; }
+@keyframes pauseBarsSnap {
+  0%   { opacity: 0; transform: scale(1.28); }
+  28%  { opacity: 1; transform: scale(0.96); }
+  58%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.66); }
 }
-@keyframes playSquareHalo {
-  0%   { opacity: 0; transform: scale(0.75); }
-  30%  { opacity: 0.7; transform: scale(1.08); }
-  100% { opacity: 0; transform: scale(1.7); }
+@keyframes pauseBarLeft {
+  0%   { transform: translateX(-2.2px); }
+  35%  { transform: translateX(0); }
+  100% { transform: translateX(1px); }
+}
+@keyframes pauseBarRight {
+  0%   { transform: translateX(2.2px); }
+  35%  { transform: translateX(0); }
+  100% { transform: translateX(-1px); }
+}
+@keyframes playRingExpand {
+  0%   { opacity: 0.72; transform: scale(0.6); }
+  40%  { opacity: 0.45; transform: scale(1.18); }
+  100% { opacity: 0; transform: scale(1.65); }
+}
+@keyframes pauseRingSettle {
+  0%   { opacity: 0.65; transform: scale(1.38); }
+  45%  { opacity: 0.35; transform: scale(0.94); }
+  100% { opacity: 0; transform: scale(0.72); }
 }
 
 html.native-exo-fallback,

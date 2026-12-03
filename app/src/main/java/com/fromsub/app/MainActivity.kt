@@ -7,6 +7,7 @@ import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -34,27 +35,60 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.webkit.WebViewAssetLoader
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
@@ -271,6 +305,9 @@ class MainActivity : ComponentActivity() {
             window.setDecorFitsSystemWindows(false)
         }
         applyCutoutMode(false)
+        val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        currentSurfaceColor = if (isNight) 0xFF161922.toInt() else 0xFFF8F9FF.toInt()
+        applyBarIconAppearance(currentSurfaceColor)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -692,6 +729,8 @@ fun HybridVideoApp(
     val bounds by exoPlayerManager.videoBoundsState
     val hostSurfaceColor by exoPlayerManager.hostSurfaceColorState
     val isPlayerPrepared by exoPlayerManager.isPlayerReadyForAttach
+    var splashVisible by remember { mutableStateOf(true) }
+    var webPageReady by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose { }
@@ -832,6 +871,7 @@ fun HybridVideoApp(
                                     null
                                 )
                             }
+                            webPageReady = true
                             val pending = activity?.consumePendingExternalMedia()
                             if (!pending.isNullOrBlank()) {
                                 view.evaluateJavascript(
@@ -885,5 +925,176 @@ fun HybridVideoApp(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        if (splashVisible) {
+            MaterialYouLaunchSplash(
+                readyToDismiss = webPageReady,
+                onDismissed = { splashVisible = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MaterialYouLaunchSplash(
+    readyToDismiss: Boolean,
+    onDismissed: () -> Unit
+) {
+    val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val colorScheme = remember(context, isDark) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else if (isDark) {
+            darkColorScheme(
+                surface = ComposeColor(0xFF161922),
+                primary = ComposeColor(0xFF73BAF7),
+                primaryContainer = ComposeColor(0xFF164B79),
+                onSurface = ComposeColor(0xFFE6E8F0),
+                onPrimaryContainer = ComposeColor(0xFFD3E7FD)
+            )
+        } else {
+            lightColorScheme(
+                surface = ComposeColor(0xFFF8F9FF),
+                primary = ComposeColor(0xFF1B8EF2),
+                primaryContainer = ComposeColor(0xFFD3E7FD),
+                onSurface = ComposeColor(0xFF111827),
+                onPrimaryContainer = ComposeColor(0xFF062A47)
+            )
+        }
+    }
+
+    val currentReady by rememberUpdatedState(readyToDismiss)
+    val emphasizedDecel = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
+
+    val glowAlpha = remember { Animatable(0f) }
+    val subAlpha = remember { Animatable(0f) }
+    val subTransY = remember { Animatable(18f) }
+    val subScale = remember { Animatable(0.94f) }
+    val subPillAlpha = remember { Animatable(0f) }
+
+    val lyterAlpha = remember { Animatable(0f) }
+    val lyterTransY = remember { Animatable(18f) }
+    val lyterScale = remember { Animatable(0.94f) }
+    val lyterPillAlpha = remember { Animatable(0f) }
+
+    val exitAlpha = remember { Animatable(1f) }
+    val exitScale = remember { Animatable(1f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            glowAlpha.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+        }
+
+        delay(40L)
+        launch { subAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+        launch { subTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
+        launch { subScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+        launch { subPillAlpha.animateTo(0.55f, tween(200, easing = FastOutSlowInEasing)) }
+
+        delay(210L)
+        launch { subPillAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
+        launch { lyterAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+        launch { lyterTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
+        launch { lyterScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
+        launch {
+            lyterPillAlpha.animateTo(0.62f, tween(220, easing = FastOutSlowInEasing))
+            lyterPillAlpha.animateTo(0.22f, tween(260, easing = FastOutSlowInEasing))
+        }
+
+        delay(640L)
+        if (!currentReady) {
+            withTimeoutOrNull(2200L) {
+                snapshotFlow { currentReady }.first { it }
+            }
+        }
+
+        launch { exitAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing)) }
+        exitScale.animateTo(1.035f, tween(320, easing = FastOutSlowInEasing))
+        onDismissed()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = exitAlpha.value }
+            .background(colorScheme.surface),
+        contentAlignment = Alignment.Center
+    ) {
+        val tintColor = colorScheme.primaryContainer.copy(alpha = 0.16f * glowAlpha.value)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = maxOf(size.width, size.height) * 0.55f
+            val center = Offset(size.width * 0.5f, size.height * 0.5f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(tintColor, ComposeColor.Transparent),
+                    center = center,
+                    radius = radius
+                ),
+                center = center,
+                radius = radius
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.graphicsLayer {
+                scaleX = exitScale.value
+                scaleY = exitScale.value
+            }
+        ) {
+            val subTextColor = lerp(
+                colorScheme.onSurface,
+                colorScheme.onPrimaryContainer,
+                (subPillAlpha.value / 0.55f).coerceIn(0f, 1f)
+            )
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        alpha = subAlpha.value
+                        translationY = subTransY.value
+                        scaleX = subScale.value
+                        scaleY = subScale.value
+                    }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colorScheme.primaryContainer.copy(alpha = subPillAlpha.value))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Sub",
+                    color = subTextColor,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.5).sp
+                )
+            }
+
+            val lyterTextColor = lerp(
+                colorScheme.primary,
+                colorScheme.onPrimaryContainer,
+                (lyterPillAlpha.value / 0.62f).coerceIn(0f, 1f)
+            )
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        alpha = lyterAlpha.value
+                        translationY = lyterTransY.value
+                        scaleX = lyterScale.value
+                        scaleY = lyterScale.value
+                    }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colorScheme.primaryContainer.copy(alpha = lyterPillAlpha.value))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Lyter",
+                    color = lyterTextColor,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.5).sp
+                )
+            }
+        }
     }
 }

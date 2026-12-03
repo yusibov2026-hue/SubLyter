@@ -23,7 +23,7 @@
         android:label="SubLyter"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@style/Theme.SubLyter">
 
         <activity
             android:name=".MainActivity"
