@@ -413,43 +413,23 @@
     <div class="yt-acc-item">
       <button type="button" class="yt-acc-header">
         <span class="yt-acc-label" data-i18n="player.height">Height</span>
-        <span class="yt-acc-val" id="subBottomVal">12%</span>
+        <span class="yt-acc-val" id="subBottomVal">5%</span>
       </button>
       <div class="yt-acc-body">
-        <input type="range" id="subBottom" min="5" max="35" step="1" value="12">
-      </div>
-    </div>
-
-    <div class="yt-acc-item">
-      <button type="button" class="yt-acc-header">
-        <span class="yt-acc-label" data-i18n="player.offset">Offset (appear)</span>
-        <span class="yt-acc-val" id="subOffsetVal">0 ms</span>
-      </button>
-      <div class="yt-acc-body">
-        <input type="range" id="subOffset" min="-1000" max="1000" step="50" value="0">
-      </div>
-    </div>
-
-    <div class="yt-acc-item">
-      <button type="button" class="yt-acc-header">
-        <span class="yt-acc-label" data-i18n="player.hold">Hold (disappear)</span>
-        <span class="yt-acc-val" id="subHoldVal">400 ms</span>
-      </button>
-      <div class="yt-acc-body">
-        <input type="range" id="subHold" min="0" max="1500" step="50" value="400">
+        <input type="range" id="subBottom" min="0" max="35" step="1" value="5">
       </div>
     </div>
 
     <div class="yt-acc-item">
       <button type="button" class="yt-acc-header">
         <span class="yt-acc-label" data-i18n="player.wordMode">Word mode</span>
-        <span class="yt-acc-val" id="wordModeVal">By word</span>
+        <span class="yt-acc-val" id="wordModeVal">Full line</span>
       </button>
       <div class="yt-acc-body">
         <select id="wordModeSelect">
           <option value="hidden" data-i18n="player.wordMode.hidden">By word</option>
           <option value="karaoke" data-i18n="player.wordMode.karaoke">Karaoke</option>
-          <option value="full" data-i18n="player.wordMode.full">Full line</option>
+          <option value="full" data-i18n="player.wordMode.full" selected>Full line</option>
         </select>
       </div>
     </div>
@@ -482,6 +462,33 @@
         <input type="checkbox" id="bgToggle" checked>
         <span class="slider"></span>
       </label>
+    </div>
+
+    <div class="yt-adv-group" id="playerAdvancedGroup">
+      <button type="button" class="yt-adv-trigger" id="playerAdvancedBtn" aria-expanded="false" aria-controls="playerAdvancedPanel">
+        <span class="yt-acc-label" data-i18n="settings.tabAdvanced">Advanced</span>
+        <span class="yt-adv-chev" aria-hidden="true"></span>
+      </button>
+      <div class="yt-adv-panel" id="playerAdvancedPanel">
+        <div class="yt-acc-item">
+          <button type="button" class="yt-acc-header">
+            <span class="yt-acc-label" data-i18n="player.offset">Offset (appear)</span>
+            <span class="yt-acc-val" id="subOffsetVal">100 ms</span>
+          </button>
+          <div class="yt-acc-body">
+            <input type="range" id="subOffset" min="-1000" max="1000" step="50" value="100">
+          </div>
+        </div>
+        <div class="yt-acc-item">
+          <button type="button" class="yt-acc-header">
+            <span class="yt-acc-label" data-i18n="player.hold">Hold (disappear)</span>
+            <span class="yt-acc-val" id="subHoldVal">150 ms</span>
+          </button>
+          <div class="yt-acc-body">
+            <input type="range" id="subHold" min="0" max="1500" step="50" value="150">
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Скрытые контролы для совместимости аудио/скорости/экрана -->
@@ -840,9 +847,9 @@
             <div class="m3-style-slider-block">
               <div class="m3-style-slider-head">
                 <span class="m3-studio-row-title" data-i18n="player.height">Height</span>
-                <span class="m3-style-val-pill" id="styleSubBottomVal">12%</span>
+                <span class="m3-style-val-pill" id="styleSubBottomVal">5%</span>
               </div>
-              <input type="range" id="styleSubBottom" min="5" max="35" step="1" value="12">
+              <input type="range" id="styleSubBottom" min="0" max="35" step="1" value="5">
             </div>
 
             <div class="m3-studio-field">
@@ -1265,9 +1272,9 @@
             <div class="m3-style-slider-block m3-ps-card">
               <div class="m3-style-slider-head">
                 <span class="m3-studio-row-title" data-i18n="player.height">Height</span>
-                <span class="m3-style-val-pill" id="psSubBottomVal">12%</span>
+                <span class="m3-style-val-pill" id="psSubBottomVal">5%</span>
               </div>
-              <input type="range" id="psSubBottom" min="5" max="35" step="1" value="12">
+              <input type="range" id="psSubBottom" min="0" max="35" step="1" value="5">
             </div>
             <div class="m3-studio-field m3-ps-card">
               <label class="m3-studio-row-desc" for="psSubFont" data-i18n="style.font">Subtitle font</label>
@@ -1475,7 +1482,7 @@
   <div id="welcomeBackdrop"></div>
   <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="m3-welcome-hero">
-      <span class="m3-welcome-eyebrow">SubLyter · 1.3.3</span>
+      <span class="m3-welcome-eyebrow">SubLyter · 1.3.4</span>
       <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
       <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
     </div>

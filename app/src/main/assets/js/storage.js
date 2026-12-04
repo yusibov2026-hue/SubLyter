@@ -420,6 +420,41 @@
     }
   }
 
+  async function findHistoryProjectByMedia(fileSig, fileUri = '', fileName = '', fileSize = 0) {
+    if (fileSig) {
+      const exact = await getProjectFromHistory(fileSig);
+      if (exact) return exact;
+    }
+    const list = await listHistoryProjects();
+    if (!Array.isArray(list) || !list.length) return null;
+
+    const cleanUri = String(fileUri || '').trim();
+    const cleanName = String(fileName || '').trim().toLowerCase();
+    const sizeNum = Number(fileSize) || 0;
+
+    let match = null;
+    if (cleanUri) {
+      match = list.find((item) => item && item.fileUri && String(item.fileUri).trim() === cleanUri) || null;
+    }
+    if (!match && cleanName && sizeNum > 0) {
+      match = list.find((item) => {
+        if (!item) return false;
+        const itemName = String(item.fileName || '').trim().toLowerCase();
+        return itemName === cleanName && Number(item.fileSize) === sizeNum;
+      }) || null;
+    }
+    if (!match && cleanName) {
+      match = list.find((item) => {
+        if (!item) return false;
+        const itemName = String(item.fileName || '').trim().toLowerCase();
+        const itemSize = Number(item.fileSize) || 0;
+        return itemName === cleanName && (sizeNum === 0 || itemSize === 0);
+      }) || null;
+    }
+    if (!match || !match.fileSig) return null;
+    return await getProjectFromHistory(match.fileSig);
+  }
+
   async function deleteProjectFromHistory(fileSig) {
     if (!fileSig) return false;
     try {
@@ -487,6 +522,7 @@
     getDeepgramApiKeysFromKeystore,
     saveProjectToHistory,
     getProjectFromHistory,
+    findHistoryProjectByMedia,
     listHistoryProjects,
     buildProjectSummary,
     deleteProjectFromHistory,

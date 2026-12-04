@@ -316,11 +316,23 @@ class ExoPlayerManager(
             return true
         }
         val readable = try {
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true }
+                ?: context.contentResolver.openInputStream(uri)?.use { true }
+                ?: false
         } catch (_: Exception) {
-            false
+            try {
+                context.contentResolver.openInputStream(uri)?.use { true } ?: false
+            } catch (_: Exception) {
+                false
+            }
         }
         if (!readable) return false
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
         storeMediaUri(uri, hint)
         return true
     }
@@ -408,12 +420,18 @@ class ExoPlayerManager(
                 exoPlayer.playWhenReady = false
                 exoPlayer.stop()
                 exoPlayer.clearMediaItems()
-                val mime = currentMimeHint
+                val mime = currentMimeHint?.lowercase()
+                val adaptiveMime = when (mime) {
+                    "application/x-mpegurl",
+                    "application/vnd.apple.mpegurl",
+                    "application/dash+xml" -> currentMimeHint
+                    else -> null
+                }
                 val mediaItem = MediaItem.Builder()
                     .setUri(uri)
                     .apply {
-                        if (!mime.isNullOrBlank() && mime != "video/*" && mime != "*/*") {
-                            setMimeType(mime)
+                        if (!adaptiveMime.isNullOrBlank()) {
+                            setMimeType(adaptiveMime)
                         }
                     }
                     .build()

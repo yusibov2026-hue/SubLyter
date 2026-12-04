@@ -83,14 +83,19 @@
     let lastTimeLabel = '';
     let lastSeekPct = -1;
     let lastRenderTs = 0;
-    let cachedOffsetSec = (parseInt(subOffsetEl.value, 10) || 0) / 1000;
-    let cachedHoldSec = (parseInt(subHoldEl.value, 10) || 0) / 1000;
-    let cachedWordMode = wordModeSelect.value || 'hidden';
+    const parseIntOr = (el, fallback) => {
+      if (!el) return fallback;
+      const v = parseInt(el.value, 10);
+      return Number.isFinite(v) ? v : fallback;
+    };
+    let cachedOffsetSec = parseIntOr(subOffsetEl, 100) / 1000;
+    let cachedHoldSec = parseIntOr(subHoldEl, 150) / 1000;
+    let cachedWordMode = wordModeSelect.value || 'full';
 
     const syncCachedSubPrefs = () => {
-      cachedOffsetSec = (parseInt(subOffsetEl.value, 10) || 0) / 1000;
-      cachedHoldSec = (parseInt(subHoldEl.value, 10) || 0) / 1000;
-      const nextWordMode = wordModeSelect.value || 'hidden';
+      cachedOffsetSec = parseIntOr(subOffsetEl, 100) / 1000;
+      cachedHoldSec = parseIntOr(subHoldEl, 150) / 1000;
+      const nextWordMode = wordModeSelect.value || 'full';
       if (nextWordMode !== cachedWordMode) {
         currentCueIdx = -2;
       }
@@ -460,8 +465,8 @@
       const wasPlaying = !videoEl.paused;
       if (wasPlaying) videoEl.pause();
       const t = videoEl.currentTime || 0;
-      const offsetSec = (parseInt(subOffsetEl.value, 10) || 0) / 1000;
-      const holdSec = (parseInt(subHoldEl.value, 10) || 0) / 1000;
+      const offsetSec = parseIntOr(subOffsetEl, 100) / 1000;
+      const holdSec = parseIntOr(subHoldEl, 150) / 1000;
       const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
       const matchedOrig = (origCues && origCues.length && typeof subtitlesMod.findBestDualCue === 'function')
         ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, currentCueIdx)
@@ -587,9 +592,10 @@
       overlayEl.style.top = top + 'px';
       overlayEl.style.height = dh + 'px';
       overlayEl.style.bottom = 'auto';
-      const bottomPct = parseFloat(
+      const rawBottomPct = parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue('--sub-bottom')
-      ) || 12;
+      );
+      const bottomPct = Number.isFinite(rawBottomPct) ? Math.max(0, rawBottomPct) : 5;
       const marginPx = (dh * bottomPct / 100) + 'px';
       const subPos = overlayEl.dataset.subPos || 'bottom';
       const dualOrder = overlayEl.dataset.dualOrder || 'trans-top';
@@ -750,6 +756,7 @@
       let nativeDuration = 0;
       let lastUserPlayActionAt = 0;
       let boundsRafPending = false;
+      let forceBoundsNext = false;
       let lastSentBoundsKey = '';
 
       resetNativeMirrorState = () => {
@@ -778,9 +785,15 @@
 
       const flushNativePlayerBounds = () => {
         boundsRafPending = false;
+        const force = forceBoundsNext;
+        forceBoundsNext = false;
+        if (force) lastSentBoundsKey = '';
+        const inVideoTab = !document.body.classList.contains('hub-non-video-tab') ||
+          document.body.classList.contains('player-fullscreen-open');
         const visible = Boolean(
           playerActive &&
           usingNativeExoFallback &&
+          inVideoTab &&
           playerBox.style.display !== 'none' &&
           !document.body.classList.contains('global-settings-open') &&
           !document.body.classList.contains('welcome-modal-open') &&
@@ -829,7 +842,11 @@
         }
       };
 
-      const syncNativePlayerBounds = () => {
+      const syncNativePlayerBounds = (force = false) => {
+        if (force) {
+          forceBoundsNext = true;
+          lastSentBoundsKey = '';
+        }
         if (boundsRafPending) return;
         boundsRafPending = true;
         if (typeof requestAnimationFrame === 'function') {
@@ -1018,9 +1035,10 @@
       };
     }
 
-    function setupPlayer(file) {
+    function setupPlayer(file, opts = {}) {
       const newSig = getFileSignature(file);
-      const isNewMedia = Boolean(file && videoEl.dataset.fileSig !== newSig);
+      const forceReload = Boolean(opts && opts.forceReload);
+      const isNewMedia = Boolean(file && (forceReload || videoEl.dataset.fileSig !== newSig));
       if (isNewMedia) {
         lastVideoWidth = 0;
         lastVideoHeight = 0;
@@ -1087,7 +1105,7 @@
       syncPlayerAspectRatio(videoEl.videoWidth, videoEl.videoHeight);
       if (usingNativeExoFallback) {
         if (window.__syncNativePlayerBounds) {
-          try { window.__syncNativePlayerBounds(); } catch (_) {}
+          try { window.__syncNativePlayerBounds(true); } catch (_) {}
         }
         scheduleNativeSyncTick(true);
       }
@@ -1111,6 +1129,7 @@
       updatePlayState();
       updateOverlayGeometry();
       updateSubtitleFrame();
+      showControls();
       scheduleAudioTracksRefresh(200);
 
       if (isNewMedia && deps.autoPlayToggle && deps.autoPlayToggle.checked && getCues().length > 0) {
@@ -1380,6 +1399,27 @@
       }
     });
 
+    const advGroup = settingsMenu.querySelector('#playerAdvancedGroup');
+    const advBtn = settingsMenu.querySelector('#playerAdvancedBtn');
+    if (advBtn && advGroup) {
+      advBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !advGroup.classList.contains('open');
+        advGroup.classList.toggle('open', willOpen);
+        advBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen) {
+          if (typeof syncM3RangeSlider === 'function') {
+            if (subOffsetEl) syncM3RangeSlider(subOffsetEl);
+            if (subHoldEl) syncM3RangeSlider(subHoldEl);
+          }
+          setTimeout(() => {
+            try { advGroup.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+          }, 120);
+        }
+        showControls();
+      });
+    }
+
     settingsMenu.querySelectorAll('.yt-acc-header').forEach((hdr) => {
       hdr.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1482,7 +1522,7 @@
       if (!cues.length) return false;
       const cue = (currentCueIdx >= 0 && cues[currentCueIdx]) ? cues[currentCueIdx] : (lastValidCue || cues[0]);
       if (!cue) return false;
-      const offsetSec = (parseInt(subOffsetEl.value, 10) || 0) / 1000;
+      const offsetSec = parseIntOr(subOffsetEl, 100) / 1000;
       videoEl.currentTime = Math.max(0, cue.start + offsetSec);
       syncTimeUI();
       updateSubtitleFrame();

@@ -146,3 +146,121 @@ test('history summary helpers work with lightweight metadata-only records', () =
   assert.equal(filterHistoryProjects([summaryOnly], 'first line', 'translated').length, 1);
   assert.equal(filterHistoryProjects([summaryOnly], 'missing', 'all').length, 0);
 });
+
+test('storage.buildProjectSummary and findHistoryProjectByMedia resolve by sig, uri, or name+size', async () => {
+  const records = new Map();
+  const makeRequest = (fn) => {
+    const req = { result: undefined, onsuccess: null, onerror: null };
+    queueMicrotask(() => {
+      try {
+        req.result = fn();
+        if (req.onsuccess) req.onsuccess({ target: req });
+      } catch (err) {
+        if (req.onerror) req.onerror({ target: { error: err } });
+      }
+    });
+    return req;
+  };
+  const fakeDb = {
+    objectStoreNames: { contains: () => true },
+    transaction: () => {
+      const tx = { oncomplete: null, onerror: null, onabort: null };
+      queueMicrotask(() => { if (tx.oncomplete) tx.oncomplete(); });
+      return {
+        get oncomplete() { return tx.oncomplete; },
+        set oncomplete(fn) { tx.oncomplete = fn; },
+        get onerror() { return tx.onerror; },
+        set onerror(fn) { tx.onerror = fn; },
+        get onabort() { return tx.onabort; },
+        set onabort(fn) { tx.onabort = fn; },
+        objectStore: () => ({
+          indexNames: { contains: () => false },
+          put: (val) => makeRequest(() => { records.set(val.fileSig, val); return val.fileSig; }),
+          get: (key) => makeRequest(() => records.get(key) || null),
+          count: () => makeRequest(() => records.size),
+          delete: (key) => makeRequest(() => records.delete(key)),
+          openCursor: () => {
+            const req = { result: null, onsuccess: null, onerror: null };
+            const vals = Array.from(records.values());
+            let idx = 0;
+            const emitNext = () => {
+              queueMicrotask(() => {
+                if (idx < vals.length) {
+                  req.result = {
+                    value: vals[idx++],
+                    continue: emitNext
+                  };
+                } else {
+                  req.result = null;
+                }
+                if (req.onsuccess) req.onsuccess({ target: req });
+              });
+            };
+            emitNext();
+            return req;
+          }
+        })
+      };
+    },
+    close() {}
+  };
+  const fakeIndexedDb = {
+    open: () => {
+      const req = { result: fakeDb, onupgradeneeded: null, onsuccess: null, onerror: null };
+      queueMicrotask(() => { if (req.onsuccess) req.onsuccess({ target: req }); });
+      return req;
+    }
+  };
+  const prevWindow = globalThis.window;
+  const prevIndexedDb = globalThis.indexedDB;
+  const prevLocalStorage = globalThis.localStorage;
+  globalThis.indexedDB = fakeIndexedDb;
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  globalThis.window = {
+    indexedDB: fakeIndexedDb,
+    SubLyter: globalThis.SubLyter || {}
+  };
+  try {
+    await import('../app/src/main/assets/js/storage.js');
+    const storage = globalThis.window.SubLyter.storage;
+
+    const sample = {
+      fileSig: 'Movie.mp4_12345_100',
+      fileName: 'Movie.mp4',
+      fileSize: 12345,
+      fileUri: 'content://media/external/video/42',
+      updatedAt: 1_700_000_000_000,
+      isComplete: true,
+      rawSegments: [{ start: 0, end: 4.5, text: 'Hello world' }],
+      translations: { Russian: [{ start: 0, end: 4.5, text: 'Привет мир' }] },
+      activeLang: 'Russian',
+      cues: [{ start: 0, end: 4.5, text: 'Привет мир' }]
+    };
+    const summary = storage.buildProjectSummary(sample);
+    assert.equal(summary.fileUri, 'content://media/external/video/42');
+    assert.equal(summary.fileSize, 12345);
+    assert.equal(summary.linesCount, 1);
+    assert.equal(summary.durationSec, 5);
+    assert.deepEqual(summary.languages, ['Russian']);
+
+    await storage.saveProjectToHistory(sample);
+    const bySig = await storage.findHistoryProjectByMedia('Movie.mp4_12345_100', '', '', 0);
+    assert.equal(bySig.fileSig, sample.fileSig);
+
+    const byUri = await storage.findHistoryProjectByMedia('other_sig', 'content://media/external/video/42', '', 0);
+    assert.equal(byUri.fileSig, sample.fileSig);
+
+    const byNameSize = await storage.findHistoryProjectByMedia('other_sig', '', 'movie.mp4', 12345);
+    assert.equal(byNameSize.fileSig, sample.fileSig);
+
+    const missing = await storage.findHistoryProjectByMedia('missing', 'content://none', 'other.mp4', 999);
+    assert.equal(missing, null);
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevIndexedDb === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = prevIndexedDb;
+    if (prevLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLocalStorage;
+  }
+});

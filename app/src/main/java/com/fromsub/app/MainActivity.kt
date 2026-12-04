@@ -42,18 +42,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,16 +63,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -938,6 +935,8 @@ private data class SplashPalette(
     val surface: ComposeColor,
     val primary: ComposeColor,
     val primaryContainer: ComposeColor,
+    val secondaryContainer: ComposeColor,
+    val tertiary: ComposeColor,
     val onSurface: ComposeColor,
     val onPrimaryContainer: ComposeColor
 )
@@ -964,6 +963,8 @@ private fun MaterialYouLaunchSplash(
                 surface = resolveSystemColor(android.R.color.system_neutral1_900, ComposeColor(0xFF161922)),
                 primary = resolveSystemColor(android.R.color.system_accent1_200, ComposeColor(0xFF73BAF7)),
                 primaryContainer = resolveSystemColor(android.R.color.system_accent1_700, ComposeColor(0xFF164B79)),
+                secondaryContainer = resolveSystemColor(android.R.color.system_accent2_700, ComposeColor(0xFF28364A)),
+                tertiary = resolveSystemColor(android.R.color.system_accent3_200, ComposeColor(0xFFCBB8FF)),
                 onSurface = resolveSystemColor(android.R.color.system_neutral1_100, ComposeColor(0xFFE6E8F0)),
                 onPrimaryContainer = resolveSystemColor(android.R.color.system_accent1_100, ComposeColor(0xFFD3E7FD))
             )
@@ -972,6 +973,8 @@ private fun MaterialYouLaunchSplash(
                 surface = resolveSystemColor(android.R.color.system_neutral1_10, ComposeColor(0xFFF8F9FF)),
                 primary = resolveSystemColor(android.R.color.system_accent1_600, ComposeColor(0xFF1B8EF2)),
                 primaryContainer = resolveSystemColor(android.R.color.system_accent1_100, ComposeColor(0xFFD3E7FD)),
+                secondaryContainer = resolveSystemColor(android.R.color.system_accent2_100, ComposeColor(0xFFDCE4F5)),
+                tertiary = resolveSystemColor(android.R.color.system_accent3_600, ComposeColor(0xFF6B57A8)),
                 onSurface = resolveSystemColor(android.R.color.system_neutral1_900, ComposeColor(0xFF111827)),
                 onPrimaryContainer = resolveSystemColor(android.R.color.system_accent1_900, ComposeColor(0xFF062A47))
             )
@@ -982,15 +985,14 @@ private fun MaterialYouLaunchSplash(
     val emphasizedDecel = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
 
     val glowAlpha = remember { Animatable(0f) }
-    val subAlpha = remember { Animatable(0f) }
-    val subTransY = remember { Animatable(18f) }
-    val subScale = remember { Animatable(0.94f) }
-    val subPillAlpha = remember { Animatable(0f) }
+    val ringProgress = remember { Animatable(0f) }
+    val squircleScale = remember { Animatable(0.62f) }
+    val squircleAlpha = remember { Animatable(0f) }
+    val squircleRotation = remember { Animatable(-10f) }
 
-    val lyterAlpha = remember { Animatable(0f) }
-    val lyterTransY = remember { Animatable(18f) }
-    val lyterScale = remember { Animatable(0.94f) }
-    val lyterPillAlpha = remember { Animatable(0f) }
+    val pill1 = remember { Animatable(0f) }
+    val pill2 = remember { Animatable(0f) }
+    val pill3 = remember { Animatable(0f) }
 
     val exitAlpha = remember { Animatable(1f) }
     val exitScale = remember { Animatable(1f) }
@@ -998,34 +1000,39 @@ private fun MaterialYouLaunchSplash(
     LaunchedEffect(Unit) {
         try {
             launch {
-                glowAlpha.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+                glowAlpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
             }
-
-            delay(40L)
-            launch { subAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-            launch { subTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
-            launch { subScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-            launch { subPillAlpha.animateTo(0.55f, tween(200, easing = FastOutSlowInEasing)) }
-
-            delay(210L)
-            launch { subPillAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
-            launch { lyterAlpha.animateTo(1f, tween(360, easing = emphasizedDecel)) }
-            launch { lyterTransY.animateTo(0f, tween(360, easing = emphasizedDecel)) }
-            launch { lyterScale.animateTo(1f, tween(360, easing = emphasizedDecel)) }
             launch {
-                lyterPillAlpha.animateTo(0.62f, tween(220, easing = FastOutSlowInEasing))
-                lyterPillAlpha.animateTo(0.22f, tween(260, easing = FastOutSlowInEasing))
+                ringProgress.animateTo(1f, tween(680, easing = emphasizedDecel))
+            }
+            launch {
+                squircleAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+            }
+            launch {
+                squircleScale.animateTo(1f, tween(420, easing = emphasizedDecel))
+            }
+            launch {
+                squircleRotation.animateTo(0f, tween(420, easing = emphasizedDecel))
             }
 
-            delay(640L)
+            delay(90L)
+            launch { pill1.animateTo(1f, tween(300, easing = emphasizedDecel)) }
+
+            delay(90L)
+            launch { pill2.animateTo(1f, tween(300, easing = emphasizedDecel)) }
+
+            delay(80L)
+            launch { pill3.animateTo(1f, tween(300, easing = emphasizedDecel)) }
+
+            delay(380L)
             if (!currentReady) {
-                withTimeoutOrNull(2200L) {
+                withTimeoutOrNull(2000L) {
                     snapshotFlow { currentReady }.first { it }
                 }
             }
 
-            launch { exitAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing)) }
-            exitScale.animateTo(1.035f, tween(320, easing = FastOutSlowInEasing))
+            launch { exitAlpha.animateTo(0f, tween(280, easing = FastOutSlowInEasing)) }
+            exitScale.animateTo(1.06f, tween(280, easing = FastOutSlowInEasing))
         } finally {
             onDismissed()
         }
@@ -1038,14 +1045,15 @@ private fun MaterialYouLaunchSplash(
             .background(palette.surface),
         contentAlignment = Alignment.Center
     ) {
-        val tintColor = palette.primaryContainer.copy(alpha = (0.16f * glowAlpha.value).coerceIn(0f, 1f))
+        val tintColor = palette.primaryContainer.copy(alpha = (0.20f * glowAlpha.value).coerceIn(0f, 1f))
+        val secondaryTint = palette.secondaryContainer.copy(alpha = (0.12f * glowAlpha.value).coerceIn(0f, 1f))
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = maxOf(size.width, size.height) * 0.55f
             if (radius > 1f && glowAlpha.value > 0.001f) {
                 val center = Offset(size.width * 0.5f, size.height * 0.5f)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(tintColor, ComposeColor.Transparent),
+                        colors = listOf(tintColor, secondaryTint, ComposeColor.Transparent),
                         center = center,
                         radius = radius
                     ),
@@ -1055,68 +1063,68 @@ private fun MaterialYouLaunchSplash(
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.graphicsLayer {
-                scaleX = exitScale.value
-                scaleY = exitScale.value
-            }
+        Canvas(
+            modifier = Modifier
+                .size(112.dp)
+                .graphicsLayer {
+                    scaleX = exitScale.value
+                    scaleY = exitScale.value
+                }
         ) {
-            val subTextColor = lerp(
-                palette.onSurface,
-                palette.onPrimaryContainer,
-                (subPillAlpha.value / 0.55f).coerceIn(0f, 1f)
-            )
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        alpha = subAlpha.value
-                        translationY = subTransY.value
-                        scaleX = subScale.value
-                        scaleY = subScale.value
-                    }
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.primaryContainer.copy(alpha = subPillAlpha.value.coerceIn(0f, 1f)))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                BasicText(
-                    text = "Sub",
-                    style = TextStyle(
-                        color = subTextColor,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp
+            if (size.width <= 1f || size.height <= 1f) return@Canvas
+            val center = Offset(size.width * 0.5f, size.height * 0.5f)
+
+            val rp = ringProgress.value.coerceIn(0f, 1f)
+            val ringAlpha = ((1f - rp) * 0.65f).coerceIn(0f, 1f)
+            if (ringAlpha > 0.01f) {
+                val ringRadius = (30.dp + 24.dp * rp).toPx()
+                if (ringRadius > 1f) {
+                    drawCircle(
+                        color = palette.primaryContainer.copy(alpha = ringAlpha),
+                        radius = ringRadius,
+                        center = center,
+                        style = Stroke(width = (2.5.dp * (1f - 0.35f * rp)).toPx())
                     )
-                )
+                }
             }
 
-            val lyterTextColor = lerp(
-                palette.primary,
-                palette.onPrimaryContainer,
-                (lyterPillAlpha.value / 0.62f).coerceIn(0f, 1f)
-            )
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        alpha = lyterAlpha.value
-                        translationY = lyterTransY.value
-                        scaleX = lyterScale.value
-                        scaleY = lyterScale.value
-                    }
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.primaryContainer.copy(alpha = lyterPillAlpha.value.coerceIn(0f, 1f)))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                BasicText(
-                    text = "Lyter",
-                    style = TextStyle(
-                        color = lyterTextColor,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp
+            val sqAlpha = squircleAlpha.value.coerceIn(0f, 1f)
+            val sqSide = 68.dp.toPx() * squircleScale.value.coerceAtLeast(0.05f)
+            val cornerPx = 22.dp.toPx() * squircleScale.value.coerceAtLeast(0.05f)
+            if (sqSide > 1f && sqAlpha > 0.01f) {
+                rotate(degrees = squircleRotation.value, pivot = center) {
+                    drawRoundRect(
+                        color = palette.primaryContainer.copy(alpha = sqAlpha),
+                        topLeft = Offset(center.x - sqSide * 0.5f, center.y - sqSide * 0.5f),
+                        size = Size(sqSide, sqSide),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx)
                     )
-                )
+
+                    val pillH = 7.dp.toPx()
+                    val pillGap = 5.5.dp.toPx()
+                    val startX = center.x - 21.dp.toPx()
+                    val blockTop = center.y - (pillH * 3f + pillGap * 2f) * 0.5f
+
+                    fun drawCaptionPill(rowIdx: Int, targetW: Float, progress: Float, color: ComposeColor) {
+                        val p = progress.coerceIn(0f, 1f)
+                        if (p <= 0.01f) return
+                        val w = targetW * (0.45f + 0.55f * p)
+                        val x = startX + (1f - p) * (-8.dp.toPx())
+                        val y = blockTop + rowIdx * (pillH + pillGap) + (1f - p) * 3.dp.toPx()
+                        if (w > 1f && pillH > 1f) {
+                            drawRoundRect(
+                                color = color.copy(alpha = p),
+                                topLeft = Offset(x, y),
+                                size = Size(w, pillH),
+                                cornerRadius = CornerRadius(pillH * 0.5f, pillH * 0.5f)
+                            )
+                        }
+                    }
+
+                    drawCaptionPill(0, 34.dp.toPx(), pill1.value, palette.primary)
+                    drawCaptionPill(1, 42.dp.toPx(), pill2.value, palette.onPrimaryContainer)
+                    drawCaptionPill(2, 24.dp.toPx(), pill3.value, palette.tertiary)
+                }
             }
         }
     }

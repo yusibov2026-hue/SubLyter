@@ -292,10 +292,29 @@ body[data-m3-mode="light"] #vttPanel { color: #1e293b; box-shadow: 0 4px 16px rg
 
 body.global-settings-open #playerContainer,
 body.welcome-modal-open #playerContainer,
-body.review-modal-open #playerContainer {
+body.review-modal-open #playerContainer,
+body.hub-non-video-tab:not(.player-fullscreen-open) #playerContainer {
+  display: none !important;
   visibility: hidden;
   pointer-events: none;
 }
+
+.history-relink-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.history-relink-btn:active { transform: scale(0.96); }
 
 html.player-fullscreen-open,
 body.player-fullscreen-open {

@@ -284,6 +284,7 @@
       getGeminiApiKey,
       getActiveGeminiModel,
       getFileSignature,
+      openFilePicker,
       showMissingApiStatus,
       beginProgress,
       setProgress,
@@ -359,6 +360,12 @@
       }
 
       const file = getActiveMedia();
+      if (!file) {
+        setStatus(t('status.selectFile'));
+        if (typeof openFilePicker === 'function') openFilePicker();
+        return;
+      }
+
       const model = getActiveWhisperModel();
       const targetLang = translateLangEl.value;
       const fileSig = getFileSignature(file);
@@ -396,10 +403,6 @@
       }
       if (Boolean(targetLang) && !keys.length && !geminiKey) {
         showMissingApiStatus(true, 'groq');
-        return;
-      }
-      if (!file) {
-        setStatus(t('status.selectFile'));
         return;
       }
 
