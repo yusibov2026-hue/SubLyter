@@ -491,7 +491,7 @@
   function openSettings(initialTab) {
     if (settingsViewport) settingsViewport.scrollLeft = 0;
     document.body.classList.add('global-settings-open');
-    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
     globalSettings.classList.add('show');
     settingsBackdrop.classList.add('show');
     settingsToggle.classList.add('open');
@@ -515,9 +515,9 @@
       playerCtrl.updateSubtitleFrame();
     }
     if (window.__syncNativePlayerBounds) {
-      window.__syncNativePlayerBounds();
+      window.__syncNativePlayerBounds(true);
       requestAnimationFrame(() => {
-        if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+        if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
       });
     }
     if (resumePlayerAfterSettings) {
@@ -2560,7 +2560,7 @@
     refreshMissingApiStatusHint();
     updateButtonLabel();
     const f = getActiveMedia();
-    if ($('fileName') && !f) $('fileName').innerText = t('file.notSelected');
+    if ($('fileName') && !f && !pendingHistoryProject) $('fileName').innerText = t('file.notSelected');
     if (openBtn) openBtn.innerText = vttPanel.classList.contains('hidden') ? t('btn.text') : t('btn.hide');
     applySettings();
     if (studioCtrl && typeof studioCtrl.onLanguageChanged === 'function') studioCtrl.onLanguageChanged();
@@ -2637,7 +2637,7 @@
   function openWelcomeModal() {
     if (!welcomeModalEl || !welcomeBackdropEl) return;
     document.body.classList.add('welcome-modal-open');
-    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
     if (welcomeOpenSettingsBtn) {
       const hasAnyApi = getApiKeys().length > 0 || Boolean(getDeepgramApiKey());
       welcomeOpenSettingsBtn.textContent = hasAnyApi ? t('welcome.openSettingsBtn') : t('welcome.addKeyBtn');
@@ -2654,7 +2654,7 @@
     document.body.classList.remove('welcome-modal-open');
     if (welcomeBackdropEl) welcomeBackdropEl.classList.remove('show');
     if (welcomeModalEl) welcomeModalEl.classList.remove('show');
-    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds();
+    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
   }
 
   const openWelcomeGuideBtn = $('openWelcomeGuideBtn');
@@ -2681,8 +2681,13 @@
   window.__onAppVisibilityChanged = (visible) => {
     const isVis = Boolean(visible);
     document.body.classList.toggle('app-hidden', !isVis);
-    if (!isVis && root.localWhisper && typeof root.localWhisper.disposeAllPipelines === 'function') {
-      root.localWhisper.disposeAllPipelines();
+    if (!isVis) {
+      if (playerCtrl && playerCtrl.isPlayerActive() && !videoEl.paused) {
+        try { videoEl.pause(); } catch (_) {}
+      }
+      if (root.localWhisper && typeof root.localWhisper.disposeAllPipelines === 'function') {
+        root.localWhisper.disposeAllPipelines();
+      }
     }
   };
 

@@ -358,6 +358,7 @@
         renderScheduled = true;
         const flush = () => {
           renderScheduled = false;
+          if (ctrl.signal.aborted || activeAiAbort !== ctrl) return;
           loadingBubble.innerHTML = formatBotMessageHTML(partialRenderedText);
           aiChatList.scrollTop = aiChatList.scrollHeight;
         };
@@ -419,7 +420,10 @@
               break;
             }
             lastErr = result.message || lastErr;
-            if ((result.status === 400 && /API_KEY_INVALID|API key not valid/i.test(lastErr)) || result.status === 403) {
+            const invalidKey = (result.status === 400 && /API_KEY_INVALID|API key not valid/i.test(lastErr)) ||
+              result.status === 401 ||
+              result.status === 403;
+            if (invalidKey || (geminiKeys.length > 1 && result.status === 429)) {
               break;
             }
           }

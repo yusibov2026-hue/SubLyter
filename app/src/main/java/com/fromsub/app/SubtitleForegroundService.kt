@@ -70,6 +70,7 @@ class SubtitleForegroundService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        stopForegroundCompat()
         releaseWakeLock()
         super.onDestroy()
     }

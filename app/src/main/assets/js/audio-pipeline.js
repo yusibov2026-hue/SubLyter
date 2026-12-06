@@ -184,27 +184,37 @@
 
     function translateChunkCues(cIdx, chunkItem) {
       const chunkCues = sliceChunkToCues(chunkItem);
-      if (!isBatchMode) {
-        liveChunkCuesMap.set(cIdx, chunkCues);
-        if (chunkCues.length > 0 && typeof onLiveOriginalCues === 'function') {
-          liveOriginalChunkMap.set(cIdx, subtitlesMod.cloneCues(chunkCues));
-          flushLiveOriginalCues();
-        }
+      if (!isBatchMode && chunkCues.length > 0 && typeof onLiveOriginalCues === 'function') {
+        liveOriginalChunkMap.set(cIdx, subtitlesMod.cloneCues(chunkCues));
+        flushLiveOriginalCues();
       }
       if (chunkCues.length > 0) {
         const prevCtx = streamContextLines.slice(-2);
         streamContextLines = chunkCues.map((c) => c.text);
         const p = groqMod.translateCuesDirect(chunkCues, prevCtx, targetLang, signal, groqCtx).then((failedCount) => {
           if (signal.aborted) return failedCount;
+          if (!isBatchMode) {
+            liveChunkCuesMap.set(cIdx, chunkCues);
+          }
           if (failedCount < chunkCues.length) {
             pipelineTranslatedCuesMap.set(cIdx, chunkCues);
           }
           onStreamTranslated();
           flushLiveCues();
           return failedCount;
+        }).catch((err) => {
+          if (err && err.message === 'Cancelled by user.') throw err;
+          if (!signal.aborted && !isBatchMode) {
+            liveChunkCuesMap.set(cIdx, chunkCues);
+            flushLiveCues();
+          }
+          throw err;
         });
         streamTranslationPromises.push(p);
       } else {
+        if (!isBatchMode) {
+          liveChunkCuesMap.set(cIdx, []);
+        }
         flushLiveCues();
       }
     }
@@ -812,6 +822,14 @@
                 window.__onNativeChunkDone = null;
                 window.__onNativeChunkError = null;
                 signal.removeEventListener('abort', onSignalAbort);
+                if ((!nativeExtractionFinished || nativeError || signal.aborted) &&
+                    bridge && typeof bridge.cancelNativeAudioExtraction === 'function') {
+                  try { bridge.cancelNativeAudioExtraction(); } catch (e) { diag.logWarn('pipeline.finalNativeCancel', e); }
+                }
+                while (chunkWaiters.length > 0) {
+                  const w = chunkWaiters.shift();
+                  if (w) w();
+                }
               }
             };
 
@@ -828,16 +846,20 @@
                     : t('status.extractingAudio'),
                   10
                 );
+                let decodeCtx = null;
                 try {
                   let ab = await file.arrayBuffer();
                   const targetRate = (!isLocalModel && isBatchMode) ? 12000 : 16000;
-                  const decodeCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: targetRate });
+                  decodeCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: targetRate });
                   audioBuffer = await decodeCtx.decodeAudioData(ab);
                   ab = null;
-                  if (decodeCtx.close) decodeCtx.close();
                 } catch (e) {
                   diag.logWarn('gen.webAudioDecode', e);
                   codecDecodeFailed = true;
+                } finally {
+                  if (decodeCtx && typeof decodeCtx.close === 'function') {
+                    try { decodeCtx.close(); } catch (_) {}
+                  }
                 }
               }
 
@@ -882,7 +904,7 @@
                 const totalDuration = channelData.length / sampleRate;
                 const effectiveStart = (startFromSec > 0 && startFromSec < totalDuration - 1) ? startFromSec : 0;
                 const chunkDuration = isBatchMode ? 300 : 60;
-                const overlap = isBatchMode ? 6 : 1;
+                const overlap = isBatchMode ? 6 : 2;
                 const advance = chunkDuration - overlap;
 
                 const chunkTasks = [];

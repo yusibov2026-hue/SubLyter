@@ -275,6 +275,7 @@
     let recStartAt = 0;
     let recTimerId = null;
     let isRecording = false;
+    let isProcessingVoice = false;
     let isNativeRec = false;
     let awaitingNativeMicPerm = false;
     let pendingStreamMode = false;
@@ -1545,7 +1546,8 @@
     function openDeepgramLiveSocket(useLinear16) {
       const dgMod = getDeepgramMod();
       const model = getActiveSpeechModel();
-      const dgKey = deps.getDeepgramApiKey ? String(deps.getDeepgramApiKey() || '').trim() : '';
+      const picked = deps.dgKeyPool && typeof deps.dgKeyPool.pickKey === 'function' ? deps.dgKeyPool.pickKey() : null;
+      const dgKey = String((picked && picked.key) || (deps.getDeepgramApiKey ? deps.getDeepgramApiKey() : '') || '').trim();
       if (!dgMod || !dgKey) return null;
 
       if (voiceLiveFinalEl) voiceLiveFinalEl.textContent = '';
@@ -1580,6 +1582,8 @@
     }
 
     async function stopNativeRecorderAndProcess(b) {
+      if (isProcessingVoice) return;
+      isProcessingVoice = true;
       const activeLive = dgLiveStream;
       dgLiveStream = null;
       resetRecordingUi();
@@ -1617,6 +1621,8 @@
       } catch (e) {
         diag.logWarn('voice.nativeStop', e);
         if (voiceStatusEl) voiceStatusEl.textContent = t('voice.micError', { msg: e && e.message ? e.message : String(e) });
+      } finally {
+        isProcessingVoice = false;
       }
     }
 
@@ -1672,6 +1678,7 @@
     };
 
     async function toggleVoiceRecording() {
+      if (isProcessingVoice) return;
       const bMod = getBridgeMod();
       const b = (bMod && bMod.getBridge()) || window.AndroidBridge || window.ExoPlayerManager || null;
       const hasNativeRec = Boolean(b && typeof b.startNativeVoiceRecording === 'function' && typeof b.stopNativeVoiceRecording === 'function');
@@ -1723,27 +1730,32 @@
           }
         };
         mediaRecorder.onstop = async () => {
-          const elapsedSec = Math.max(1, Math.round((Date.now() - recStartAt) / 1000));
-          const type = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || 'audio/webm';
-          const ext = type.includes('mp4') ? 'm4a' : (type.includes('ogg') ? 'ogg' : 'webm');
-          const blob = new Blob(recChunks, { type });
-          const activeLive = dgLiveStream;
-          dgLiveStream = null;
-          resetRecordingUi();
-          if (activeLive) {
-            if (voiceStatusEl) voiceStatusEl.textContent = t('voice.transcribing');
-            const liveRes = await activeLive.finish();
-            const liveText = formatSpeakerTranscript(liveRes.segments) || liveRes.transcript;
-            if (liveText) {
-              await finalizeVoiceTranscriptToNote(liveText, elapsedSec);
+          isProcessingVoice = true;
+          try {
+            const elapsedSec = Math.max(1, Math.round((Date.now() - recStartAt) / 1000));
+            const type = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || 'audio/webm';
+            const ext = type.includes('mp4') ? 'm4a' : (type.includes('ogg') ? 'ogg' : 'webm');
+            const blob = new Blob(recChunks, { type });
+            const activeLive = dgLiveStream;
+            dgLiveStream = null;
+            resetRecordingUi();
+            if (activeLive) {
+              if (voiceStatusEl) voiceStatusEl.textContent = t('voice.transcribing');
+              const liveRes = await activeLive.finish();
+              const liveText = formatSpeakerTranscript(liveRes.segments) || liveRes.transcript;
+              if (liveText) {
+                await finalizeVoiceTranscriptToNote(liveText, elapsedSec);
+                return;
+              }
+            }
+            if (blob.size < 256) {
+              if (voiceStatusEl) voiceStatusEl.textContent = t('voice.tooShort');
               return;
             }
+            await processAudioBlobToVoiceNote(blob, `voice_${Date.now()}.${ext}`, elapsedSec);
+          } finally {
+            isProcessingVoice = false;
           }
-          if (blob.size < 256) {
-            if (voiceStatusEl) voiceStatusEl.textContent = t('voice.tooShort');
-            return;
-          }
-          await processAudioBlobToVoiceNote(blob, `voice_${Date.now()}.${ext}`, elapsedSec);
         };
 
         mediaRecorder.start(250);
@@ -1778,6 +1790,21 @@
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', () => positionHubIndicator(TABS.indexOf(activeTab)));
+      window.addEventListener('pagehide', () => {
+        if (dgLiveStream) {
+          try { dgLiveStream.abort(); } catch (_) {}
+          dgLiveStream = null;
+        }
+        window.__onNativeVoicePcmChunk = null;
+        if (isRecording) {
+          const bMod = getBridgeMod();
+          const b = (bMod && bMod.getBridge()) || window.AndroidBridge || window.ExoPlayerManager || null;
+          if (isNativeRec && b && typeof b.cancelNativeVoiceRecording === 'function') {
+            try { b.cancelNativeVoiceRecording(); } catch (_) {}
+          }
+          resetRecordingUi();
+        }
+      });
     }
 
     function onLanguageChanged() {

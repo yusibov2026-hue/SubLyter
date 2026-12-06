@@ -62,15 +62,15 @@ class NativeVoiceRecorder(
             )
             val bufSize = maxOf(minBuf * 2, 8192)
 
-            var recorder: AudioRecord? = AudioRecord(
+            var recorder = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufSize
             )
-            if (recorder?.state != AudioRecord.STATE_INITIALIZED) {
-                try { recorder?.release() } catch (_: Exception) {}
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                try { recorder.release() } catch (_: Exception) {}
                 recorder = AudioRecord(
                     MediaRecorder.AudioSource.DEFAULT,
                     sampleRate,
@@ -79,8 +79,8 @@ class NativeVoiceRecorder(
                     bufSize
                 )
             }
-            if (recorder?.state != AudioRecord.STATE_INITIALIZED) {
-                try { recorder?.release() } catch (_: Exception) {}
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                try { recorder.release() } catch (_: Exception) {}
                 try { randomAccess.close() } catch (_: Exception) {}
                 try { file.delete() } catch (_: Exception) {}
                 return "error:AudioRecord failed to initialize"
@@ -150,10 +150,10 @@ class NativeVoiceRecorder(
     fun stop(): String {
         recordingFlag.set(false)
         streamPcmEnabled = false
+        try { audioRecord?.stop() } catch (_: Exception) {}
         try { writerThread?.join(1500) } catch (_: Exception) {}
         writerThread = null
 
-        try { audioRecord?.stop() } catch (_: Exception) {}
         try { audioRecord?.release() } catch (_: Exception) {}
         audioRecord = null
 
@@ -192,6 +192,7 @@ class NativeVoiceRecorder(
     fun cancel() {
         recordingFlag.set(false)
         streamPcmEnabled = false
+        try { audioRecord?.stop() } catch (_: Exception) {}
         try { writerThread?.join(600) } catch (_: Exception) {}
         writerThread = null
         cleanupQuiet()

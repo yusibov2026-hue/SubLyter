@@ -380,3 +380,74 @@ test('mergeChunkResults filters inline seg.words cleanly across chunk cutoff bou
   assert.equal(merged.allSegments[1].text, 'drop that');
   assert.ok(Math.abs(merged.allSegments[1].start - 59.6) < 1e-6);
 });
+
+test('isWhisperHallucination preserves short dialogue over music while filtering spam', () => {
+  assert.equal(isWhisperHallucination({ text: 'Да!', no_speech_prob: 0.89, avg_logprob: -0.45 }, true), false);
+  assert.equal(isWhisperHallucination({ text: 'Подожди минуту', no_speech_prob: 0.88, avg_logprob: -0.6 }, true), false);
+  assert.equal(isWhisperHallucination({ text: 'Ну да ну да ну да', compression_ratio: 2.75, avg_logprob: -0.3 }, true), false);
+  assert.equal(isWhisperHallucination({ text: 'Mm', no_speech_prob: 0.96, avg_logprob: -0.9 }, true), true);
+  assert.equal(isWhisperHallucination({ text: 'Music noise...', no_speech_prob: 0.94, avg_logprob: -1.2 }, true), true);
+  assert.equal(isWhisperHallucination({ text: 'a a a a a a a', compression_ratio: 3.6, avg_logprob: -0.4 }, true), true);
+});
+
+test('buildCues recovers Groq segments with broken DTW words, zero durations, and same-start overlap', () => {
+  const cues = buildCues(
+    [
+      { start: 1.0, end: 5.0, text: 'This entire sentence lasts four seconds' },
+      { start: 6.0, end: 8.0, text: 'One two three four five' },
+      { start: 10.0, end: 10.0, text: 'Quick!' },
+      { start: 12.0, end: 13.0, text: 'First at twelve' },
+      { start: 12.0, end: 14.0, text: 'Second at twelve' }
+    ],
+    [
+      // Collapsed DTW words inside 4s segment (<0.3s total span)
+      { word: 'This', start: 1.1, end: 1.15 },
+      { word: 'sentence', start: 1.15, end: 1.2 },
+      // Partial DTW coverage (only 1 of 5 words)
+      { word: 'One', start: 6.2, end: 6.6 }
+    ],
+    false
+  );
+  assert.equal(cues.length, 5);
+  assert.equal(cues[0].text, 'This entire sentence lasts four seconds');
+  assert.equal(cues[0].words.length, 6);
+  assert.ok(Math.abs(cues[0].end - 5.0) < 1e-6);
+  assert.equal(cues[1].words.length, 5);
+  assert.ok(Math.abs(cues[1].end - 8.0) < 1e-6);
+  assert.ok(cues[2].end > cues[2].start);
+  assert.ok(cues[4].start > cues[3].start);
+  assert.ok(cues[3].end <= cues[4].start);
+});
+
+test('mergeChunkResults rescues boundary flat segments dropped by both sides without duplicating covered lines', () => {
+  const merged = mergeChunkResults([
+    {
+      index: 0,
+      pos: 0,
+      cutoff: 0,
+      nextCutoff: 59.5,
+      segments: [
+        { start: 57.0, end: 58.2, text: 'Normal line' },
+        { start: 59.2, end: 60.2, text: 'Rescued seam line' },
+        { start: 60.6, end: 61.6, text: 'Already covered line' }
+      ],
+      words: []
+    },
+    {
+      index: 1,
+      pos: 59.0,
+      cutoff: 59.5,
+      nextCutoff: 120.0,
+      segments: [
+        { start: 1.6, end: 2.6, text: 'Already covered line' },
+        { start: 3.5, end: 4.5, text: 'Next normal line' }
+      ],
+      words: []
+    }
+  ]);
+
+  assert.deepEqual(
+    merged.allSegments.map((s) => s.text),
+    ['Normal line', 'Rescued seam line', 'Already covered line', 'Next normal line']
+  );
+});

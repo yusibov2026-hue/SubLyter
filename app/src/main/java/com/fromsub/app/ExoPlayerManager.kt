@@ -395,10 +395,7 @@ class ExoPlayerManager(
         lastFgText = ""
         lastFgProgress = -2
         try {
-            val intent = Intent(context, SubtitleForegroundService::class.java).apply {
-                action = SubtitleForegroundService.ACTION_STOP
-            }
-            context.startService(intent)
+            context.stopService(Intent(context, SubtitleForegroundService::class.java))
         } catch (_: Exception) {}
     }
 

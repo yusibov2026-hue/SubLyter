@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../app/src/main/assets/js/subtitles.js';
 import groqApi from '../app/src/main/assets/js/groq-api.js';
 
 const { KeyPool, runWithConcurrency, normalizeWavBlob, fetchGroqWithRotation, sendToGroq, translateCuesDirect } = groqApi;
@@ -238,6 +239,82 @@ test('translateCuesDirect splits oversized batches (> 60 cues) into 50-line sub-
     assert.deepEqual(requestSizes, [50, 25]);
     assert.equal(cues[0].text, 'TR_Line 0');
     assert.equal(cues[74].text, 'TR_Line 74');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('sendToGroq falls back to words/text when segments empty and filters words in hallucinated segments', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const blob = makePcmWavBlob(5000);
+
+    // 1) Words fallback when segments array is empty
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          text: 'Hello world! Next phrase.',
+          segments: [],
+          words: [
+            { word: 'Hello', start: 0.1, end: 0.4 },
+            { word: 'world!', start: 0.45, end: 0.8 },
+            { word: 'Next', start: 2.0, end: 2.4 },
+            { word: 'phrase.', start: 2.45, end: 2.9 }
+          ]
+        };
+      }
+    });
+    const resWords = await sendToGroq(blob, 'w.wav', 'whisper-large-v3-turbo', '', null, {
+      keyPool: pool,
+      chunkPeak: 5000
+    });
+    assert.equal(resWords.segments.length, 2);
+    assert.equal(resWords.segments[0].text, 'Hello world!');
+    assert.equal(resWords.segments[1].text, 'Next phrase.');
+
+    // 2) Full text fallback when both segments and words are empty
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return { text: 'Spoken fallback line', duration: 3.2, segments: [], words: [] };
+      }
+    });
+    const resText = await sendToGroq(blob, 't.wav', 'whisper-large-v3-turbo', '', null, {
+      keyPool: pool,
+      chunkPeak: 5000
+    });
+    assert.equal(resText.segments.length, 1);
+    assert.equal(resText.segments[0].text, 'Spoken fallback line');
+    assert.equal(resText.segments[0].end, 3.2);
+
+    // 3) Rejected hallucination segment drops its words while keeping valid segment words
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          segments: [
+            { start: 0.0, end: 1.5, text: 'Real dialogue' },
+            { start: 2.0, end: 4.0, text: 'Подписывайтесь на канал' }
+          ],
+          words: [
+            { word: 'Real', start: 0.1, end: 0.5 },
+            { word: 'dialogue', start: 0.6, end: 1.4 },
+            { word: 'Подписывайтесь', start: 2.1, end: 3.0 }
+          ]
+        };
+      }
+    });
+    const resFiltered = await sendToGroq(blob, 'f.wav', 'whisper-large-v3-turbo', '', null, {
+      keyPool: pool,
+      chunkPeak: 5000
+    });
+    assert.equal(resFiltered.segments.length, 1);
+    assert.deepEqual(resFiltered.words.map((w) => w.word), ['Real', 'dialogue']);
   } finally {
     globalThis.fetch = originalFetch;
   }

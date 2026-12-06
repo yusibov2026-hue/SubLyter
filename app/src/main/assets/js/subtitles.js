@@ -71,11 +71,19 @@
     if (!text) return true;
     if (!enabled) return false;
     if (HALLUCINATION_REGEX.test(text)) return true;
-    if (typeof seg.no_speech_prob === 'number' && seg.no_speech_prob > 0.85 && (seg.avg_logprob < -0.8 || text.length < 16)) {
-      return true;
+    if (typeof seg.no_speech_prob === 'number') {
+      if (seg.no_speech_prob > 0.92 && typeof seg.avg_logprob === 'number' && seg.avg_logprob < -1.0) {
+        return true;
+      }
+      if (seg.no_speech_prob > 0.95 && text.length < 6 && !/[\p{L}\p{N}]{3}/u.test(text)) {
+        return true;
+      }
     }
-    if (typeof seg.compression_ratio === 'number' && seg.compression_ratio > 2.6) {
-      return true;
+    if (typeof seg.compression_ratio === 'number') {
+      if (seg.compression_ratio > 3.5) return true;
+      if (seg.compression_ratio > 2.6 && typeof seg.avg_logprob === 'number' && seg.avg_logprob < -0.8) {
+        return true;
+      }
     }
     return false;
   }
@@ -274,20 +282,26 @@
 
     const segs = (rawSegments || [])
       .map((s) => {
+        const rawStart = Number(s && s.start);
+        const rawEnd = Number(s && s.end);
+        const text = String((s && s.text) || '').trim();
+        if (!text || !isFinite(rawStart)) return null;
+        const start = Math.max(0, rawStart);
+        const end = (isFinite(rawEnd) && rawEnd > start) ? rawEnd : (start + 0.1);
         const inlineWords = Array.isArray(s.words) && s.words.length
           ? s.words.map(normalizeWordEntry).filter(Boolean)
           : [];
         const item = {
-          start: Number(s.start) || 0,
-          end: Number(s.end) || 0,
-          text: String(s.text || '').trim(),
+          start,
+          end,
+          text,
           words: inlineWords,
           hasInlineWords: inlineWords.length > 0
         };
         if (typeof s.speaker === 'number' && isFinite(s.speaker)) item.speaker = s.speaker;
         return item;
       })
-      .filter((c) => c.text && c.end > c.start)
+      .filter(Boolean)
       .sort((a, b) => a.start - b.start);
 
     if (!segs.length) return [];
@@ -333,10 +347,29 @@
             c.words[wi].end = c.words[wi].start + 0.05;
           }
         }
+        const wordStart = c.words[0].start;
+        const wordEnd = Math.max(c.words[c.words.length - 1].end, wordStart + 0.05);
+        if (!c.hasInlineWords) {
+          const segTokens = c.text.split(/\s+/).filter(Boolean);
+          const segDur = Math.max(0.05, c.end - c.start);
+          const wordSpan = wordEnd - wordStart;
+          const tokenRatio = segTokens.length > 0 ? (c.words.length / segTokens.length) : 1;
+          const badCount = segTokens.length >= 2 && (tokenRatio < 0.6 || tokenRatio > 1.8);
+          const collapsedTiming = segDur >= 0.8 && wordSpan < Math.min(0.4, segDur * 0.28);
+          const overlapWithSeg = Math.min(wordEnd, c.end) - Math.max(wordStart, c.start);
+          const strayOnly = overlapWithSeg <= 0 && segDur >= 0.3;
+          if (badCount || collapsedTiming || strayOnly) {
+            const fallbackCue = { start: c.start, end: c.end, text: c.text, words: [] };
+            if (typeof c.speaker === 'number') fallbackCue.speaker = c.speaker;
+            distributeWords(fallbackCue);
+            return fallbackCue;
+          }
+        }
         const spWord = c.words.find((w) => typeof w.speaker === 'number');
+        const cueEnd = (!c.hasInlineWords && c.end > wordEnd && (c.end - wordEnd) <= 2.0) ? c.end : wordEnd;
         const cueObj = {
-          start: c.words[0].start,
-          end: Math.max(c.words[c.words.length - 1].end, c.words[0].start + 0.05),
+          start: wordStart,
+          end: cueEnd,
           text: c.words.map((w) => w.word).join(' '),
           words: c.words
         };
@@ -354,6 +387,18 @@
     result.sort((a, b) => a.start - b.start);
 
     for (let i = 0; i < result.length - 1; i++) {
+      if (result[i + 1].start < result[i].start + 0.04 && result[i + 1].end > result[i].start + 0.08) {
+        result[i + 1].start = result[i].start + 0.04;
+        const nextWs = result[i + 1].words;
+        if (nextWs && nextWs.length) {
+          for (let wi = 0; wi < nextWs.length; wi++) {
+            if (nextWs[wi].start < result[i + 1].start) nextWs[wi].start = result[i + 1].start;
+            if (nextWs[wi].end <= nextWs[wi].start) {
+              nextWs[wi].end = Math.min(result[i + 1].end, nextWs[wi].start + 0.03);
+            }
+          }
+        }
+      }
       if (result[i].end > result[i + 1].start) {
         result[i].end = Math.max(result[i].start + 0.03, result[i + 1].start - 0.001);
         const ws = result[i].words;
@@ -457,6 +502,7 @@
   function mergeChunkResults(orderedItems) {
     const allSegments = [];
     const allWords = [];
+    const boundaryCandidates = [];
     for (let idx = 0; idx < orderedItems.length; idx++) {
       const item = orderedItems[idx];
       if (!item) continue;
@@ -465,11 +511,29 @@
       const cNextCutoff = Number(item.nextCutoff);
 
       (item.segments || []).forEach((seg) => {
+        const segStart = seg.start + cPos;
+        const segEnd = seg.end + cPos;
         const absMid = (seg.start + seg.end) / 2 + cPos;
-        if (absMid < cCutoff || absMid >= cNextCutoff) return;
+        if (absMid < cCutoff || absMid >= cNextCutoff) {
+          const hasInline = Array.isArray(seg.words) && seg.words.length > 0;
+          if (
+            !hasInline &&
+            idx < orderedItems.length - 1 &&
+            isFinite(cNextCutoff) &&
+            absMid >= cNextCutoff &&
+            segStart < cNextCutoff + 1.5 &&
+            segEnd > cNextCutoff - 1.5 &&
+            String(seg.text || '').trim()
+          ) {
+            const cand = { start: segStart, end: Math.max(segEnd, segStart + 0.1), text: seg.text };
+            if (typeof seg.speaker === 'number') cand.speaker = seg.speaker;
+            boundaryCandidates.push(cand);
+          }
+          return;
+        }
         const outSeg = {
-          start: seg.start + cPos,
-          end: seg.end + cPos,
+          start: segStart,
+          end: segEnd,
           text: seg.text
         };
         if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
@@ -504,6 +568,25 @@
         allWords.push(outWord);
       });
     }
+
+    if (boundaryCandidates.length) {
+      let rescuedAny = false;
+      for (const cand of boundaryCandidates) {
+        const minOverlap = Math.min(0.15, (cand.end - cand.start) * 0.3);
+        const covered = allSegments.some((kept) => {
+          const ov = Math.min(cand.end, kept.end) - Math.max(cand.start, kept.start);
+          return ov > minOverlap;
+        });
+        if (!covered) {
+          allSegments.push(cand);
+          rescuedAny = true;
+        }
+      }
+      if (rescuedAny) {
+        allSegments.sort((a, b) => a.start - b.start);
+      }
+    }
+
     return { allSegments, allWords };
   }
 
