@@ -296,7 +296,7 @@
         cons: consEl ? consEl.value.trim() : '',
         ideas: ideasEl ? ideasEl.value.trim() : '',
         lang: appNs.i18n && typeof appNs.i18n.getLang === 'function' ? appNs.i18n.getLang() : 'en',
-        appVersion: '1.3.5'
+        appVersion: '1.3.6'
       };
     }
 

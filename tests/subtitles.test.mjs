@@ -7,6 +7,7 @@ const {
   extractSpeechSpans,
   distributeWords,
   buildCues,
+  normalizeCueSequence,
   smartSplitLongCues,
   findActiveCueIndex,
   findBestDualCue,
@@ -450,4 +451,111 @@ test('mergeChunkResults rescues boundary flat segments dropped by both sides wit
     merged.allSegments.map((s) => s.text),
     ['Normal line', 'Rescued seam line', 'Already covered line', 'Next normal line']
   );
+});
+
+test('normalizeCueSequence sorts out-of-order cues, nudges identical starts, and clamps word bounds', () => {
+  const raw = [
+    {
+      start: 5.0,
+      end: 6.5,
+      text: 'Second at five',
+      words: [
+        { word: 'Second', start: 5.0, end: 5.5 },
+        { word: 'at', start: 5.5, end: 6.0 },
+        { word: 'five', start: 6.0, end: 6.5 }
+      ]
+    },
+    {
+      start: 5.0,
+      end: 6.2,
+      text: 'First at five',
+      words: [
+        { word: 'First', start: 5.0, end: 5.4 },
+        { word: 'at', start: 5.4, end: 5.8 },
+        { word: 'five', start: 5.8, end: 6.2 }
+      ]
+    },
+    {
+      start: 2.0,
+      end: 5.5,
+      text: 'Earlier overlap',
+      words: [
+        { word: 'Earlier', start: 2.0, end: 3.5 },
+        { word: 'overlap', start: 5.1, end: 5.5 }
+      ]
+    }
+  ];
+
+  const normalized = normalizeCueSequence(raw);
+  assert.equal(normalized.length, 3);
+  assert.equal(normalized[0].text, 'Earlier overlap');
+  assert.ok(normalized[0].end <= normalized[1].start);
+  assert.ok(normalized[1].start < normalized[2].start);
+  assert.ok(normalized[1].end <= normalized[2].start);
+  for (const cue of normalized) {
+    for (const w of cue.words) {
+      assert.ok(w.start >= cue.start - 1e-9, `word "${w.word}" start ${w.start} < cue.start ${cue.start}`);
+      assert.ok(w.end <= cue.end + 1e-9, `word "${w.word}" end ${w.end} > cue.end ${cue.end}`);
+      assert.ok(w.end > w.start, `word "${w.word}" non-positive duration`);
+    }
+  }
+});
+
+test('mergeChunkResults rescues left-edge straddling segments and keeps in-window inline words', () => {
+  const merged = mergeChunkResults([
+    {
+      index: 0,
+      pos: 0,
+      cutoff: 0,
+      nextCutoff: 59.5,
+      segments: [
+        {
+          start: 59.0,
+          end: 60.8,
+          text: 'Left inline right inline',
+          words: [
+            { word: 'Left', start: 59.0, end: 59.2 },
+            { word: 'inline', start: 59.25, end: 59.45 },
+            { word: 'right', start: 59.7, end: 60.1 },
+            { word: 'inline', start: 60.2, end: 60.8 }
+          ]
+        }
+      ],
+      words: []
+    },
+    {
+      index: 1,
+      pos: 59.0,
+      cutoff: 59.5,
+      nextCutoff: 119.5,
+      segments: [
+        {
+          start: 0.7,
+          end: 1.8,
+          text: 'right inline',
+          words: [
+            { word: 'right', start: 0.7, end: 1.1 },
+            { word: 'inline', start: 1.2, end: 1.8 }
+          ]
+        }
+      ],
+      words: []
+    },
+    {
+      index: 2,
+      pos: 119.0,
+      cutoff: 119.5,
+      nextCutoff: 180.0,
+      segments: [
+        // absMid = 119.45 < 119.5, straddles 119.5 (119.1..119.8) and chunk1 had nothing covering it
+        { start: 0.1, end: 0.8, text: 'Straddling left edge' }
+      ],
+      words: []
+    }
+  ]);
+
+  const texts = merged.allSegments.map((s) => s.text);
+  assert.ok(texts.includes('Left inline'), 'expected pre-cutoff inline words to be preserved');
+  assert.ok(texts.includes('Straddling left edge'), 'expected straddling left-edge flat segment to be rescued');
+  assert.ok(texts.includes('right inline'), 'expected post-cutoff inline words to be kept');
 });

@@ -65,6 +65,7 @@
     let wordSpans = [];
     let secondaryWordSpans = [];
     let currentCueIdx = -2;
+    let lastRenderedCueKey = '';
     let lastValidCue = null;
     let currentOrigLine = '';
     let currentSecondaryCue = null;
@@ -98,6 +99,7 @@
       const nextWordMode = wordModeSelect.value || 'full';
       if (nextWordMode !== cachedWordMode) {
         currentCueIdx = -2;
+        lastRenderedCueKey = '';
       }
       cachedWordMode = nextWordMode;
     };
@@ -341,21 +343,26 @@
       }
     }
 
+    function makeCueKey(cue) {
+      if (!cue) return '';
+      return `${Number(cue.start).toFixed(3)}_${Number(cue.end).toFixed(3)}_${cue.text || ''}`;
+    }
+
     function updateSubtitleFrame() {
       const cues = getCues();
       if (!playerActive || !cues.length) return;
 
-      if (cues !== lastCuesRef || cues.length !== lastCuesLen) {
+      const cuesUpdated = cues !== lastCuesRef || cues.length !== lastCuesLen;
+      if (cuesUpdated) {
         lastCuesRef = cues;
         lastCuesLen = cues.length;
-        currentCueIdx = -2;
       }
 
       const t = videoEl.currentTime;
       const offsetSec = cachedOffsetSec;
       const holdSec = cachedHoldSec;
 
-      const idx = subtitlesMod.findActiveCueIndex(cues, t, offsetSec, holdSec, currentCueIdx);
+      const idx = subtitlesMod.findActiveCueIndex(cues, t, offsetSec, holdSec, cuesUpdated ? -1 : currentCueIdx);
       if (idx >= 0 && cues[idx]) lastValidCue = cues[idx];
 
       let origCue = null;
@@ -373,13 +380,17 @@
 
       const origKey = origCue ? `${origCue.start}_${origCue.text || ''}` : '';
       const mode = cachedWordMode;
-      const prevCueIdx = currentCueIdx;
-      const cueChanged = idx !== currentCueIdx || origKey !== currentOrigLine;
+      const nextCueKey = idx >= 0 ? makeCueKey(cues[idx]) : '';
+      const mainCueChanged = nextCueKey !== lastRenderedCueKey;
+      const cueChanged = mainCueChanged || origKey !== currentOrigLine;
       if (cueChanged) {
-        const mainCueSame = idx >= 0 && idx === prevCueIdx;
+        const mainCueSame = idx >= 0 && !mainCueChanged;
         currentCueIdx = idx;
+        lastRenderedCueKey = nextCueKey;
         currentOrigLine = origKey;
         rebuildCueDOM(idx >= 0 ? cues[idx] : null, origCue, mainCueSame);
+      } else {
+        currentCueIdx = idx;
       }
       if (idx < 0) return;
 
@@ -1111,6 +1122,7 @@
       }
 
       currentCueIdx = -2;
+      lastRenderedCueKey = '';
       wordSpans = [];
       secondaryWordSpans = [];
       currentOrigLine = '';
@@ -1192,6 +1204,7 @@
       wordSpans = [];
       secondaryWordSpans = [];
       currentCueIdx = -2;
+      lastRenderedCueKey = '';
       lastValidCue = null;
       currentOrigLine = '';
       currentSecondaryCue = null;
@@ -1650,6 +1663,7 @@
         wordSpans = [];
         secondaryWordSpans = [];
         currentCueIdx = -2;
+        lastRenderedCueKey = '';
         lastCuesRef = null;
         lastCuesLen = -1;
         lastValidCue = null;
@@ -1671,6 +1685,7 @@
       },
       resetCueCursor() {
         currentCueIdx = -2;
+        lastRenderedCueKey = '';
       }
     };
   }

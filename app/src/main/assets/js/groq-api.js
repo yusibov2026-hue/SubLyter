@@ -387,38 +387,42 @@
         })
       : rawWords;
 
+    const groupWordsIntoSegments = (wordsList) => {
+      const grouped = [];
+      let cur = [];
+      const flushWordGroup = () => {
+        if (!cur.length) return;
+        const start = Number(cur[0].start) || 0;
+        const end = Math.max(Number(cur[cur.length - 1].end) || start + 0.1, start + 0.05);
+        const text = cur.map((w) => String(w.word || '').trim()).filter(Boolean).join(' ').trim();
+        if (text) grouped.push({ start, end, text });
+        cur = [];
+      };
+      for (let i = 0; i < wordsList.length; i++) {
+        const w = wordsList[i];
+        const wText = String((w && w.word) || '').trim();
+        const ws = Number(w && w.start);
+        const we = Number(w && w.end);
+        if (!wText || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
+        cur.push({ word: wText, start: ws, end: Math.max(we, ws + 0.04) });
+        if (i === wordsList.length - 1) {
+          flushWordGroup();
+          break;
+        }
+        const next = wordsList[i + 1];
+        const nextStart = Number(next && next.start);
+        const pause = Number.isFinite(nextStart) ? (nextStart - we) : 0;
+        const strongPunct = /[.!?…]$/.test(wText) && cur.length >= 5;
+        if (pause >= 0.8 || strongPunct || cur.length >= 14) {
+          flushWordGroup();
+        }
+      }
+      return grouped.filter((s) => !filterFn(s, filterEnabled));
+    };
+
     if (!rawSegs.length) {
       if (filteredWords.length > 0) {
-        const grouped = [];
-        let cur = [];
-        const flushWordGroup = () => {
-          if (!cur.length) return;
-          const start = Number(cur[0].start) || 0;
-          const end = Math.max(Number(cur[cur.length - 1].end) || start + 0.1, start + 0.05);
-          const text = cur.map((w) => String(w.word || '').trim()).filter(Boolean).join(' ').trim();
-          if (text) grouped.push({ start, end, text });
-          cur = [];
-        };
-        for (let i = 0; i < filteredWords.length; i++) {
-          const w = filteredWords[i];
-          const wText = String((w && w.word) || '').trim();
-          const ws = Number(w && w.start);
-          const we = Number(w && w.end);
-          if (!wText || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
-          cur.push({ word: wText, start: ws, end: Math.max(we, ws + 0.04) });
-          if (i === filteredWords.length - 1) {
-            flushWordGroup();
-            break;
-          }
-          const next = filteredWords[i + 1];
-          const nextStart = Number(next && next.start);
-          const pause = Number.isFinite(nextStart) ? (nextStart - we) : 0;
-          const strongPunct = /[.!?…]$/.test(wText) && cur.length >= 5;
-          if (pause >= 0.8 || strongPunct || cur.length >= 14) {
-            flushWordGroup();
-          }
-        }
-        validSegments = grouped.filter((s) => !filterFn(s, filterEnabled));
+        validSegments = groupWordsIntoSegments(filteredWords);
       } else {
         const fallbackText = String(data.text || '').trim();
         if (fallbackText && !filterFn({ text: fallbackText }, filterEnabled)) {
@@ -427,6 +431,27 @@
             end: Math.max(0.5, Number(data.duration) || 5),
             text: fallbackText
           }];
+        }
+      }
+    } else if (filteredWords.length > 0) {
+      const inSegMargin = (mid, seg, margin) => {
+        const s = Number(seg && seg.start);
+        const e = Number(seg && seg.end);
+        return Number.isFinite(s) && Number.isFinite(e) && mid >= s - margin && mid <= e + margin;
+      };
+      const uncoveredWords = filteredWords.filter((w) => {
+        const ws = Number(w && w.start);
+        const we = Number(w && w.end);
+        if (!String((w && w.word) || '').trim() || !Number.isFinite(ws) || !Number.isFinite(we)) return false;
+        const mid = (ws + we) * 0.5;
+        return !validSegments.some((vs) => inSegMargin(mid, vs, 0.15)) &&
+          !rejectedSegments.some((rs) => inSegMargin(mid, rs, 0.15));
+      });
+      if (uncoveredWords.length > 0) {
+        const recovered = groupWordsIntoSegments(uncoveredWords);
+        if (recovered.length > 0) {
+          validSegments = validSegments.concat(recovered);
+          validSegments.sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0));
         }
       }
     }

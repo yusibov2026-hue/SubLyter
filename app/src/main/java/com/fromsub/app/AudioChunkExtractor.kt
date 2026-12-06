@@ -489,6 +489,8 @@ class AudioChunkExtractor(
                             emittedCount.incrementAndGet()
                             val jsonStr = chunkJson.toString()
                             postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($jsonStr, false); }")
+                        } else if (!isLastWin && isSessionActive(sessionId)) {
+                            fatalError.compareAndSet(null, "Missing decoded audio window #$winIdx")
                         }
                     } catch (t: Throwable) {
                         fatalError.compareAndSet(null, t.message ?: "Parallel audio decode failed")
@@ -564,6 +566,16 @@ class AudioChunkExtractor(
             val skipUntilSec = if (winIndex == 0) winNomStartSec else (winNomStartSec - overlapSec).coerceAtLeast(baseStartFloorSec)
             if (skipUntilSec > 0.0) {
                 extractor.seekTo((skipUntilSec * 1_000_000.0).toLong(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val landedUs = extractor.sampleTime
+                if (landedUs < 0L || (landedUs.toDouble() / 1_000_000.0) > winNomStartSec) {
+                    extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    val targetUs = ((skipUntilSec - 0.5).coerceAtLeast(0.0) * 1_000_000.0).toLong()
+                    while (isSessionActive(sessionId)) {
+                        val sUs = extractor.sampleTime
+                        if (sUs < 0L || sUs >= targetUs) break
+                        if (!extractor.advance()) break
+                    }
+                }
             }
             val firstSampleUs = extractor.sampleTime
             if (firstSampleUs < 0L && winIndex > 0) return null

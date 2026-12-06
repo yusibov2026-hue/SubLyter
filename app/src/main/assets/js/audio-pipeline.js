@@ -117,18 +117,22 @@
         }
         nextLiveOrigChunk = Math.max(nextLiveOrigChunk, highestChunkIdx + 1);
       }
-      if (changed) onLiveOriginalCues(liveOriginalCues.slice());
+      if (changed) {
+        const normalizedOrig = typeof subtitlesMod.normalizeCueSequence === 'function'
+          ? subtitlesMod.normalizeCueSequence(subtitlesMod.cloneCues(liveOriginalCues))
+          : liveOriginalCues.slice();
+        onLiveOriginalCues(normalizedOrig);
+      }
     }
 
     function sliceChunkToCues(chunkItem) {
       const cSegs = [];
       const cWords = [];
+      const flatIntervals = [];
       (chunkItem.segments || []).forEach((seg) => {
         const absMid = (seg.start + seg.end) / 2 + chunkItem.pos;
-        if (absMid < chunkItem.cutoff || absMid >= chunkItem.nextCutoff) return;
-        const sObj = { start: seg.start + chunkItem.pos, end: seg.end + chunkItem.pos, text: seg.text };
-        if (typeof seg.speaker === 'number') sObj.speaker = seg.speaker;
-        if (Array.isArray(seg.words) && seg.words.length) {
+        const hasInline = Array.isArray(seg.words) && seg.words.length > 0;
+        if (hasInline) {
           const shiftedWords = [];
           seg.words.forEach((w) => {
             const wMid = (w.start + w.end) / 2 + chunkItem.pos;
@@ -138,17 +142,28 @@
             shiftedWords.push(wObj);
           });
           if (shiftedWords.length) {
-            sObj.words = shiftedWords;
-            sObj.start = shiftedWords[0].start;
-            sObj.end = Math.max(shiftedWords[shiftedWords.length - 1].end, sObj.start + 0.05);
-            sObj.text = shiftedWords.map((x) => x.word).join(' ').trim();
+            const sObj = {
+              start: shiftedWords[0].start,
+              end: Math.max(shiftedWords[shiftedWords.length - 1].end, shiftedWords[0].start + 0.05),
+              text: shiftedWords.map((x) => x.word).join(' ').trim(),
+              words: shiftedWords
+            };
+            if (typeof seg.speaker === 'number') sObj.speaker = seg.speaker;
+            cSegs.push(sObj);
           }
+          return;
         }
+        if (absMid < chunkItem.cutoff || absMid >= chunkItem.nextCutoff) return;
+        const sObj = { start: seg.start + chunkItem.pos, end: seg.end + chunkItem.pos, text: seg.text };
+        if (typeof seg.speaker === 'number') sObj.speaker = seg.speaker;
+        flatIntervals.push({ start: sObj.start - 0.1, end: sObj.end + 0.1 });
         cSegs.push(sObj);
       });
       (chunkItem.words || []).forEach((w) => {
         const absMid = (w.start + w.end) / 2 + chunkItem.pos;
-        if (absMid < chunkItem.cutoff || absMid >= chunkItem.nextCutoff) return;
+        const inCut = absMid >= chunkItem.cutoff && absMid < chunkItem.nextCutoff;
+        const inKeptSeg = !inCut && flatIntervals.some((iv) => absMid >= iv.start && absMid <= iv.end);
+        if (!inCut && !inKeptSeg) return;
         const wObj = { word: w.word, start: w.start + chunkItem.pos, end: w.end + chunkItem.pos };
         if (typeof w.speaker === 'number') wObj.speaker = w.speaker;
         cWords.push(wObj);
@@ -176,7 +191,10 @@
       }
       if (liveCues.length === lastLivePublishedCount) return;
       lastLivePublishedCount = liveCues.length;
-      setCues(liveCues.slice());
+      const published = typeof subtitlesMod.normalizeCueSequence === 'function'
+        ? subtitlesMod.normalizeCueSequence(subtitlesMod.cloneCues(liveCues))
+        : liveCues.slice();
+      setCues(published);
       const isFirstStart = !livePlayerStarted;
       livePlayerStarted = true;
       onLivePublish(file, isFirstStart);
@@ -1040,26 +1058,47 @@
           setCues(subtitlesMod.cloneCues(latestCached.translations[targetLang]));
         } else if (pipelineTranslatedCuesMap.size > 0) {
           const expectedCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
-          const streamedCues = [];
+          let streamedCues = [];
           const sortedKeys = Array.from(pipelineTranslatedCuesMap.keys()).sort((a, b) => a - b);
           for (const k of sortedKeys) {
             const chCues = pipelineTranslatedCuesMap.get(k);
             if (chCues && chCues.length) streamedCues.push(...chCues);
           }
-          streamedCues.sort((a, b) => a.start - b.start);
-          for (let i = 0; i < streamedCues.length - 1; i++) {
-            if (streamedCues[i].end > streamedCues[i + 1].start) {
-              streamedCues[i].end = Math.max(streamedCues[i].start + 0.03, streamedCues[i + 1].start - 0.001);
-            }
-          }
+          streamedCues = typeof subtitlesMod.normalizeCueSequence === 'function'
+            ? subtitlesMod.normalizeCueSequence(streamedCues)
+            : streamedCues.sort((a, b) => a.start - b.start);
           const allStreamChunksTranslated = chunkIndicesWithSpeech.size > 0
             ? Array.from(chunkIndicesWithSpeech).every((idx) => pipelineTranslatedCuesMap.has(idx))
             : sortedKeys.length > 0;
           pipelineTranslatedCuesMap.clear();
           const translateConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
-          if (streamedCues.length > 0 && allStreamChunksTranslated && streamedCues.length >= Math.max(1, Math.floor(expectedCues.length * 0.9))) {
-            setCues(streamedCues);
-            latestCached.translations[targetLang] = subtitlesMod.cloneCues(streamedCues);
+          if (streamedCues.length > 0 && allStreamChunksTranslated) {
+            const missingCues = expectedCues.filter((ec) => {
+              const minOv = Math.min(0.15, Math.max(0.03, (ec.end - ec.start) * 0.3));
+              return !streamedCues.some((sc) => (Math.min(ec.end, sc.end) - Math.max(ec.start, sc.start)) > minOv);
+            });
+            if (missingCues.length === 0) {
+              setCues(streamedCues);
+              latestCached.translations[targetLang] = subtitlesMod.cloneCues(streamedCues);
+            } else if (missingCues.length <= Math.max(12, Math.ceil(expectedCues.length * 0.15))) {
+              const failedMissing = await groqMod.translateCuesDirect(missingCues, [], targetLang, signal, groqCtx);
+              if (failedMissing > 0) translationWarn = t('status.untranslatedWarn', { n: failedMissing });
+              const combined = streamedCues.concat(missingCues);
+              streamedCues = typeof subtitlesMod.normalizeCueSequence === 'function'
+                ? subtitlesMod.normalizeCueSequence(combined)
+                : combined.sort((a, b) => a.start - b.start);
+              setCues(streamedCues);
+              if (failedMissing < missingCues.length) {
+                latestCached.translations[targetLang] = subtitlesMod.cloneCues(streamedCues);
+              }
+            } else {
+              const failed = await groqMod.translateSegments(expectedCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
+              if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });
+              if (failed < expectedCues.length) {
+                latestCached.translations[targetLang] = subtitlesMod.cloneCues(expectedCues);
+              }
+              setCues(expectedCues);
+            }
           } else {
             const failed = await groqMod.translateSegments(expectedCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
             if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });

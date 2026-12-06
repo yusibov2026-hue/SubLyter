@@ -315,6 +315,33 @@ test('sendToGroq falls back to words/text when segments empty and filters words 
     });
     assert.equal(resFiltered.segments.length, 1);
     assert.deepEqual(resFiltered.words.map((w) => w.word), ['Real', 'dialogue']);
+
+    // 4) Uncovered words outside validSegments are recovered while hallucinated words stay excluded
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          segments: [
+            { start: 0.0, end: 1.5, text: 'First phrase' },
+            { start: 10.0, end: 12.0, text: 'Подписывайтесь на канал' }
+          ],
+          words: [
+            { word: 'First', start: 0.1, end: 0.5 },
+            { word: 'phrase', start: 0.6, end: 1.4 },
+            { word: 'Missed', start: 4.0, end: 4.4 },
+            { word: 'speech', start: 4.5, end: 4.9 },
+            { word: 'Подписывайтесь', start: 10.2, end: 11.2 }
+          ]
+        };
+      }
+    });
+    const resRecovered = await sendToGroq(blob, 'r.wav', 'whisper-large-v3-turbo', '', null, {
+      keyPool: pool,
+      chunkPeak: 5000
+    });
+    assert.deepEqual(resRecovered.segments.map((s) => s.text), ['First phrase', 'Missed speech']);
+    assert.deepEqual(resRecovered.words.map((w) => w.word), ['First', 'phrase', 'Missed', 'speech']);
   } finally {
     globalThis.fetch = originalFetch;
   }

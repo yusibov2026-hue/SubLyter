@@ -384,34 +384,60 @@
     });
 
     result = smartSplitLongCues(result, 14, smartSplitEnabled);
-    result.sort((a, b) => a.start - b.start);
+    return normalizeCueSequence(result);
+  }
 
-    for (let i = 0; i < result.length - 1; i++) {
-      if (result[i + 1].start < result[i].start + 0.04 && result[i + 1].end > result[i].start + 0.08) {
-        result[i + 1].start = result[i].start + 0.04;
-        const nextWs = result[i + 1].words;
+  function normalizeCueSequence(cueList) {
+    if (!Array.isArray(cueList) || !cueList.length) return [];
+    const list = [];
+    for (let i = 0; i < cueList.length; i++) {
+      const c = cueList[i];
+      if (!c) continue;
+      const text = String(c.text || '').trim();
+      if (!text) continue;
+      const start = Math.max(0, Number(c.start) || 0);
+      const end = Math.max(start + 0.03, Number(c.end) || start + 0.1);
+      c.start = start;
+      c.end = end;
+      c.text = text;
+      if (!Array.isArray(c.words) || !c.words.length) {
+        distributeWords(c);
+      }
+      if (Array.isArray(c.words) && c.words.length) {
+        list.push(c);
+      }
+    }
+    list.sort((a, b) => a.start - b.start);
+
+    for (let i = 0; i < list.length - 1; i++) {
+      if (list[i + 1].start < list[i].start + 0.04 && list[i + 1].end > list[i].start + 0.08) {
+        list[i + 1].start = list[i].start + 0.04;
+        const nextWs = list[i + 1].words;
         if (nextWs && nextWs.length) {
           for (let wi = 0; wi < nextWs.length; wi++) {
-            if (nextWs[wi].start < result[i + 1].start) nextWs[wi].start = result[i + 1].start;
+            if (nextWs[wi].start < list[i + 1].start) nextWs[wi].start = list[i + 1].start;
             if (nextWs[wi].end <= nextWs[wi].start) {
-              nextWs[wi].end = Math.min(result[i + 1].end, nextWs[wi].start + 0.03);
+              nextWs[wi].end = Math.min(list[i + 1].end, nextWs[wi].start + 0.03);
             }
           }
         }
       }
-      if (result[i].end > result[i + 1].start) {
-        result[i].end = Math.max(result[i].start + 0.03, result[i + 1].start - 0.001);
-        const ws = result[i].words;
+      if (list[i].end > list[i + 1].start) {
+        list[i].end = Math.max(list[i].start + 0.03, list[i + 1].start - 0.001);
+        const ws = list[i].words;
         if (ws && ws.length) {
           for (let wi = 0; wi < ws.length; wi++) {
-            if (ws[wi].start > result[i].end) ws[wi].start = Math.max(result[i].start, result[i].end - 0.02);
-            if (ws[wi].end > result[i].end) ws[wi].end = result[i].end;
+            if (ws[wi].start > list[i].end) ws[wi].start = Math.max(list[i].start, list[i].end - 0.02);
+            if (ws[wi].end > list[i].end) ws[wi].end = list[i].end;
+            if (ws[wi].end <= ws[wi].start) {
+              ws[wi].end = Math.min(list[i].end, ws[wi].start + 0.02);
+            }
           }
         }
       }
     }
 
-    return result.filter((c) => c.text && c.words.length);
+    return list;
   }
 
   function getCueWindow(cues, i, offsetSec, holdSec) {
@@ -514,17 +540,40 @@
         const segStart = seg.start + cPos;
         const segEnd = seg.end + cPos;
         const absMid = (seg.start + seg.end) / 2 + cPos;
+        const hasInline = Array.isArray(seg.words) && seg.words.length > 0;
+        if (hasInline) {
+          const shiftedWords = [];
+          seg.words.forEach((w) => {
+            const wMid = (w.start + w.end) / 2 + cPos;
+            if (wMid < cCutoff || wMid >= cNextCutoff) return;
+            const wObj = { word: w.word, start: w.start + cPos, end: w.end + cPos };
+            if (typeof w.speaker === 'number') wObj.speaker = w.speaker;
+            shiftedWords.push(wObj);
+          });
+          if (shiftedWords.length) {
+            const outSeg = {
+              start: shiftedWords[0].start,
+              end: Math.max(shiftedWords[shiftedWords.length - 1].end, shiftedWords[0].start + 0.05),
+              text: shiftedWords.map((x) => x.word).join(' ').trim(),
+              words: shiftedWords
+            };
+            if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
+            allSegments.push(outSeg);
+          }
+          return;
+        }
         if (absMid < cCutoff || absMid >= cNextCutoff) {
-          const hasInline = Array.isArray(seg.words) && seg.words.length > 0;
-          if (
-            !hasInline &&
-            idx < orderedItems.length - 1 &&
+          const isRightSeam = idx < orderedItems.length - 1 &&
             isFinite(cNextCutoff) &&
             absMid >= cNextCutoff &&
             segStart < cNextCutoff + 1.5 &&
-            segEnd > cNextCutoff - 1.5 &&
-            String(seg.text || '').trim()
-          ) {
+            segEnd > cNextCutoff - 1.5;
+          const isLeftSeam = idx > 0 &&
+            isFinite(cCutoff) &&
+            absMid < cCutoff &&
+            segStart < cCutoff &&
+            segEnd > cCutoff;
+          if ((isRightSeam || isLeftSeam) && String(seg.text || '').trim()) {
             const cand = { start: segStart, end: Math.max(segEnd, segStart + 0.1), text: seg.text };
             if (typeof seg.speaker === 'number') cand.speaker = seg.speaker;
             boundaryCandidates.push(cand);
@@ -537,22 +586,6 @@
           text: seg.text
         };
         if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
-        if (Array.isArray(seg.words) && seg.words.length) {
-          const shiftedWords = [];
-          seg.words.forEach((w) => {
-            const wMid = (w.start + w.end) / 2 + cPos;
-            if (wMid < cCutoff || wMid >= cNextCutoff) return;
-            const wObj = { word: w.word, start: w.start + cPos, end: w.end + cPos };
-            if (typeof w.speaker === 'number') wObj.speaker = w.speaker;
-            shiftedWords.push(wObj);
-          });
-          if (shiftedWords.length) {
-            outSeg.words = shiftedWords;
-            outSeg.start = shiftedWords[0].start;
-            outSeg.end = Math.max(shiftedWords[shiftedWords.length - 1].end, outSeg.start + 0.05);
-            outSeg.text = shiftedWords.map((x) => x.word).join(' ').trim();
-          }
-        }
         allSegments.push(outSeg);
       });
 
@@ -699,6 +732,7 @@
     distributeWords,
     smartSplitLongCues,
     buildCues,
+    normalizeCueSequence,
     findActiveCueIndex,
     findBestDualCue,
     mergeChunkResults,
