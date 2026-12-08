@@ -35,6 +35,7 @@
   max-width: 404px;
   max-height: 88vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
   background: var(--md-surface-container-low);
   color: var(--md-on-surface);
@@ -80,6 +81,16 @@ body[data-m3-mode="light"] #m3DonateModal {
     opacity 0.26s cubic-bezier(0.2, 0, 0, 1),
     transform 0.40s cubic-bezier(0.22, 1.1, 0.36, 1),
     visibility 0s linear 0s;
+}
+#m3ReviewModal.show {
+  transform: translate3d(-50%, calc(-50% - var(--ime-inset, 0px) * 0.5), 0) scale(1);
+  max-height: calc(100vh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 24px);
+}
+body.ime-open #m3ReviewModal.show {
+  transition: opacity 0.18s ease, transform 0.06s linear;
+}
+body.ime-animating #m3ReviewModal.show {
+  transition: none !important;
 }
 
 .m3-review-prompt-hero {

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram pieprasa pieteikšanos vai ir bloķējis anonīmu piekļuvi šim video.",
-  "source.noDirectVideo": "Šai saitei netika atrasta tīra tiešā video straume."
+  "source.noDirectVideo": "Šai saitei netika atrasta tīra tiešā video straume.",
+  "source.instagramLoginBtn": "Pieteikties Instagram",
+  "source.torrentEngineMissing": "Magnet/torrent saitei nav atrasts aktīvs TorrServer (127.0.0.1:8090). Palaidiet TorrServer vai ielīmējiet tiešu/Debrid URL.",
+  "source.playbackError": "Atskaņošanas kļūda: straume nav pieejama vai kodeks netiek atbalstīts."
 }

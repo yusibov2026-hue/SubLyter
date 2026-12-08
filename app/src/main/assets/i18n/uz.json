@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram tizimga kirishni talab qiladi yoki bu videoga anonim kirishni blokladi.",
-  "source.noDirectVideo": "Ushbu havola uchun toza to‘g‘ridan-to‘g‘ri video oqimi topilmadi."
+  "source.noDirectVideo": "Ushbu havola uchun toza to‘g‘ridan-to‘g‘ri video oqimi topilmadi.",
+  "source.instagramLoginBtn": "Instagram-ga kirish",
+  "source.torrentEngineMissing": "Magnet/torrent havolasi uchun faol TorrServer (127.0.0.1:8090) topilmadi. TorrServer-ni ishga tushiring yoki toʻgʻridan-toʻgʻri/Debrid havolasini joylashtiring.",
+  "source.playbackError": "Ijro xatosi: oqim mavjud emas yoki kodek qoʻllab-quvvatlanmaydi."
 }

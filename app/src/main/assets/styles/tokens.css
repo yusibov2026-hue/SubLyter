@@ -55,7 +55,7 @@ body {
   -webkit-font-smoothing: antialiased;
   background: transparent;
   color: #f1f5f9;
-  padding: calc(29px + var(--status-bar-inset, 0px)) 14px calc(28px + var(--nav-bar-inset, 0px));
+  padding: calc(29px + var(--status-bar-inset, 0px)) 14px calc(28px + var(--nav-bar-inset, 0px) + var(--ime-inset, 0px));
   max-width: 640px;
   margin: auto;
   min-height: 100vh;

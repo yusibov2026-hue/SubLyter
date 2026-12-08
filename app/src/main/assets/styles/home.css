@@ -85,6 +85,7 @@
   max-width: 420px;
   max-height: 78vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--md-surface-container-low);
   color: var(--md-on-surface);
   border-radius: 28px;
@@ -104,8 +105,14 @@
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
-  transform: translate3d(-50%, 0, 0) scale(1);
-  transition: opacity 0.24s cubic-bezier(0.2, 0, 0, 1), transform 0.36s cubic-bezier(0.22, 1.08, 0.36, 1), visibility 0s linear 0s;
+  transform: translate3d(-50%, calc(var(--ime-inset, 0px) * -1), 0) scale(1);
+  transition: opacity 0.24s cubic-bezier(0.2, 0, 0, 1), transform 0.32s cubic-bezier(0.22, 1.06, 0.36, 1), visibility 0s linear 0s;
+}
+body.ime-open #mediaSourceSheet.show {
+  transition: opacity 0.18s ease, transform 0.06s linear;
+}
+body.ime-animating #mediaSourceSheet.show {
+  transition: none !important;
 }
 
 .m3-source-options {
@@ -269,6 +276,24 @@
 }
 .m3-source-link-status:empty {
   display: none;
+}
+.m3-source-ig-login-btn {
+  margin-top: 2px;
+  width: 100%;
+  min-height: 40px;
+  border: none;
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.14s ease;
+}
+.m3-source-ig-login-btn:active {
+  transform: scale(0.97);
 }
 
 body[data-m3-mode="light"] #hubPanelVideo .file-box.home-drop {

@@ -28,15 +28,21 @@
     aac: 'audio/aac'
   };
 
+  let ytApiPromise = null;
+
   function extractUrlFromText(raw) {
     const text = String(raw || '').trim();
     if (!text) return '';
+    const mag = text.match(/magnet:\?[^\s<>"']+/i);
+    if (mag) {
+      return mag[0].replace(/[.,;)\]]+$/, '');
+    }
     const abs = text.match(/https?:\/\/[^\s<>"'\])]+/i);
     if (abs) {
       return abs[0].replace(/[.,;)\]]+$/, '');
     }
     const bare = text.match(
-      /(?:(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|tiktok\.com|instagram\.com|instagr\.am)\/[^\s<>"']+)/i
+      /(?:(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|tiktok\.com|instagram\.com|instagr\.am|x\.com|twitter\.com|dailymotion\.com|dai\.ly|streamable\.com|coub\.com|reddit\.com|redd\.it|vk\.com|vkvideo\.ru|rutube\.ru|torrentio\.strem\.fun)\/[^\s<>"']+)/i
     );
     if (bare) {
       return 'https://' + bare[0].replace(/[.,;)\]]+$/, '');
@@ -127,6 +133,21 @@
   function classifyMediaUrl(rawInput) {
     const url = extractUrlFromText(rawInput);
     if (!url) return { ok: false, error: 'invalid_url' };
+
+    const ytId = extractYouTubeId(url);
+    if (ytId) {
+      const isPortrait = /\/shorts\//i.test(url);
+      return {
+        ok: true,
+        kind: 'youtube',
+        youtubeId: ytId,
+        originalUrl: url,
+        title: 'YouTube Video',
+        width: isPortrait ? 720 : 1280,
+        height: isPortrait ? 1280 : 720,
+        isPortrait
+      };
+    }
 
     const directMime = guessMimeFromUrl(url);
     if (directMime) {
@@ -242,6 +263,46 @@
     return { segments, words: [] };
   }
 
+  function loadYouTubeIframeApi(timeoutMs = 12000) {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return Promise.reject(new Error('No DOM environment'));
+    }
+    if (window.YT && typeof window.YT.Player === 'function') {
+      return Promise.resolve(window.YT);
+    }
+    if (ytApiPromise) return ytApiPromise;
+
+    ytApiPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        ytApiPromise = null;
+        reject(new Error('YouTube IFrame API load timeout'));
+      }, timeoutMs);
+
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        clearTimeout(timer);
+        if (typeof prevReady === 'function') {
+          try { prevReady(); } catch (_) {}
+        }
+        resolve(window.YT);
+      };
+
+      const existing = document.querySelector('script[src*="youtube.com/iframe_api"]');
+      if (!existing) {
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.async = true;
+        s.onerror = () => {
+          clearTimeout(timer);
+          ytApiPromise = null;
+          reject(new Error('Failed to load YouTube IFrame API'));
+        };
+        document.head.appendChild(s);
+      }
+    });
+    return ytApiPromise;
+  }
+
   return {
     extractUrlFromText,
     extractYouTubeId,
@@ -251,6 +312,7 @@
     isDirectMediaUrl,
     classifyMediaUrl,
     parseYouTubeJson3Captions,
-    parseYouTubeXmlCaptions
+    parseYouTubeXmlCaptions,
+    loadYouTubeIframeApi
   };
 });

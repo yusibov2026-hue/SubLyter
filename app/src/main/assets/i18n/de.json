@@ -379,5 +379,8 @@
   "source.resolving": "Videolink wird geprüft...",
   "source.resolveFailed": "Dieser Link konnte nicht geöffnet werden.",
   "source.instagramBlocked": "Instagram erfordert eine Anmeldung oder blockiert den anonymen Zugriff auf dieses Video.",
-  "source.noDirectVideo": "Für diesen Link wurde kein direkter, sauberer Videostream gefunden."
+  "source.noDirectVideo": "Für diesen Link wurde kein direkter, sauberer Videostream gefunden.",
+  "source.instagramLoginBtn": "Bei Instagram anmelden",
+  "source.torrentEngineMissing": "Kein aktiver TorrServer (127.0.0.1:8090) für Magnet-/Torrent-Link gefunden. Starte TorrServer oder füge eine direkte/Debrid-URL ein.",
+  "source.playbackError": "Wiedergabefehler: Stream nicht verfügbar oder Codec nicht unterstützt."
 }

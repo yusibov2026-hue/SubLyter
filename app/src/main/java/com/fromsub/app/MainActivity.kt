@@ -3,6 +3,7 @@ package com.fromsub.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -16,11 +17,14 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -30,6 +34,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -46,7 +52,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,6 +81,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.webkit.WebViewAssetLoader
@@ -171,6 +179,121 @@ class MainActivity : ComponentActivity() {
 
     private var immersiveFullscreen = false
     private var currentSurfaceColor: Int = 0xFF161922.toInt()
+    private var lastImeInsetDp: Int = -1
+
+    private fun dispatchImeInsets(insets: WindowInsetsCompat) {
+        val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val dp = ((imeBottom - navBottom).coerceAtLeast(0) / density + 0.5f).toInt()
+        if (dp == lastImeInsetDp) return
+        lastImeInsetDp = dp
+        val isOpen = dp > 40
+        webViewRef?.evaluateJavascript(
+            "document.documentElement.style.setProperty('--ime-inset','${dp}px');" +
+                "document.body.classList.toggle('ime-open',$isOpen);" +
+                "if(window.__onImeInsetChange)window.__onImeInsetChange(${dp},$isOpen);",
+            null
+        )
+    }
+
+    fun performHaptic(kind: String) {
+        runOnUiThread {
+            val code = when (kind) {
+                "click" -> HapticFeedbackConstants.CONTEXT_CLICK
+                "confirm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+                "reject" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+                else -> HapticFeedbackConstants.CLOCK_TICK
+            }
+            window.decorView.performHapticFeedback(code)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun openInstagramLoginDialog() {
+        runOnUiThread {
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            var loginWv: WebView? = null
+            var settled = false
+            val dialog = Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar)
+
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(0xFF11131A.toInt())
+            }
+            val bar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundColor(0xFF1A1E29.toInt())
+                val padH = (16 * resources.displayMetrics.density).toInt()
+                val padV = (12 * resources.displayMetrics.density).toInt()
+                setPadding(padH, padV, padH, padV)
+            }
+            val titleView = TextView(this).apply {
+                text = "Instagram"
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val closeBtn = TextView(this).apply {
+                text = "✕"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                val pad = (8 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad / 2, pad, pad / 2)
+                setOnClickListener { dialog.dismiss() }
+            }
+            bar.addView(titleView)
+            bar.addView(closeBtn)
+
+            val wv = WebView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    databaseEnabled = true
+                }
+                cm.setAcceptThirdPartyCookies(this, true)
+                webViewClient = object : WebViewClient() {
+                    private fun checkLoggedIn(currentUrl: String?) {
+                        if (settled) return
+                        val cookies = cm.getCookie("https://www.instagram.com") ?: ""
+                        val onLogin = currentUrl?.contains("/accounts/login", ignoreCase = true) == true
+                        if (cookies.contains("sessionid=") && !onLogin) {
+                            settled = true
+                            cm.flush()
+                            runOnUiThread {
+                                dialog.dismiss()
+                                webViewRef?.evaluateJavascript(
+                                    "window.__onInstagramLoginSuccess && window.__onInstagramLoginSuccess();",
+                                    null
+                                )
+                            }
+                        }
+                    }
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        checkLoggedIn(url)
+                    }
+                }
+            }
+            loginWv = wv
+            root.addView(bar)
+            root.addView(wv)
+            dialog.setContentView(root)
+            dialog.setOnDismissListener {
+                runCatching {
+                    loginWv?.stopLoading()
+                    loginWv?.destroy()
+                }
+                loginWv = null
+            }
+            dialog.show()
+            wv.loadUrl("https://www.instagram.com/accounts/login/")
+        }
+    }
 
     fun applyImmersiveMode(fullscreen: Boolean) {
         runOnUiThread {
@@ -381,6 +504,36 @@ class MainActivity : ComponentActivity() {
         window.decorView.post {
             runCatching { applyBarIconAppearance(currentSurfaceColor) }
         }
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+            dispatchImeInsets(insets)
+            ViewCompat.onApplyWindowInsets(view, insets)
+        }
+        ViewCompat.setWindowInsetsAnimationCallback(
+            window.decorView,
+            object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onStart(
+                    animation: WindowInsetsAnimationCompat,
+                    bounds: WindowInsetsAnimationCompat.BoundsCompat
+                ): WindowInsetsAnimationCompat.BoundsCompat {
+                    webViewRef?.evaluateJavascript("document.body.classList.add('ime-animating');", null)
+                    return super.onStart(animation, bounds)
+                }
+
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<WindowInsetsAnimationCompat>
+                ): WindowInsetsCompat {
+                    dispatchImeInsets(insets)
+                    return insets
+                }
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    super.onEnd(animation)
+                    webViewRef?.evaluateJavascript("document.body.classList.remove('ime-animating');", null)
+                    ViewCompat.getRootWindowInsets(window.decorView)?.let { dispatchImeInsets(it) }
+                }
+            }
+        )
     }
 
     override fun onPause() {
@@ -468,12 +621,25 @@ class MainActivity : ComponentActivity() {
         } ?: return
 
         val scheme = uri.scheme?.lowercase() ?: ""
+        if (scheme == "magnet") {
+            pendingExternalLink = uri.toString()
+            flushPendingExternalLink()
+            return
+        }
         if (scheme != "content" && scheme != "file" && scheme != "http" && scheme != "https") return
         val isStream = scheme == "http" || scheme == "https"
         if (isStream) {
             val urlStr = uri.toString()
+            val host = uri.host?.lowercase()?.removePrefix("www.") ?: ""
             if (LinkMediaResolver.extractYouTubeVideoId(urlStr) != null ||
-                LinkMediaResolver.extractVimeoVideoId(urlStr) != null
+                LinkMediaResolver.extractVimeoVideoId(urlStr) != null ||
+                LinkMediaResolver.extractInstagramShortcode(urlStr) != null ||
+                urlStr.substringBefore('?').endsWith(".torrent", ignoreCase = true) ||
+                host.endsWith("tiktok.com") || host.endsWith("instagram.com") || host == "instagr.am" ||
+                host == "x.com" || host == "twitter.com" || host.endsWith("dailymotion.com") || host == "dai.ly" ||
+                host.endsWith("streamable.com") || host.endsWith("coub.com") || host.contains("torrentio") ||
+                host.endsWith("reddit.com") || host == "redd.it" || host == "v.redd.it" ||
+                host.endsWith("rutube.ru") || host.endsWith("vk.com") || host.endsWith("vkvideo.ru")
             ) {
                 pendingExternalLink = urlStr
                 flushPendingExternalLink()
@@ -776,7 +942,6 @@ fun HybridVideoApp(
         modifier = Modifier
             .fillMaxSize()
             .background(if (bounds.isFullscreen) ComposeColor(0xFF000000) else ComposeColor(hostSurfaceColor))
-            .imePadding()
     ) {
         val maxW = maxWidth
         val maxH = maxHeight
@@ -832,6 +997,8 @@ fun HybridVideoApp(
                 val nativeBridge = NativeBridge(exoPlayerManager)
 
                 WebView(ctx).apply {
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT

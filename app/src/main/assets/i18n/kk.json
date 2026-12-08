@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram кіруді талап етеді немесе бұл бейнеге анонимді қолжетімділікті шектеді.",
-  "source.noDirectVideo": "Бұл сілтеме бойынша таза тікелей бейне ағыны табылмады."
+  "source.noDirectVideo": "Бұл сілтеме бойынша таза тікелей бейне ағыны табылмады.",
+  "source.instagramLoginBtn": "Instagram-ға кіру",
+  "source.torrentEngineMissing": "Magnet/torrent сілтемесі үшін белсенді TorrServer (127.0.0.1:8090) табылмады. TorrServer-ді іске қосыңыз немесе тікелей/Debrid сілтемесін қойыңыз.",
+  "source.playbackError": "Ойнату қатесі: ағын қолжетімсіз немесе кодек қолдау көрсетпейді."
 }

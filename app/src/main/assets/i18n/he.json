@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram דורש התחברות או חסם גישה אנונימית לסרטון זה.",
-  "source.noDirectVideo": "לא נמצא זרם וידאו ישיר ונקי עבור קישור זה."
+  "source.noDirectVideo": "לא נמצא זרם וידאו ישיר ונקי עבור קישור זה.",
+  "source.instagramLoginBtn": "התחברות ל-Instagram",
+  "source.torrentEngineMissing": "לא נמצא TorrServer פעיל (127.0.0.1:8090) עבור קישור magnet/torrent. הפעל את TorrServer או הדבק קישור ישיר/Debrid.",
+  "source.playbackError": "שגיאת ניגון: הזרם אינו זמין או שהקודק אינו נתמך."
 }

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram изисква вход или е блокирал анонимния достъп до това видео.",
-  "source.noDirectVideo": "Не е намерен чист директен видео поток за тази връзка."
+  "source.noDirectVideo": "Не е намерен чист директен видео поток за тази връзка.",
+  "source.instagramLoginBtn": "Вход в Instagram",
+  "source.torrentEngineMissing": "Не е намерен активен TorrServer (127.0.0.1:8090) за magnet/torrent връзка. Стартирайте TorrServer или поставете директен/Debrid URL.",
+  "source.playbackError": "Грешка при възпроизвеждане: потокът не е наличен или кодекът не се поддържа."
 }

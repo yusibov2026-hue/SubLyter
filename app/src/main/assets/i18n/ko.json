@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram에서 로그인을 요구하거나 이 동영상에 대한 익명 접근을 차단했습니다.",
-  "source.noDirectVideo": "이 링크에서 깔끔한 직접 동영상 스트림을 찾을 수 없습니다."
+  "source.noDirectVideo": "이 링크에서 깔끔한 직접 동영상 스트림을 찾을 수 없습니다.",
+  "source.instagramLoginBtn": "Instagram에 로그인",
+  "source.torrentEngineMissing": "magnet/torrent 링크용 활성 TorrServer(127.0.0.1:8090)를 찾을 수 없습니다. TorrServer를 실행하거나 직접/Debrid URL을 붙여넣으세요.",
+  "source.playbackError": "재생 오류: 스트림을 사용할 수 없거나 지원되지 않는 코덱입니다."
 }

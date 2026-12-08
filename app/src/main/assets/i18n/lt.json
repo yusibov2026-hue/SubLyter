@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram reikalauja prisijungti arba užblokavo anoniminę prieigą prie šio vaizdo įrašo.",
-  "source.noDirectVideo": "Šiai nuorodai nerastas švarus tiesioginis vaizdo srautas."
+  "source.noDirectVideo": "Šiai nuorodai nerastas švarus tiesioginis vaizdo srautas.",
+  "source.instagramLoginBtn": "Prisijungti prie Instagram",
+  "source.torrentEngineMissing": "Magnet/torrent nuorodai nerastas aktyvus TorrServer (127.0.0.1:8090). Paleiskite TorrServer arba įklijuokite tiesioginį/Debrid URL.",
+  "source.playbackError": "Atkūrimo klaida: srautas nepasiekiamas arba kodekas nepalaikomas."
 }

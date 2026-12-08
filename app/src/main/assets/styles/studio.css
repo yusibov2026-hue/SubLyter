@@ -235,6 +235,7 @@ html[dir="rtl"] .m3-hub-panel {
   max-width: 420px;
   max-height: 78vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--md-surface-container-low);
   color: var(--md-on-surface);
   border-radius: 28px;
@@ -1039,6 +1040,7 @@ html[dir="rtl"] .m3-hub-panel {
   max-width: 420px;
   max-height: 78vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--md-surface-container-low);
   color: var(--md-on-surface);
   border-radius: 28px;

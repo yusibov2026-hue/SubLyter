@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram لاگ ان کا تقاضا کرتا ہے یا اس ویڈیو تک گمنام رسائی بلاک کر دی ہے۔",
-  "source.noDirectVideo": "اس لنک کے لیے صاف براہِ راست ویڈیو اسٹریم نہیں ملا۔"
+  "source.noDirectVideo": "اس لنک کے لیے صاف براہِ راست ویڈیو اسٹریم نہیں ملا۔",
+  "source.instagramLoginBtn": "Instagram میں سائن ان کریں",
+  "source.torrentEngineMissing": "magnet/torrent لنک کے لیے کوئی فعال TorrServer (127.0.0.1:8090) نہیں ملا۔ TorrServer شروع کریں یا براہِ راست/Debrid URL چسپاں کریں۔",
+  "source.playbackError": "پلے بیک کی خرابی: اسٹریم دستیاب نہیں یا کوڈیک معاون نہیں ہے۔"
 }

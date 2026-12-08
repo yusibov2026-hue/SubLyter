@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Kinakailangan ng Instagram ang pag-login o hinarang ang anonymous access sa video na ito.",
-  "source.noDirectVideo": "Walang nahanap na malinis na direktang video stream para sa link na ito."
+  "source.noDirectVideo": "Walang nahanap na malinis na direktang video stream para sa link na ito.",
+  "source.instagramLoginBtn": "Mag-sign in sa Instagram",
+  "source.torrentEngineMissing": "Walang aktibong TorrServer (127.0.0.1:8090) na nahanap para sa magnet/torrent link. Simulan ang TorrServer o mag-paste ng direktang/Debrid URL.",
+  "source.playbackError": "Error sa pag-play: hindi available ang stream o hindi suportado ang codec."
 }

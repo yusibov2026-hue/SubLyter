@@ -379,5 +379,8 @@
   "source.resolving": "Перевірка посилання на відео...",
   "source.resolveFailed": "Не вдалося відкрити це посилання.",
   "source.instagramBlocked": "Instagram вимагає вхід або обмежив прямий доступ до цього відео.",
-  "source.noDirectVideo": "Не вдалося отримати прямий потік чистого відео за цим посиланням."
+  "source.noDirectVideo": "Не вдалося отримати прямий потік чистого відео за цим посиланням.",
+  "source.instagramLoginBtn": "Увійти в Instagram",
+  "source.torrentEngineMissing": "Для magnet/torrent-посилання не знайдено активний TorrServer (127.0.0.1:8090). Запустіть TorrServer або вставте пряме/Debrid-посилання.",
+  "source.playbackError": "Помилка відтворення: потік недоступний або кодек не підтримується."
 }

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram requereix iniciar sessió o ha blocat l’accés anònim a aquest vídeo.",
-  "source.noDirectVideo": "No s’ha trobat cap flux de vídeo directe i net per a aquest enllaç."
+  "source.noDirectVideo": "No s’ha trobat cap flux de vídeo directe i net per a aquest enllaç.",
+  "source.instagramLoginBtn": "Inicia sessió a Instagram",
+  "source.torrentEngineMissing": "No s'ha trobat cap TorrServer actiu (127.0.0.1:8090) per a l'enllaç magnet/torrent. Inicia TorrServer o enganxa una URL directa/Debrid.",
+  "source.playbackError": "Error de reproducció: flux no disponible o còdec no compatible."
 }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -253,6 +254,11 @@ class ExoPlayerManager(
                     override fun onTracksChanged(tracks: Tracks) {
                         postJs("if (window.__onNativeAudioTracksUpdated) { window.__onNativeAudioTracksUpdated(); }")
                     }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        val msg = JSONObject.quote(error.message ?: "Playback error")
+                        postJs("if (window.__onNativePlaybackError) window.__onNativePlaybackError($msg);")
+                    }
                 })
             }
     }
@@ -429,7 +435,7 @@ class ExoPlayerManager(
     fun requestResolveMediaUrlAsync(reqId: Int, rawUrl: String) {
         ioExecutor.execute {
             val payload = try {
-                LinkMediaResolver.resolveMediaUrl(rawUrl).toString()
+                LinkMediaResolver.resolveMediaUrl(rawUrl, context).toString()
             } catch (e: Exception) {
                 Log.w(TAG, "requestResolveMediaUrlAsync failed: ${e.message}")
                 JSONObject().put("ok", false).put("error", e.message ?: "resolve_failed").toString()
@@ -1078,6 +1084,9 @@ class ExoPlayerManager(
     fun buildChunkStreamResponse(url: String): WebResourceResponse? = audioChunkExtractor.buildChunkStreamResponse(url)
     fun startNativeAudioExtractionMode(startSec: Double, batchMode: Boolean): Boolean =
         audioChunkExtractor.startExtraction("", startSec, batchMode)
+
+    fun openInstagramLogin() { activity?.openInstagramLoginDialog() }
+    fun performHaptic(kind: String) { activity?.performHaptic(kind) }
 
     fun hasMicPermission(): Boolean = voiceRecorder.hasPermission()
     fun requestMicPermission() { activity?.requestNativeMicPermission() }

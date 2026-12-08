@@ -502,6 +502,15 @@
   });
 
   let resumePlayerAfterSettings = false;
+  function blurActiveInput(scopeEl) {
+    const ae = document.activeElement;
+    if (!ae || typeof ae.blur !== 'function') return;
+    const tag = (ae.tagName || '').toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !ae.isContentEditable) return;
+    if (!scopeEl || scopeEl.contains(ae)) {
+      try { ae.blur(); } catch (_) {}
+    }
+  }
   function openSettings(initialTab) {
     if (settingsViewport) settingsViewport.scrollLeft = 0;
     document.body.classList.add('global-settings-open');
@@ -520,6 +529,7 @@
     });
   }
   function closeSettings() {
+    blurActiveInput(globalSettings);
     document.body.classList.remove('global-settings-open');
     globalSettings.classList.remove('show');
     settingsBackdrop.classList.remove('show');
@@ -1358,6 +1368,7 @@
           vimeoId: (media && media.vimeoId) || '',
           embedUrl: (media && media.embedUrl) || '',
           resolvedUrl: (media && media.resolvedUrl) || '',
+          audioUrl: (media && media.audioUrl) || '',
           isPortrait: Boolean(media && media.isPortrait),
           width: Number(media && media.width) || 0,
           height: Number(media && media.height) || 0,
@@ -1530,11 +1541,12 @@
     let uriRestored = false;
     let videoMissing = false;
 
+    const isYouTubeProj = project.linkKind === 'youtube' || Boolean(project.youtubeId);
     const isStreamProj = Boolean(project.isStream) ||
-      project.linkKind === 'youtube' ||
+      isYouTubeProj ||
       project.linkKind === 'vimeo' ||
       project.linkKind === 'embed';
-    if (!mediaMatches && project.fileUri) {
+    if (!mediaMatches && (project.fileUri || isYouTubeProj)) {
       const b = bridgeMod.getBridge();
       let canSetUri = false;
       let targetResolvedUrl = project.resolvedUrl || project.fileUri || '';
@@ -1544,42 +1556,48 @@
       let targetWidth = Number(project.width) || 0;
       let targetHeight = Number(project.height) || 0;
       let targetPortrait = Boolean(project.isPortrait);
-      let targetLinkKind = (isStreamProj && (!project.linkKind || project.linkKind === 'youtube' || project.linkKind === 'vimeo' || project.linkKind === 'embed'))
-        ? 'direct'
-        : (project.linkKind || '');
+      let targetLinkKind = isYouTubeProj
+        ? 'youtube'
+        : (isStreamProj && (!project.linkKind || project.linkKind === 'vimeo' || project.linkKind === 'embed')
+          ? 'direct'
+          : (project.linkKind || ''));
 
-      if (isStreamProj && /^https?:\/\//i.test(project.fileUri) && b && typeof b.requestResolveMediaUrlAsync === 'function') {
-        try {
-          const freshRaw = await bridgeMod.callNativeAsync('requestResolveMediaUrlAsync', null, 18000, project.fileUri);
-          const fresh = freshRaw ? JSON.parse(freshRaw) : null;
-          if (fresh && fresh.ok && fresh.kind === 'direct') {
-            targetResolvedUrl = fresh.resolvedUrl || targetResolvedUrl;
-            targetAudioUrl = fresh.audioUrl || targetAudioUrl;
-            targetMime = fresh.mime || targetMime;
-            targetHeaders = fresh.headers || targetHeaders;
-            targetWidth = Number(fresh.width) || targetWidth;
-            targetHeight = Number(fresh.height) || targetHeight;
-            targetPortrait = fresh.isPortrait !== undefined ? Boolean(fresh.isPortrait) : targetPortrait;
-            targetLinkKind = 'direct';
-          }
-        } catch (e) {
-          diag.logWarn('history.reResolveStream', e);
-        }
-      }
-
-      if (b && typeof b.setMediaUriWithHeadersAndAudio === 'function') {
-        canSetUri = Boolean(b.setMediaUriWithHeadersAndAudio(
-          targetResolvedUrl,
-          targetMime,
-          targetHeaders ? JSON.stringify(targetHeaders) : '',
-          targetAudioUrl
-        ));
-      } else if (targetHeaders && b && typeof b.setMediaUriWithHeaders === 'function') {
-        canSetUri = Boolean(b.setMediaUriWithHeaders(targetResolvedUrl, targetMime, JSON.stringify(targetHeaders)));
-      } else if (b && typeof b.setMediaUri === 'function') {
-        canSetUri = Boolean(b.setMediaUri(targetResolvedUrl, targetMime));
+      if (isYouTubeProj) {
+        canSetUri = true;
       } else {
-        canSetUri = /^https?:\/\//i.test(targetResolvedUrl);
+        if (isStreamProj && /^https?:\/\//i.test(project.fileUri || '') && b && typeof b.requestResolveMediaUrlAsync === 'function') {
+          try {
+            const freshRaw = await bridgeMod.callNativeAsync('requestResolveMediaUrlAsync', null, 18000, project.fileUri);
+            const fresh = freshRaw ? JSON.parse(freshRaw) : null;
+            if (fresh && fresh.ok && fresh.kind === 'direct') {
+              targetResolvedUrl = fresh.resolvedUrl || targetResolvedUrl;
+              targetAudioUrl = fresh.audioUrl || targetAudioUrl;
+              targetMime = fresh.mime || targetMime;
+              targetHeaders = fresh.headers || targetHeaders;
+              targetWidth = Number(fresh.width) || targetWidth;
+              targetHeight = Number(fresh.height) || targetHeight;
+              targetPortrait = fresh.isPortrait !== undefined ? Boolean(fresh.isPortrait) : targetPortrait;
+              targetLinkKind = 'direct';
+            }
+          } catch (e) {
+            diag.logWarn('history.reResolveStream', e);
+          }
+        }
+
+        if (b && typeof b.setMediaUriWithHeadersAndAudio === 'function') {
+          canSetUri = Boolean(b.setMediaUriWithHeadersAndAudio(
+            targetResolvedUrl,
+            targetMime,
+            targetHeaders ? JSON.stringify(targetHeaders) : '',
+            targetAudioUrl
+          ));
+        } else if (targetHeaders && b && typeof b.setMediaUriWithHeaders === 'function') {
+          canSetUri = Boolean(b.setMediaUriWithHeaders(targetResolvedUrl, targetMime, JSON.stringify(targetHeaders)));
+        } else if (b && typeof b.setMediaUri === 'function') {
+          canSetUri = Boolean(b.setMediaUri(targetResolvedUrl, targetMime));
+        } else {
+          canSetUri = /^https?:\/\//i.test(targetResolvedUrl);
+        }
       }
 
       if (canSetUri) {
@@ -2140,7 +2158,11 @@
     setupPlayer: playerCtrl.setupPlayer,
     updateSubtitleFrame: playerCtrl.updateSubtitleFrame,
     updateButtonLabel,
-    onGenerationComplete: () => syncDualSubState(true),
+    onGenerationComplete: () => {
+      syncDualSubState(true);
+      const b = bridgeMod.getBridge();
+      try { b?.performHaptic?.('confirm'); } catch (_) {}
+    },
     generateVideoAiInsights: geminiCtrl.generateVideoAiInsights,
     requestWakeLock,
     releaseWakeLock,
@@ -2354,6 +2376,11 @@
   const mediaUrlPasteBtn = $('mediaUrlPasteBtn');
   const mediaUrlSubmitBtn = $('mediaUrlSubmitBtn');
   const mediaUrlStatus = $('mediaUrlStatus');
+  const mediaIgLoginBtn = $('mediaIgLoginBtn');
+
+  function setIgLoginVisible(show) {
+    if (mediaIgLoginBtn) mediaIgLoginBtn.hidden = !show;
+  }
 
   function setLinkPanelOpen(open) {
     if (sourceLinkCard) sourceLinkCard.classList.toggle('open', Boolean(open));
@@ -2382,6 +2409,8 @@
   }
 
   function closeMediaSourceSheet() {
+    blurActiveInput(mediaSourceSheet);
+    setIgLoginVisible(false);
     document.body.classList.remove('media-source-open');
     if (mediaSourceBackdrop) mediaSourceBackdrop.classList.remove('show');
     if (mediaSourceSheet) mediaSourceSheet.classList.remove('show');
@@ -2396,6 +2425,7 @@
       return;
     }
     if (mediaUrlStatus) mediaUrlStatus.textContent = '';
+    setIgLoginVisible(false);
     document.body.classList.add('media-source-open');
     if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
     mediaSourceBackdrop.classList.add('show');
@@ -2466,6 +2496,7 @@
     }
 
     if (mediaUrlStatus) mediaUrlStatus.textContent = t('source.resolving');
+    setIgLoginVisible(false);
     if (mediaUrlSubmitBtn) mediaUrlSubmitBtn.disabled = true;
 
     let resolved = null;
@@ -2483,23 +2514,31 @@
     }
     if (mediaUrlSubmitBtn) mediaUrlSubmitBtn.disabled = false;
 
-    if (!resolved || !resolved.ok || resolved.kind !== 'direct') {
+    const okKind = resolved && (resolved.kind === 'direct' || resolved.kind === 'youtube');
+    if (!resolved || !resolved.ok || !okKind) {
       const errCode = resolved && resolved.error;
-      const errMsg = errCode === 'instagram_login_required'
-        ? t('source.instagramBlocked')
-        : (errCode === 'no_direct_video' || (resolved && resolved.ok) ? t('source.noDirectVideo') : t('source.resolveFailed'));
+      let errMsg = t('source.resolveFailed');
+      if (errCode === 'instagram_login_required') {
+        errMsg = t('source.instagramBlocked');
+        setIgLoginVisible(true);
+      } else if (errCode === 'torrent_engine_missing') {
+        errMsg = t('source.torrentEngineMissing');
+      } else if (errCode === 'no_direct_video' || (resolved && resolved.ok)) {
+        errMsg = t('source.noDirectVideo');
+      }
       if (mediaUrlStatus) mediaUrlStatus.textContent = errMsg;
       if (statusEl) statusEl.innerText = errMsg;
       return false;
     }
 
+    const isYouTube = resolved.kind === 'youtube';
     const b = bridgeMod.getBridge();
-    const kind = 'direct';
+    const kind = isYouTube ? 'youtube' : 'direct';
     const headersJson = resolved.headers ? JSON.stringify(resolved.headers) : '';
     const streamTarget = resolved.resolvedUrl || resolved.originalUrl || extracted;
     const audioTarget = resolved.audioUrl || '';
 
-    if (b) {
+    if (!isYouTube && b) {
       if (typeof b.setMediaUriWithHeadersAndAudio === 'function') {
         b.setMediaUriWithHeadersAndAudio(streamTarget, resolved.mime || '', headersJson, audioTarget);
       } else if (typeof b.setMediaUriWithHeaders === 'function') {
@@ -2510,14 +2549,14 @@
     }
 
     externalMedia = {
-      name: resolved.title || 'Video',
+      name: resolved.title || (isYouTube ? 'YouTube Video' : 'Video'),
       size: 0,
       mime: resolved.mime || 'video/*',
       lastModified: 0,
       uri: resolved.originalUrl || extracted,
-      resolvedUrl: resolved.resolvedUrl || '',
+      resolvedUrl: isYouTube ? '' : (resolved.resolvedUrl || ''),
       audioUrl: audioTarget,
-      embedUrl: '',
+      embedUrl: resolved.embedUrl || '',
       linkKind: kind,
       youtubeId: resolved.youtubeId || '',
       vimeoId: resolved.vimeoId || '',
@@ -2549,6 +2588,7 @@
     if (statusEl) {
       statusEl.innerText = resolved.youtubeId ? t('status.ytOpened') : t('status.streamOpened');
     }
+    try { b?.performHaptic?.('confirm'); } catch (_) {}
     updateButtonLabel();
     closeMediaSourceSheet();
     if (media) await restoreHistoryForMedia(media);
@@ -2558,6 +2598,99 @@
   window.__onExternalLink = (rawUrl) => {
     if (rawUrl) openMediaFromUrl(rawUrl);
   };
+
+  window.__onNativePlaybackError = (msg) => {
+    diag.logWarn('player.nativeError', msg || 'unknown');
+    if (statusEl) {
+      statusEl.innerText = t('source.playbackError');
+    }
+  };
+
+  if (mediaUrlInput) {
+    mediaUrlInput.addEventListener('input', () => {
+      setIgLoginVisible(false);
+      if (mediaUrlStatus) mediaUrlStatus.textContent = '';
+    });
+  }
+
+  if (mediaIgLoginBtn) {
+    mediaIgLoginBtn.addEventListener('click', () => {
+      const b = bridgeMod.getBridge();
+      if (b && typeof b.openInstagramLogin === 'function') {
+        try { b.performHaptic?.('click'); } catch (_) {}
+        b.openInstagramLogin();
+      }
+    });
+  }
+
+  window.__onInstagramLoginSuccess = () => {
+    setIgLoginVisible(false);
+    if (mediaUrlInput && mediaUrlInput.value.trim()) {
+      openMediaFromUrl(mediaUrlInput.value);
+    }
+  };
+
+  let currentImeInsetPx = 0;
+  let imeScrollTimer = null;
+
+  function findScrollableAncestor(el) {
+    let p = el ? el.parentElement : null;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const st = getComputedStyle(p);
+      const oy = st ? st.overflowY : '';
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 4) {
+        return p;
+      }
+      p = p.parentElement;
+    }
+    return null;
+  }
+
+  function ensureFocusedInputVisible(el) {
+    if (!el || !el.isConnected) return;
+    const tag = (el.tagName || '').toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+    if (el.type === 'file' || el.type === 'checkbox' || el.type === 'radio' || el.type === 'range') return;
+    const rect = el.getBoundingClientRect();
+    if (!rect || rect.height === 0) return;
+    if (currentImeInsetPx <= 40) {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+      return;
+    }
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (!vh) return;
+    const visBottom = vh - currentImeInsetPx - 20;
+    const scroller = findScrollableAncestor(el);
+    if (rect.bottom > visBottom) {
+      const delta = rect.bottom - visBottom;
+      if (scroller) {
+        scroller.scrollBy({ top: delta, behavior: 'smooth' });
+      } else {
+        window.scrollBy({ top: delta, behavior: 'smooth' });
+      }
+    } else if (rect.top < 24 && scroller) {
+      scroller.scrollBy({ top: rect.top - 24, behavior: 'smooth' });
+    }
+  }
+
+  window.__onImeInsetChange = (dp, isOpen) => {
+    const nextPx = Math.max(0, Number(dp) || 0);
+    const grew = nextPx > currentImeInsetPx;
+    currentImeInsetPx = nextPx;
+    if (isOpen && grew) {
+      if (imeScrollTimer) clearTimeout(imeScrollTimer);
+      imeScrollTimer = setTimeout(() => {
+        ensureFocusedInputVisible(document.activeElement);
+      }, 80);
+    }
+  };
+
+  document.addEventListener('focusin', (e) => {
+    const el = e && e.target;
+    if (!el) return;
+    if (imeScrollTimer) clearTimeout(imeScrollTimer);
+    imeScrollTimer = setTimeout(() => ensureFocusedInputVisible(el), 140);
+  }, { passive: true });
 
   if (mediaUrlForm) {
     mediaUrlForm.addEventListener('submit', (e) => {

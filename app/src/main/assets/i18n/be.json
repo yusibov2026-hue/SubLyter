@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram патрабуе ўваходу або абмежаваў прамы доступ да гэтага відэа.",
-  "source.noDirectVideo": "Не ўдалося знайсці прамы паток чыстага відэа па гэтай спасылцы."
+  "source.noDirectVideo": "Не ўдалося знайсці прамы паток чыстага відэа па гэтай спасылцы.",
+  "source.instagramLoginBtn": "Увайсці ў Instagram",
+  "source.torrentEngineMissing": "Для magnet/torrent-спасылкі не знойдзены актыўны TorrServer (127.0.0.1:8090). Запусціце TorrServer або ўстаўце прамую/Debrid-спасылку.",
+  "source.playbackError": "Памылка прайгравання: паток недаступны або кодэк не падтрымліваецца."
 }

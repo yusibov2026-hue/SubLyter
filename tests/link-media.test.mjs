@@ -27,6 +27,26 @@ test('extractUrlFromText extracts http/https and bare media links cleanly', () =
     extractUrlFromText('youtube.com/shorts/abcdefghijk'),
     'https://youtube.com/shorts/abcdefghijk'
   );
+  assert.equal(
+    extractUrlFromText('magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Sample'),
+    'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Sample'
+  );
+  assert.equal(
+    extractUrlFromText('Video on x.com/SpaceX/status/1845442658397049011'),
+    'https://x.com/SpaceX/status/1845442658397049011'
+  );
+  assert.equal(
+    extractUrlFromText('Watch dailymotion.com/video/x84sh87 now'),
+    'https://dailymotion.com/video/x84sh87'
+  );
+  assert.equal(
+    extractUrlFromText('Clip: streamable.com/abc123'),
+    'https://streamable.com/abc123'
+  );
+  assert.equal(
+    extractUrlFromText('torrentio.strem.fun/stream/movie/tt0111161.json'),
+    'https://torrentio.strem.fun/stream/movie/tt0111161.json'
+  );
   assert.equal(extractUrlFromText('просто текст без ссылки'), '');
 });
 
@@ -49,12 +69,16 @@ test('extractVimeoId, isDirectMediaUrl, and classifyMediaUrl classify diverse so
   assert.equal(isDirectMediaUrl('https://www.tiktok.com/@user/video/7123456789'), false);
 
   const ytShort = classifyMediaUrl('https://youtube.com/shorts/dQw4w9WgXcQ');
-  assert.equal(ytShort.ok, false);
-  assert.equal(ytShort.error, 'no_direct_video');
+  assert.equal(ytShort.ok, true);
+  assert.equal(ytShort.kind, 'youtube');
+  assert.equal(ytShort.isPortrait, true);
+  assert.equal(ytShort.youtubeId, 'dQw4w9WgXcQ');
 
   const ytWatch = classifyMediaUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-  assert.equal(ytWatch.ok, false);
-  assert.equal(ytWatch.error, 'no_direct_video');
+  assert.equal(ytWatch.ok, true);
+  assert.equal(ytWatch.kind, 'youtube');
+  assert.equal(ytWatch.isPortrait, false);
+  assert.equal(ytWatch.youtubeId, 'dQw4w9WgXcQ');
 
   const vimeo = classifyMediaUrl('https://vimeo.com/123456789');
   assert.equal(vimeo.ok, false);

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram necesită autentificare sau a blocat accesul anonim la acest videoclip.",
-  "source.noDirectVideo": "Nu a fost găsit un flux video direct și curat pentru acest link."
+  "source.noDirectVideo": "Nu a fost găsit un flux video direct și curat pentru acest link.",
+  "source.instagramLoginBtn": "Conectare la Instagram",
+  "source.torrentEngineMissing": "Nu s-a găsit un TorrServer activ (127.0.0.1:8090) pentru linkul magnet/torrent. Porniți TorrServer sau lipiți un URL direct/Debrid.",
+  "source.playbackError": "Eroare de redare: flux indisponibil sau codec neacceptat."
 }

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram nõuab sisselogimist või blokeeris anonüümse juurdepääsu sellele videole.",
-  "source.noDirectVideo": "Selle lingi jaoks ei leitud puhast otsevideovoogu."
+  "source.noDirectVideo": "Selle lingi jaoks ei leitud puhast otsevideovoogu.",
+  "source.instagramLoginBtn": "Logi sisse Instagrami",
+  "source.torrentEngineMissing": "Magnet-/torrent-lingi jaoks ei leitud aktiivset TorrServerit (127.0.0.1:8090). Käivita TorrServer või kleebi otselink/Debrid URL.",
+  "source.playbackError": "Taasesituse viga: voog pole saadaval või koodek ei ole toetatud."
 }

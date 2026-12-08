@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagramはログインが必要か、この動画への匿名アクセスをブロックしています。",
-  "source.noDirectVideo": "このリンクのクリーンな直接動画ストリームが見つかりませんでした。"
+  "source.noDirectVideo": "このリンクのクリーンな直接動画ストリームが見つかりませんでした。",
+  "source.instagramLoginBtn": "Instagramにログイン",
+  "source.torrentEngineMissing": "magnet/torrentリンク用の有効なTorrServer (127.0.0.1:8090) が見つかりません。TorrServerを起動するか、直接/Debrid URLを貼り付けてください。",
+  "source.playbackError": "再生エラー: ストリームが利用できないか、コーデックが非対応です。"
 }

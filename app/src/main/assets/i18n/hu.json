@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Az Instagram bejelentkezést kér, vagy letiltotta az anonim hozzáférést ehhez a videóhoz.",
-  "source.noDirectVideo": "Nem található tiszta, közvetlen videófolyam ehhez a hivatkozáshoz."
+  "source.noDirectVideo": "Nem található tiszta, közvetlen videófolyam ehhez a hivatkozáshoz.",
+  "source.instagramLoginBtn": "Bejelentkezés az Instagramra",
+  "source.torrentEngineMissing": "Nem található aktív TorrServer (127.0.0.1:8090) a magnet/torrent hivatkozáshoz. Indítsa el a TorrServert, vagy illesszen be közvetlen/Debrid URL-t.",
+  "source.playbackError": "Lejátszási hiba: a stream nem érhető el vagy a kodek nem támogatott."
 }

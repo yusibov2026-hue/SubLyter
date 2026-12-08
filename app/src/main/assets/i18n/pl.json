@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram wymaga logowania lub zablokował anonimowy dostęp do tego wideo.",
-  "source.noDirectVideo": "Nie znaleziono czystego bezpośredniego strumienia wideo dla tego linku."
+  "source.noDirectVideo": "Nie znaleziono czystego bezpośredniego strumienia wideo dla tego linku.",
+  "source.instagramLoginBtn": "Zaloguj się na Instagram",
+  "source.torrentEngineMissing": "Nie znaleziono aktywnego serwera TorrServer (127.0.0.1:8090) dla linku magnet/torrent. Uruchom TorrServer lub wklej bezpośredni/Debrid URL.",
+  "source.playbackError": "Błąd odtwarzania: strumień niedostępny lub nieobsługiwany kodek."
 }

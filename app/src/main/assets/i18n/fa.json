@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "اینستاگرام نیاز به ورود دارد یا دسترسی ناشناس به این ویدیو را مسدود کرده است.",
-  "source.noDirectVideo": "جریان ویدیوی مستقیم و تمیز برای این لینک پیدا نشد."
+  "source.noDirectVideo": "جریان ویدیوی مستقیم و تمیز برای این لینک پیدا نشد.",
+  "source.instagramLoginBtn": "ورود به Instagram",
+  "source.torrentEngineMissing": "سرور فعال TorrServer (127.0.0.1:8090) برای لینک magnet/torrent یافت نشد. TorrServer را اجرا کنید یا لینک مستقیم/Debrid را جای‌گذاری کنید.",
+  "source.playbackError": "خطای پخش: استریم در دسترس نیست یا کدک پشتیبانی نمی‌شود."
 }

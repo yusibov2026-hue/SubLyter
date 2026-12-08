@@ -265,7 +265,7 @@
     }
 
     function openReviewModal() {
-      const settingsPanel = document.getElementById('globalSettingsPanel');
+      const settingsPanel = document.getElementById('globalSettings');
       const settingsBackdrop = document.getElementById('settingsBackdrop');
       const settingsToggle = document.getElementById('settingsToggle');
       if (settingsPanel && settingsPanel.classList.contains('show')) {
@@ -283,6 +283,10 @@
     }
 
     function closeReviewModal() {
+      const ae = document.activeElement;
+      if (ae && reviewModal.contains(ae) && typeof ae.blur === 'function') {
+        try { ae.blur(); } catch (_) {}
+      }
       if (reviewBackdrop) reviewBackdrop.classList.remove('show');
       reviewModal.classList.remove('show');
       resetThanks();
@@ -296,7 +300,7 @@
         cons: consEl ? consEl.value.trim() : '',
         ideas: ideasEl ? ideasEl.value.trim() : '',
         lang: appNs.i18n && typeof appNs.i18n.getLang === 'function' ? appNs.i18n.getLang() : 'en',
-        appVersion: '1.3.7'
+        appVersion: '1.4.0'
       };
     }
 

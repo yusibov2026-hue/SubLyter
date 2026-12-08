@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram-এ লগইন প্রয়োজন অথবা এই ভিডিওটিতে বেনামী অ্যাক্সেস ব্লক করা হয়েছে।",
-  "source.noDirectVideo": "এই লিঙ্কের জন্য পরিষ্কার সরাসরি ভিডিও স্ট্রিম পাওয়া যায়নি।"
+  "source.noDirectVideo": "এই লিঙ্কের জন্য পরিষ্কার সরাসরি ভিডিও স্ট্রিম পাওয়া যায়নি।",
+  "source.instagramLoginBtn": "Instagram-এ সাইন ইন করুন",
+  "source.torrentEngineMissing": "magnet/torrent লিঙ্কের জন্য কোনো সক্রিয় TorrServer (127.0.0.1:8090) পাওয়া যায়নি। TorrServer চালু করুন বা সরাসরি/Debrid URL পেস্ট করুন।",
+  "source.playbackError": "প্লেব্যাক ত্রুটি: স্ট্রিম অনুপলব্ধ বা কোডেক সমর্থিত নয়।"
 }

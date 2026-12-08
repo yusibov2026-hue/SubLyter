@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram zahteva prijavo ali je blokiral anonimni dostop do tega videa.",
-  "source.noDirectVideo": "Za to povezavo ni bil najden čist neposreden videoprenos."
+  "source.noDirectVideo": "Za to povezavo ni bil najden čist neposreden videoprenos.",
+  "source.instagramLoginBtn": "Prijava v Instagram",
+  "source.torrentEngineMissing": "Za povezavo magnet/torrent ni bil najden aktiven TorrServer (127.0.0.1:8090). Zaženite TorrServer ali prilepite neposreden/Debrid URL.",
+  "source.playbackError": "Napaka predvajanja: tok ni na voljo ali kodek ni podprt."
 }

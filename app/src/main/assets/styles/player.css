@@ -394,6 +394,40 @@ body.player-fullscreen-open video#videoPlayer,
 video#videoPlayer.fill-crop { object-fit: cover; }
 video#videoPlayer.fill-stretch { object-fit: fill; }
 
+#webEmbedHost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 2;
+  background: #000000;
+  overflow: hidden;
+}
+#webEmbedHost iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+#embedTouchShield {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 5;
+  background: transparent;
+}
+#playerContainer.web-embed-active video#videoPlayer {
+  opacity: 0;
+  pointer-events: none;
+}
+#playerContainer.web-embed-active #webEmbedHost {
+  display: block;
+}
+#playerContainer.web-embed-controlled #embedTouchShield {
+  display: block;
+}
+
 #subtitleOverlay {
   position: absolute;
   display: flex;

@@ -200,6 +200,12 @@ class NativeBridge(private val manager: ExoPlayerManager) {
         manager.startNativeAudioExtractionMode(startSec, batchMode)
 
     @JavascriptInterface
+    fun openInstagramLogin() = manager.openInstagramLogin()
+
+    @JavascriptInterface
+    fun performHaptic(kind: String) = manager.performHaptic(kind)
+
+    @JavascriptInterface
     fun hasMicPermission(): Boolean = manager.hasMicPermission()
 
     @JavascriptInterface

@@ -22,7 +22,9 @@ body.app-hidden #appWallpaper {
 body.player-fullscreen-open #appWallpaper .sf,
 body.player-fullscreen-open #appWallpaper .sfi,
 body.app-hidden #appWallpaper .sf,
-body.app-hidden #appWallpaper .sfi {
+body.app-hidden #appWallpaper .sfi,
+body.ime-open #appWallpaper .sf,
+body.ime-open #appWallpaper .sfi {
   animation-play-state: paused;
 }
 

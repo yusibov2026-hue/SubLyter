@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram உள்நுழைவைக் கோருகிறது அல்லது இந்த வீடியோவிற்கான அநாமதேய அணுகலைத் தடுத்துள்ளது.",
-  "source.noDirectVideo": "இந்த இணைப்பிற்கு சுத்தமான நேரடி வீடியோ ஸ்ட்ரீம் கிடைக்கவில்லை."
+  "source.noDirectVideo": "இந்த இணைப்பிற்கு சுத்தமான நேரடி வீடியோ ஸ்ட்ரீம் கிடைக்கவில்லை.",
+  "source.instagramLoginBtn": "Instagram-இல் உள்நுழையவும்",
+  "source.torrentEngineMissing": "magnet/torrent இணைப்புக்கு செயலில் உள்ள TorrServer (127.0.0.1:8090) கிடைக்கவில்லை. TorrServer-ஐ தொடங்கவும் அல்லது நேரடி/Debrid URL-ஐ ஒட்டவும்.",
+  "source.playbackError": "இயக்கப் பிழை: ஸ்ட்ரீம் கிடைக்கவில்லை அல்லது கோடெக் ஆதரிக்கப்படவில்லை."
 }

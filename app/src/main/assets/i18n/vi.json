@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram yêu cầu đăng nhập hoặc đã chặn truy cập ẩn danh vào video này.",
-  "source.noDirectVideo": "Không tìm thấy luồng video trực tiếp sạch cho liên kết này."
+  "source.noDirectVideo": "Không tìm thấy luồng video trực tiếp sạch cho liên kết này.",
+  "source.instagramLoginBtn": "Đăng nhập Instagram",
+  "source.torrentEngineMissing": "Không tìm thấy TorrServer đang chạy (127.0.0.1:8090) cho liên kết magnet/torrent. Hãy bật TorrServer hoặc dán URL trực tiếp/Debrid.",
+  "source.playbackError": "Lỗi phát lại: luồng không khả dụng hoặc codec không được hỗ trợ."
 }

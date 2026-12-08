@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram के लिए लॉगिन आवश्यक है या इस वीडियो तक अनाम पहुँच ब्लॉक कर दी गई है।",
-  "source.noDirectVideo": "इस लिंक के लिए साफ़ सीधा वीडियो स्ट्रीम नहीं मिला।"
+  "source.noDirectVideo": "इस लिंक के लिए साफ़ सीधा वीडियो स्ट्रीम नहीं मिला।",
+  "source.instagramLoginBtn": "Instagram में साइन इन करें",
+  "source.torrentEngineMissing": "magnet/torrent लिंक के लिए कोई सक्रिय TorrServer (127.0.0.1:8090) नहीं मिला। TorrServer शुरू करें या सीधा/Debrid URL पेस्ट करें।",
+  "source.playbackError": "प्लेबैक त्रुटि: स्ट्रीम उपलब्ध नहीं है या कोडेक समर्थित नहीं है।"
 }

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram memerlukan log masuk atau menyekat akses tanpa nama ke video ini.",
-  "source.noDirectVideo": "Strim video terus yang bersih tidak ditemui untuk pautan ini."
+  "source.noDirectVideo": "Strim video terus yang bersih tidak ditemui untuk pautan ini.",
+  "source.instagramLoginBtn": "Log masuk ke Instagram",
+  "source.torrentEngineMissing": "Tiada TorrServer aktif (127.0.0.1:8090) ditemui untuk pautan magnet/torrent. Mulakan TorrServer atau tampal URL terus/Debrid.",
+  "source.playbackError": "Ralat main balik: strim tidak tersedia atau codec tidak disokong."
 }

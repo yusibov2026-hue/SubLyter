@@ -31,6 +31,7 @@ body[data-m3-mode="light"] #settingsBackdrop {
   height: min(680px, 86vh);
   max-height: 87vh;
   overflow: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: none;
   -ms-overflow-style: none;
   display: flex;
@@ -61,12 +62,19 @@ body[data-m3-mode="light"] #globalSettings {
   opacity: 1;
   pointer-events: auto;
   border-radius: 30px;
-  transform: translate3d(-50%, -50%, 0) scale(1);
+  transform: translate3d(-50%, calc(-50% - var(--ime-inset, 0px) * 0.5), 0) scale(1);
+  max-height: calc(100vh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 24px);
   transition:
     opacity 0.26s cubic-bezier(0.2, 0, 0, 1),
-    transform 0.42s cubic-bezier(0.22, 1.12, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1),
     border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0s;
+}
+body.ime-open #globalSettings.show {
+  transition: opacity 0.18s ease, transform 0.06s linear, border-radius 0.24s ease;
+}
+body.ime-animating #globalSettings.show {
+  transition: none !important;
 }
 #globalSettings > .settings-header,
 #globalSettings > .m3-settings-tabs,
@@ -262,7 +270,7 @@ body[data-m3-mode="light"] .m3-settings-tab.active {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 6px 2px 14px;
+  padding: 6px 2px calc(16px + var(--ime-inset, 0px) * 0.25);
 }
 html[dir="rtl"] .m3-settings-panel {
   direction: rtl;
@@ -304,13 +312,13 @@ html[dir="rtl"] .m3-settings-panel {
 }
 
 .m3-sheet-handle {
-  width: 42px;
-  height: 6px;
+  width: 30px;
+  height: 2.5px;
   flex-shrink: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--md-primary) 45%, var(--md-outline));
-  opacity: 0.84;
-  margin: 0 auto 6px;
+  background: color-mix(in srgb, var(--md-on-surface-variant) 42%, transparent);
+  opacity: 0.52;
+  margin: 2px auto 8px;
 }
 .m3-card {
   background: var(--md-surface-container);

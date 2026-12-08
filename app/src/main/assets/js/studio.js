@@ -339,10 +339,8 @@
     function updateTabBadges() {
       const dueCount = getDueFlashcards(flashcards).length;
       const learnBadge = $('learnDueCount');
-      const historyBadge = $('historyCount');
       const voiceBadge = $('voiceCount');
       if (learnBadge) learnBadge.textContent = dueCount > 0 ? String(dueCount) : '';
-      if (historyBadge) historyBadge.textContent = historyProjects.length > 0 ? String(historyProjects.length) : '';
       if (voiceBadge) voiceBadge.textContent = voiceNotes.length > 0 ? String(voiceNotes.length) : '';
     }
 
@@ -415,6 +413,9 @@
       const nextIdx = TABS.indexOf(next);
       const prevIdx = TABS.indexOf(prev);
       const instant = Boolean(opts && opts.instant);
+      if (!instant && prev !== next) {
+        try { window.AndroidBridge?.performHaptic?.('tick'); } catch (_) {}
+      }
 
       if (animTimer) { clearTimeout(animTimer); animTimer = null; }
       if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }

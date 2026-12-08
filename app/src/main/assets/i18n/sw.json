@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram inahitaji kuingia au imezuia ufikiaji usiojulikana kwa video hii.",
-  "source.noDirectVideo": "Hakuna mtiririko safi wa video wa moja kwa moja uliopatikana kwa kiungo hiki."
+  "source.noDirectVideo": "Hakuna mtiririko safi wa video wa moja kwa moja uliopatikana kwa kiungo hiki.",
+  "source.instagramLoginBtn": "Ingia kwenye Instagram",
+  "source.torrentEngineMissing": "Hakuna TorrServer inayofanya kazi (127.0.0.1:8090) iliyopatikana kwa kiungo cha magnet/torrent. Anzisha TorrServer au bandika URL ya moja kwa moja/Debrid.",
+  "source.playbackError": "Hitilafu ya kucheza: mtiririko haupatikani au kodeki haitumiki."
 }

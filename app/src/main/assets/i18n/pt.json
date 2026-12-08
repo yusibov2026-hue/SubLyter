@@ -379,5 +379,8 @@
   "source.resolving": "Verificando link do vídeo...",
   "source.resolveFailed": "Não foi possível abrir este link.",
   "source.instagramBlocked": "O Instagram exige login ou bloqueou o acesso anônimo a este vídeo.",
-  "source.noDirectVideo": "Não foi encontrado um fluxo de vídeo direto e limpo para este link."
+  "source.noDirectVideo": "Não foi encontrado um fluxo de vídeo direto e limpo para este link.",
+  "source.instagramLoginBtn": "Entrar no Instagram",
+  "source.torrentEngineMissing": "Nenhum TorrServer ativo (127.0.0.1:8090) encontrado para o link magnet/torrent. Inicie o TorrServer ou cole um URL direto/Debrid.",
+  "source.playbackError": "Erro de reprodução: transmissão indisponível ou codec não suportado."
 }

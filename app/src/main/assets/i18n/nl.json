@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram vereist inloggen of blokkeert anonieme toegang tot deze video.",
-  "source.noDirectVideo": "Geen directe, schone videostream gevonden voor deze link."
+  "source.noDirectVideo": "Geen directe, schone videostream gevonden voor deze link.",
+  "source.instagramLoginBtn": "Inloggen bij Instagram",
+  "source.torrentEngineMissing": "Geen actieve TorrServer (127.0.0.1:8090) gevonden voor magnet/torrent-link. Start TorrServer of plak een directe/Debrid-URL.",
+  "source.playbackError": "Afspeelfout: stream niet beschikbaar of codec wordt niet ondersteund."
 }

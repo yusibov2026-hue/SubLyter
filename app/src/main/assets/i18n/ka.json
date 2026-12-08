@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram მოითხოვს ავტორიზაციას ან შეზღუდა ამ ვიდეოზე ანონიმური წვდომა.",
-  "source.noDirectVideo": "ამ ბმულისთვის სუფთა პირდაპირი ვიდეო ნაკადი ვერ მოიძებნა."
+  "source.noDirectVideo": "ამ ბმულისთვის სუფთა პირდაპირი ვიდეო ნაკადი ვერ მოიძებნა.",
+  "source.instagramLoginBtn": "Instagram-ში შესვლა",
+  "source.torrentEngineMissing": "magnet/torrent ბმულისთვის აქტიური TorrServer (127.0.0.1:8090) ვერ მოიძებნა. გაუშვით TorrServer ან ჩასვით პირდაპირი/Debrid ბმული.",
+  "source.playbackError": "დაკვრის შეცდომა: ნაკადი მიუწვდომელია ან კოდეკი მხარდაჭერილი არ არის."
 }

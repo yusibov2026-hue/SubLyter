@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram кирүүнү талап кылат же бул видеого анонимдүү жеткиликтүүлүктү чектеди.",
-  "source.noDirectVideo": "Бул шилтеме боюнча таза түз видео агымы табылган жок."
+  "source.noDirectVideo": "Бул шилтеме боюнча таза түз видео агымы табылган жок.",
+  "source.instagramLoginBtn": "Instagram'га кирүү",
+  "source.torrentEngineMissing": "Magnet/torrent шилтемеси үчүн активдүү TorrServer (127.0.0.1:8090) табылган жок. TorrServer'ди иштетиңиз же түз/Debrid шилтемесин чаптаңыз.",
+  "source.playbackError": "Ойнотуу катасы: агым жеткиликсиз же кодек колдоого алынбайт."
 }

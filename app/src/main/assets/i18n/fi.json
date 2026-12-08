@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram vaatii kirjautumisen tai esti anonyymin pääsyn tähän videoon.",
-  "source.noDirectVideo": "Tälle linkille ei löytynyt puhdasta suoraa videovirtaa."
+  "source.noDirectVideo": "Tälle linkille ei löytynyt puhdasta suoraa videovirtaa.",
+  "source.instagramLoginBtn": "Kirjaudu Instagramiin",
+  "source.torrentEngineMissing": "Aktiivista TorrServeriä (127.0.0.1:8090) ei löytynyt magnet-/torrent-linkille. Käynnistä TorrServer tai liitä suora/Debrid-linkki.",
+  "source.playbackError": "Toistovirhe: suoratoisto ei ole käytettävissä tai koodekkia ei tueta."
 }

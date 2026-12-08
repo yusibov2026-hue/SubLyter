@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram ต้องเข้าสู่ระบบหรือบล็อกการเข้าถึงแบบไม่ระบุตัวตนสำหรับวิดีโอนี้",
-  "source.noDirectVideo": "ไม่พบสตรีมวิดีโอโดยตรงที่สะอาดสำหรับลิงก์นี้"
+  "source.noDirectVideo": "ไม่พบสตรีมวิดีโอโดยตรงที่สะอาดสำหรับลิงก์นี้",
+  "source.instagramLoginBtn": "เข้าสู่ระบบ Instagram",
+  "source.torrentEngineMissing": "ไม่พบ TorrServer ที่ทำงานอยู่ (127.0.0.1:8090) สำหรับลิงก์ magnet/torrent กรุณาเปิด TorrServer หรือวางลิงก์ตรง/Debrid",
+  "source.playbackError": "ข้อผิดพลาดในการเล่น: ไม่พบสตรีมหรือไม่รองรับตัวถอดรหัส"
 }

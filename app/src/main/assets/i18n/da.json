@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram kræver login eller har blokeret anonym adgang til denne video.",
-  "source.noDirectVideo": "Ingen ren direkte videostream fundet for dette link."
+  "source.noDirectVideo": "Ingen ren direkte videostream fundet for dette link.",
+  "source.instagramLoginBtn": "Log ind på Instagram",
+  "source.torrentEngineMissing": "Ingen aktiv TorrServer (127.0.0.1:8090) fundet til magnet/torrent-link. Start TorrServer eller indsæt en direkte/Debrid-URL.",
+  "source.playbackError": "Afspilningsfejl: stream utilgængelig eller codec understøttes ikke."
 }

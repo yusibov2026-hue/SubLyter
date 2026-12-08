@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram 需要登录或已阻止匿名访问此视频。",
-  "source.noDirectVideo": "未找到此链接的纯净直连视频流。"
+  "source.noDirectVideo": "未找到此链接的纯净直连视频流。",
+  "source.instagramLoginBtn": "登录 Instagram",
+  "source.torrentEngineMissing": "未找到 magnet/torrent 链接所需的运行中 TorrServer (127.0.0.1:8090)。请启动 TorrServer 或粘贴直链/Debrid 链接。",
+  "source.playbackError": "播放错误：视频流不可用或编码不受支持。"
 }

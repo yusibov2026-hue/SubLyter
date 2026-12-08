@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram захтева пријаву или је блокирао анонимни приступ овом видеу.",
-  "source.noDirectVideo": "Чист директан видео стрим није пронађен за овај линк."
+  "source.noDirectVideo": "Чист директан видео стрим није пронађен за овај линк.",
+  "source.instagramLoginBtn": "Пријави се на Instagram",
+  "source.torrentEngineMissing": "Није пронађен активан TorrServer (127.0.0.1:8090) за magnet/torrent везу. Покрените TorrServer или налепите директну/Debrid везу.",
+  "source.playbackError": "Грешка репродукције: стрим није доступан или кодек није подржан."
 }

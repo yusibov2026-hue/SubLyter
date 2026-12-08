@@ -379,5 +379,8 @@
   "source.resolving": "Comprobando enlace de video...",
   "source.resolveFailed": "No se pudo abrir este enlace.",
   "source.instagramBlocked": "Instagram requiere iniciar sesión o bloqueó el acceso anónimo a este video.",
-  "source.noDirectVideo": "No se encontró un flujo de video directo y limpio para este enlace."
+  "source.noDirectVideo": "No se encontró un flujo de video directo y limpio para este enlace.",
+  "source.instagramLoginBtn": "Iniciar sesión en Instagram",
+  "source.torrentEngineMissing": "No se encontró un TorrServer activo (127.0.0.1:8090) para el enlace magnet/torrent. Inicia TorrServer o pega una URL directa/Debrid.",
+  "source.playbackError": "Error de reproducción: transmisión no disponible o códec no compatible."
 }

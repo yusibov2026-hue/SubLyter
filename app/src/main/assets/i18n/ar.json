@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "يتطلب Instagram تسجيل الدخول أو حظر الوصول المجهول إلى هذا الفيديو.",
-  "source.noDirectVideo": "لم يتم العثور على بث فيديو مباشر ونظيف لهذا الرابط."
+  "source.noDirectVideo": "لم يتم العثور على بث فيديو مباشر ونظيف لهذا الرابط.",
+  "source.instagramLoginBtn": "تسجيل الدخول إلى Instagram",
+  "source.torrentEngineMissing": "لم يُعثر على TorrServer نشط (127.0.0.1:8090) لرابط magnet/torrent. شغّل TorrServer أو الصق رابط Debrid/مباشر.",
+  "source.playbackError": "خطأ في التشغيل: البث غير متاح أو الترميز غير مدعوم."
 }

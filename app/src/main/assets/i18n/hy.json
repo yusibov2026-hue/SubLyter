@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram-ը պահանջում է մուտք գործել կամ արգելափակել է անանուն հասանելիությունը այս տեսանյութին։",
-  "source.noDirectVideo": "Այս հղման համար մաքուր ուղղակի տեսահոսք չի գտնվել։"
+  "source.noDirectVideo": "Այս հղման համար մաքուր ուղղակի տեսահոսք չի գտնվել։",
+  "source.instagramLoginBtn": "Մուտք գործել Instagram",
+  "source.torrentEngineMissing": "Magnet/torrent հղման համար ակտիվ TorrServer (127.0.0.1:8090) չի գտնվել։ Միացրեք TorrServer-ը կամ տեղադրեք ուղիղ/Debrid URL։",
+  "source.playbackError": "Նվագարկման սխալ․ հոսքը հասանելի չէ կամ կոդեկը չի աջակցվում։"
 }

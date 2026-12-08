@@ -379,5 +379,8 @@
   "source.resolving": "Video linki yoxlanılır...",
   "source.resolveFailed": "Bu linki açmaq mümkün olmadı.",
   "source.instagramBlocked": "Instagram giriş tələb edir və ya bu videoya anonim girişi bloklayıb.",
-  "source.noDirectVideo": "Bu keçid üçün təmiz birbaşa video axını tapılmadı."
+  "source.noDirectVideo": "Bu keçid üçün təmiz birbaşa video axını tapılmadı.",
+  "source.instagramLoginBtn": "Instagram-a daxil ol",
+  "source.torrentEngineMissing": "Magnet/torrent linki üçün aktiv TorrServer (127.0.0.1:8090) tapılmadı. TorrServer-i işə salın və ya birbaşa/Debrid linki yapışdırın.",
+  "source.playbackError": "Oynatma xətası: axın əlçatan deyil və ya kodek dəstəklənmir."
 }

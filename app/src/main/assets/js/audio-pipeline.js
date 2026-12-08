@@ -574,9 +574,9 @@
                 }
               } else if (!file.audioUrl && ytCap && ytCap.audioStreamUrl && bridge) {
                 const hdrs = ytCap.audioHeaders ? JSON.stringify(ytCap.audioHeaders) : '';
-                if (typeof bridge.setMediaUriWithHeadersAndAudio === 'function') {
+                if (file.linkKind !== 'youtube' && file.resolvedUrl && typeof bridge.setMediaUriWithHeadersAndAudio === 'function') {
                   bridge.setMediaUriWithHeadersAndAudio(
-                    file.resolvedUrl || ytCap.audioStreamUrl,
+                    file.resolvedUrl,
                     file.type || 'video/mp4',
                     hdrs,
                     ytCap.audioStreamUrl

@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram воридшавиро талаб мекунад ё дастрасии беномро ба ин видео маҳдуд кардааст.",
-  "source.noDirectVideo": "Барои ин истинод ҷараёни тозаи мустақими видео ёфт нашуд."
+  "source.noDirectVideo": "Барои ин истинод ҷараёни тозаи мустақими видео ёфт нашуд.",
+  "source.instagramLoginBtn": "Ворид шудан ба Instagram",
+  "source.torrentEngineMissing": "Барои пайванди magnet/torrent сервери фаъоли TorrServer (127.0.0.1:8090) ёфт нашуд. TorrServer-ро оғоз кунед ё пайванди мустақим/Debrid-ро гузоред.",
+  "source.playbackError": "Хатои пахш: ҷараён дастнорас аст ё кодек дастгирӣ намешавад."
 }

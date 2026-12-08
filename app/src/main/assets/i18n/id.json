@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram memerlukan login atau memblokir akses anonim ke video ini.",
-  "source.noDirectVideo": "Aliran video langsung yang bersih tidak ditemukan untuk tautan ini."
+  "source.noDirectVideo": "Aliran video langsung yang bersih tidak ditemukan untuk tautan ini.",
+  "source.instagramLoginBtn": "Masuk ke Instagram",
+  "source.torrentEngineMissing": "Tidak ada TorrServer aktif (127.0.0.1:8090) untuk tautan magnet/torrent. Jalankan TorrServer atau tempel URL langsung/Debrid.",
+  "source.playbackError": "Kesalahan pemutaran: streaming tidak tersedia atau codec tidak didukung."
 }

@@ -379,5 +379,8 @@
   "source.resolving": "Video bağlantısı kontrol ediliyor...",
   "source.resolveFailed": "Bu bağlantı açılamadı.",
   "source.instagramBlocked": "Instagram giriş gerektiriyor veya bu videoya anonim erişimi engelledi.",
-  "source.noDirectVideo": "Bu bağlantı için temiz ve doğrudan bir video akışı bulunamadı."
+  "source.noDirectVideo": "Bu bağlantı için temiz ve doğrudan bir video akışı bulunamadı.",
+  "source.instagramLoginBtn": "Instagram ile giriş yap",
+  "source.torrentEngineMissing": "Magnet/torrent bağlantısı için etkin TorrServer (127.0.0.1:8090) bulunamadı. TorrServer'ı başlatın veya doğrudan/Debrid URL yapıştırın.",
+  "source.playbackError": "Oynatma hatası: akış kullanılamıyor veya kodek desteklenmiyor."
 }

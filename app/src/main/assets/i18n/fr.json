@@ -379,5 +379,8 @@
   "source.resolving": "Vérification du lien vidéo...",
   "source.resolveFailed": "Impossible d'ouvrir ce lien.",
   "source.instagramBlocked": "Instagram exige une connexion ou bloque l’accès anonyme à cette vidéo.",
-  "source.noDirectVideo": "Aucun flux vidéo direct et propre n’a été trouvé pour ce lien."
+  "source.noDirectVideo": "Aucun flux vidéo direct et propre n’a été trouvé pour ce lien.",
+  "source.instagramLoginBtn": "Se connecter à Instagram",
+  "source.torrentEngineMissing": "Aucun TorrServer actif (127.0.0.1:8090) détecté pour le lien magnet/torrent. Démarrez TorrServer ou collez une URL directe/Debrid.",
+  "source.playbackError": "Erreur de lecture : flux indisponible ou codec non pris en charge."
 }

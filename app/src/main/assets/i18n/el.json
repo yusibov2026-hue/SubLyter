@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Το Instagram απαιτεί σύνδεση ή απέκλεισε την ανώνυμη πρόσβαση σε αυτό το βίντεο.",
-  "source.noDirectVideo": "Δεν βρέθηκε καθαρή απευθείας ροή βίντεο για αυτόν τον σύνδεσμο."
+  "source.noDirectVideo": "Δεν βρέθηκε καθαρή απευθείας ροή βίντεο για αυτόν τον σύνδεσμο.",
+  "source.instagramLoginBtn": "Σύνδεση στο Instagram",
+  "source.torrentEngineMissing": "Δεν βρέθηκε ενεργός TorrServer (127.0.0.1:8090) για τον σύνδεσμο magnet/torrent. Εκκινήστε το TorrServer ή επικολλήστε απευθείας/Debrid URL.",
+  "source.playbackError": "Σφάλμα αναπαραγωγής: η ροή δεν είναι διαθέσιμη ή ο κωδικοποιητής δεν υποστηρίζεται."
 }

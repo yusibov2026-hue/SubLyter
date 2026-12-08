@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram vyžaduje prihlásenie alebo zablokoval anonymný prístup k tomuto videu.",
-  "source.noDirectVideo": "Pre tento odkaz sa nenašiel čistý priamy videostream."
+  "source.noDirectVideo": "Pre tento odkaz sa nenašiel čistý priamy videostream.",
+  "source.instagramLoginBtn": "Prihlásiť sa na Instagram",
+  "source.torrentEngineMissing": "Pre magnet/torrent odkaz sa nenašiel aktívny TorrServer (127.0.0.1:8090). Spustite TorrServer alebo vložte priamy/Debrid odkaz.",
+  "source.playbackError": "Chyba prehrávania: stream nie je dostupný alebo kodek nie je podporovaný."
 }

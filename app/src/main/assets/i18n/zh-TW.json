@@ -379,5 +379,8 @@
   "source.resolving": "Checking video link...",
   "source.resolveFailed": "Could not open this link.",
   "source.instagramBlocked": "Instagram 需要登入或已封鎖匿名存取此影片。",
-  "source.noDirectVideo": "找不到此連結的純淨直接影片串流。"
+  "source.noDirectVideo": "找不到此連結的純淨直接影片串流。",
+  "source.instagramLoginBtn": "登入 Instagram",
+  "source.torrentEngineMissing": "找不到 magnet/torrent 連結所需的執行中 TorrServer (127.0.0.1:8090)。請啟動 TorrServer 或貼上直連/Debrid 網址。",
+  "source.playbackError": "播放錯誤：串流無法使用或不支援該編解碼器。"
 }
