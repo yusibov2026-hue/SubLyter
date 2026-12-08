@@ -6,6 +6,7 @@
   const bridgeMod = root.bridge;
   const storageMod = root.storage;
   const subtitlesMod = root.subtitles;
+  const linkMediaMod = root.linkMedia;
   const groqMod = root.groq;
   const geminiMod = root.gemini;
   const themeMod = root.theme;
@@ -180,6 +181,8 @@
   function getFileSignature(file) {
     if (!file) return '';
     if (file.savedSig) return file.savedSig;
+    if (file.youtubeId) return `yt_${file.youtubeId}`;
+    if (file.uri && file.isStream) return `url_${file.uri}`;
     if (file.uri && file.isExternalMedia) return `${file.name}_${file.size || 0}_${file.uri}`;
     return `${file.name}_${file.size || 0}_${file.lastModified || 0}`;
   }
@@ -201,6 +204,16 @@
       type: info.mime || 'video/*',
       lastModified: Number(info.lastModified) || 0,
       uri: info.uri || '',
+      resolvedUrl: info.resolvedUrl || '',
+      embedUrl: info.embedUrl || '',
+      linkKind: info.linkKind || '',
+      youtubeId: info.youtubeId || '',
+      vimeoId: info.vimeoId || '',
+      isPortrait: Boolean(info.isPortrait),
+      width: Number(info.width) || 0,
+      height: Number(info.height) || 0,
+      httpHeaders: info.httpHeaders || null,
+      preloadedCaptions: Array.isArray(info.preloadedCaptions) ? info.preloadedCaptions : null,
       savedSig: info.savedSig || '',
       isExternalMedia: true,
       isStream: Boolean(info.isStream)
@@ -1330,6 +1343,15 @@
           fileUri: getActiveFileUri(media),
           fileMime: (media && media.type) || '',
           isStream: Boolean(media && media.isStream),
+          linkKind: (media && media.linkKind) || '',
+          youtubeId: (media && media.youtubeId) || '',
+          vimeoId: (media && media.vimeoId) || '',
+          embedUrl: (media && media.embedUrl) || '',
+          resolvedUrl: (media && media.resolvedUrl) || '',
+          isPortrait: Boolean(media && media.isPortrait),
+          width: Number(media && media.width) || 0,
+          height: Number(media && media.height) || 0,
+          httpHeaders: (media && media.httpHeaders) || null,
           updatedAt: Date.now(),
           model: cachedWhisper.model || getActiveWhisperModel(),
           isComplete: true,
@@ -1498,11 +1520,19 @@
     let uriRestored = false;
     let videoMissing = false;
 
-    if (!mediaMatches && project.fileUri) {
+    const isWebEmbedProj = project.linkKind === 'youtube' || project.linkKind === 'vimeo' || project.linkKind === 'embed';
+    if (!mediaMatches && (project.fileUri || isWebEmbedProj)) {
       const b = bridgeMod.getBridge();
-      const canSetUri = b && typeof b.setMediaUri === 'function'
-        ? Boolean(b.setMediaUri(project.fileUri, project.fileMime || ''))
-        : /^https?:\/\//i.test(project.fileUri);
+      let canSetUri = isWebEmbedProj;
+      if (!canSetUri) {
+        if (project.httpHeaders && b && typeof b.setMediaUriWithHeaders === 'function') {
+          canSetUri = Boolean(b.setMediaUriWithHeaders(project.resolvedUrl || project.fileUri, project.fileMime || '', JSON.stringify(project.httpHeaders)));
+        } else if (b && typeof b.setMediaUri === 'function') {
+          canSetUri = Boolean(b.setMediaUri(project.resolvedUrl || project.fileUri, project.fileMime || ''));
+        } else {
+          canSetUri = /^https?:\/\//i.test(project.resolvedUrl || project.fileUri);
+        }
+      }
       if (canSetUri) {
         uriRestored = true;
         externalMedia = {
@@ -1510,7 +1540,16 @@
           size: Number(project.fileSize) || 0,
           mime: project.fileMime || 'video/*',
           lastModified: 0,
-          uri: project.fileUri,
+          uri: project.fileUri || '',
+          resolvedUrl: project.resolvedUrl || '',
+          embedUrl: project.embedUrl || '',
+          linkKind: project.linkKind || '',
+          youtubeId: project.youtubeId || '',
+          vimeoId: project.vimeoId || '',
+          isPortrait: Boolean(project.isPortrait),
+          width: Number(project.width) || 0,
+          height: Number(project.height) || 0,
+          httpHeaders: project.httpHeaders || null,
           savedSig: project.fileSig || '',
           isStream: Boolean(project.isStream)
         };
@@ -1518,7 +1557,7 @@
         const pickedInput = $('mediaFile');
         if (pickedInput) pickedInput.value = '';
         lastPickedMediaUri = '';
-        window.externalMediaUri = project.fileUri;
+        window.externalMediaUri = project.fileUri || '';
       } else {
         videoMissing = true;
         externalMedia = null;
@@ -2028,8 +2067,11 @@
     getActiveGeminiModel: () => (geminiModelSelect ? geminiModelSelect.value : 'gemini-2.5-flash'),
     getFileSignature,
     openFilePicker: () => {
-      const inp = $('mediaFile');
-      if (inp) inp.click();
+      if (typeof openMediaSourceSheet === 'function') openMediaSourceSheet();
+      else {
+        const inp = $('mediaFile');
+        if (inp) inp.click();
+      }
     },
     showMissingApiStatus,
     beginProgress,
@@ -2244,6 +2286,227 @@
     }
     updateFileName();
   });
+
+  /* ---- Выбор источника медиа: Галерея/Файлы или Вставить ссылку ---- */
+  const mediaSourceTrigger = $('mediaSourceTrigger');
+  const mediaSourceBackdrop = $('mediaSourceBackdrop');
+  const mediaSourceSheet = $('mediaSourceSheet');
+  const closeMediaSourceBtn = $('closeMediaSourceBtn');
+  const sourcePickFileBtn = $('sourcePickFileBtn');
+  const sourceLinkCard = $('sourceLinkCard');
+  const sourcePasteLinkBtn = $('sourcePasteLinkBtn');
+  const mediaUrlForm = $('mediaUrlForm');
+  const mediaUrlInput = $('mediaUrlInput');
+  const mediaUrlPasteBtn = $('mediaUrlPasteBtn');
+  const mediaUrlSubmitBtn = $('mediaUrlSubmitBtn');
+  const mediaUrlStatus = $('mediaUrlStatus');
+
+  function setLinkPanelOpen(open) {
+    if (sourceLinkCard) sourceLinkCard.classList.toggle('open', Boolean(open));
+    if (sourcePasteLinkBtn) sourcePasteLinkBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  async function readClipboardLink() {
+    const lm = linkMediaMod || (root && root.linkMedia);
+    const extract = lm && typeof lm.extractUrlFromText === 'function' ? lm.extractUrlFromText : (s) => String(s || '').trim();
+    const b = bridgeMod.getBridge();
+    if (b && typeof b.getClipboardText === 'function') {
+      try {
+        const clip = b.getClipboardText() || '';
+        const url = extract(clip);
+        if (url) return url;
+      } catch (_) {}
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+      try {
+        const clip = await navigator.clipboard.readText();
+        const url = extract(clip);
+        if (url) return url;
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  function closeMediaSourceSheet() {
+    document.body.classList.remove('media-source-open');
+    if (mediaSourceBackdrop) mediaSourceBackdrop.classList.remove('show');
+    if (mediaSourceSheet) mediaSourceSheet.classList.remove('show');
+    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
+  }
+  window.__closeMediaSourceSheet = closeMediaSourceSheet;
+
+  async function openMediaSourceSheet() {
+    if (!mediaSourceSheet || !mediaSourceBackdrop) {
+      const inp = $('mediaFile');
+      if (inp) inp.click();
+      return;
+    }
+    if (mediaUrlStatus) mediaUrlStatus.textContent = '';
+    document.body.classList.add('media-source-open');
+    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
+    mediaSourceBackdrop.classList.add('show');
+    mediaSourceSheet.classList.add('show');
+
+    const detected = await readClipboardLink();
+    if (detected && mediaUrlInput && !mediaUrlInput.value.trim()) {
+      mediaUrlInput.value = detected;
+      setLinkPanelOpen(true);
+    }
+  }
+
+  if (mediaSourceTrigger) {
+    mediaSourceTrigger.addEventListener('click', () => openMediaSourceSheet());
+    mediaSourceTrigger.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openMediaSourceSheet();
+      }
+    });
+  }
+  if (mediaSourceBackdrop) mediaSourceBackdrop.addEventListener('click', closeMediaSourceSheet);
+  if (closeMediaSourceBtn) closeMediaSourceBtn.addEventListener('click', closeMediaSourceSheet);
+
+  if (sourcePickFileBtn) {
+    sourcePickFileBtn.addEventListener('click', () => {
+      closeMediaSourceSheet();
+      const inp = $('mediaFile');
+      if (inp) inp.click();
+    });
+  }
+
+  if (sourcePasteLinkBtn) {
+    sourcePasteLinkBtn.addEventListener('click', async () => {
+      const nextOpen = !(sourceLinkCard && sourceLinkCard.classList.contains('open'));
+      setLinkPanelOpen(nextOpen);
+      if (nextOpen && mediaUrlInput) {
+        if (!mediaUrlInput.value.trim()) {
+          const clipUrl = await readClipboardLink();
+          if (clipUrl) mediaUrlInput.value = clipUrl;
+        }
+        setTimeout(() => { try { mediaUrlInput.focus(); } catch (_) {} }, 40);
+      }
+    });
+  }
+
+  if (mediaUrlPasteBtn) {
+    mediaUrlPasteBtn.addEventListener('click', async () => {
+      if (mediaUrlStatus) mediaUrlStatus.textContent = '';
+      const clipUrl = await readClipboardLink();
+      if (clipUrl && mediaUrlInput) {
+        mediaUrlInput.value = clipUrl;
+        mediaUrlInput.focus();
+      } else if (mediaUrlStatus) {
+        mediaUrlStatus.textContent = t('source.clipboardEmpty');
+      }
+    });
+  }
+
+  async function openMediaFromUrl(rawInput) {
+    const lm = linkMediaMod || (root && root.linkMedia);
+    const extracted = lm && typeof lm.extractUrlFromText === 'function'
+      ? lm.extractUrlFromText(rawInput)
+      : String(rawInput || '').trim();
+    if (!extracted) {
+      if (mediaUrlStatus) mediaUrlStatus.textContent = t('source.invalidUrl');
+      return false;
+    }
+
+    if (mediaUrlStatus) mediaUrlStatus.textContent = t('source.resolving');
+    if (mediaUrlSubmitBtn) mediaUrlSubmitBtn.disabled = true;
+
+    let resolved = null;
+    try {
+      const b = bridgeMod.getBridge();
+      if (b && typeof b.requestResolveMediaUrlAsync === 'function') {
+        const resRaw = await bridgeMod.callNativeAsync('requestResolveMediaUrlAsync', null, 18000, extracted);
+        resolved = resRaw ? JSON.parse(resRaw) : null;
+      }
+    } catch (e) {
+      diag.logWarn('link.resolveNative', e);
+    }
+    if (!resolved && lm && typeof lm.classifyMediaUrl === 'function') {
+      resolved = lm.classifyMediaUrl(extracted);
+    }
+    if (mediaUrlSubmitBtn) mediaUrlSubmitBtn.disabled = false;
+
+    if (!resolved || !resolved.ok) {
+      const errMsg = t('source.resolveFailed');
+      if (mediaUrlStatus) mediaUrlStatus.textContent = errMsg;
+      if (statusEl) statusEl.innerText = errMsg;
+      return false;
+    }
+
+    const b = bridgeMod.getBridge();
+    const kind = resolved.kind || 'embed';
+    const headersJson = resolved.headers ? JSON.stringify(resolved.headers) : '';
+    const streamTarget = resolved.resolvedUrl || resolved.originalUrl || extracted;
+
+    if (kind === 'direct' && b) {
+      if (typeof b.setMediaUriWithHeaders === 'function') {
+        b.setMediaUriWithHeaders(streamTarget, resolved.mime || '', headersJson);
+      } else if (typeof b.setMediaUri === 'function') {
+        b.setMediaUri(streamTarget, resolved.mime || '');
+      }
+    }
+
+    externalMedia = {
+      name: resolved.title || 'Video',
+      size: 0,
+      mime: resolved.mime || 'video/*',
+      lastModified: 0,
+      uri: resolved.originalUrl || extracted,
+      resolvedUrl: resolved.resolvedUrl || '',
+      embedUrl: resolved.embedUrl || '',
+      linkKind: kind,
+      youtubeId: resolved.youtubeId || '',
+      vimeoId: resolved.vimeoId || '',
+      isPortrait: Boolean(resolved.isPortrait),
+      width: Number(resolved.width) || 0,
+      height: Number(resolved.height) || 0,
+      httpHeaders: resolved.headers || null,
+      preloadedCaptions: Array.isArray(resolved.captions) ? resolved.captions : null,
+      isStream: true
+    };
+    externalMedia.file = __virtualExternalFile(externalMedia);
+
+    const pickedInput = $('mediaFile');
+    if (pickedInput) pickedInput.value = '';
+    lastPickedMediaUri = '';
+    window.externalMediaUri = externalMedia.uri;
+
+    genCtrl.cancelActiveGeneration();
+    pendingHistoryProject = null;
+    pendingHistoryRelinkArmed = false;
+    resetGenerationResults();
+
+    const media = getActiveMedia();
+    currentFileName = String(externalMedia.name || 'video').replace(/\.[^/.]+$/, '') || 'video';
+    if ($('fileName')) $('fileName').innerText = externalMedia.name;
+    applySettings();
+    if (media) playerCtrl.setupPlayer(media, { forceReload: true });
+
+    if (statusEl) {
+      if (kind === 'youtube') statusEl.innerText = t('status.ytOpened');
+      else if (kind === 'direct') statusEl.innerText = t('status.streamOpened');
+      else statusEl.innerText = t('status.embedOpened');
+    }
+    updateButtonLabel();
+    closeMediaSourceSheet();
+    if (media) await restoreHistoryForMedia(media);
+    return true;
+  }
+
+  window.__onExternalLink = (rawUrl) => {
+    if (rawUrl) openMediaFromUrl(rawUrl);
+  };
+
+  if (mediaUrlForm) {
+    mediaUrlForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (mediaUrlInput) openMediaFromUrl(mediaUrlInput.value);
+    });
+  }
+
   $('translateLang').addEventListener('change', updateButtonLabel);
   $('model').addEventListener('change', updateButtonLabel);
 
@@ -2276,6 +2539,15 @@
       fileUri: getActiveFileUri(mediaF),
       fileMime: (mediaF && mediaF.type) || '',
       isStream: Boolean(mediaF && mediaF.isStream),
+      linkKind: (mediaF && mediaF.linkKind) || '',
+      youtubeId: (mediaF && mediaF.youtubeId) || '',
+      vimeoId: (mediaF && mediaF.vimeoId) || '',
+      embedUrl: (mediaF && mediaF.embedUrl) || '',
+      resolvedUrl: (mediaF && mediaF.resolvedUrl) || '',
+      isPortrait: Boolean(mediaF && mediaF.isPortrait),
+      width: Number(mediaF && mediaF.width) || 0,
+      height: Number(mediaF && mediaF.height) || 0,
+      httpHeaders: (mediaF && mediaF.httpHeaders) || null,
       updatedAt: Date.now(),
       model: 'subtitles',
       isComplete: true,

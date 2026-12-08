@@ -21,7 +21,7 @@
     else entry.reject(new Error(payload || 'Native async error'));
   };
 
-  function callNativeAsync(asyncMethod, fallbackSyncMethod, timeoutMs = 15000) {
+  function callNativeAsync(asyncMethod, fallbackSyncMethod, timeoutMs = 15000, ...args) {
     const bridge = getBridge();
     if (!bridge) return Promise.resolve(null);
     if (typeof bridge[asyncMethod] === 'function') {
@@ -33,7 +33,7 @@
         }, timeoutMs);
         pendingAsync.set(reqId, { resolve, reject, timer });
         try {
-          bridge[asyncMethod](reqId);
+          bridge[asyncMethod](reqId, ...args);
         } catch (e) {
           pendingAsync.delete(reqId);
           clearTimeout(timer);
@@ -44,7 +44,7 @@
     }
     if (fallbackSyncMethod && typeof bridge[fallbackSyncMethod] === 'function') {
       try {
-        return Promise.resolve(bridge[fallbackSyncMethod]());
+        return Promise.resolve(bridge[fallbackSyncMethod](...args));
       } catch (e) {
         diag.logWarn('bridge.' + fallbackSyncMethod, e);
         return Promise.resolve(null);

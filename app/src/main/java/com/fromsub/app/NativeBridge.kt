@@ -14,6 +14,21 @@ class NativeBridge(private val manager: ExoPlayerManager) {
     fun setMediaUri(uriString: String, mimeHint: String): Boolean = manager.setMediaUri(uriString, mimeHint)
 
     @JavascriptInterface
+    fun setMediaUriWithHeaders(uriString: String, mimeHint: String, headersJson: String): Boolean =
+        manager.setMediaUriWithHeaders(uriString, mimeHint, headersJson)
+
+    @JavascriptInterface
+    fun getClipboardText(): String = manager.getClipboardText()
+
+    @JavascriptInterface
+    fun requestResolveMediaUrlAsync(reqId: Int, rawUrl: String) =
+        manager.requestResolveMediaUrlAsync(reqId, rawUrl)
+
+    @JavascriptInterface
+    fun requestYouTubeSubtitlesAsync(reqId: Int, videoId: String) =
+        manager.requestYouTubeSubtitlesAsync(reqId, videoId)
+
+    @JavascriptInterface
     fun startForegroundService(statusText: String = "Generating subtitles...") =
         manager.startForegroundService(statusText)
 

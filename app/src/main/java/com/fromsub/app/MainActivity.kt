@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
     private var webViewRef: WebView? = null
     private var pendingExternalJson: String = ""
     private var pendingExternalImageJson: String = ""
+    private var pendingExternalLink: String = ""
     private var pendingAudioPermissionRequest: PermissionRequest? = null
     private var pendingNativeMicRequest: Boolean = false
     private val intentIoExecutor = Executors.newSingleThreadExecutor()
@@ -316,7 +317,7 @@ class MainActivity : ComponentActivity() {
                 val wv = webViewRef
                 if (wv != null) {
                     wv.evaluateJavascript(
-                        "(function(){ var wm = document.getElementById('m3WelcomeModal'); if (wm && wm.classList.contains('show')) { var wb = document.getElementById('welcomeStartBtn'); if (wb) wb.click(); return 'handled'; } var rm = document.getElementById('m3ReviewModal'); if (rm && rm.classList.contains('show')) { var rc = document.getElementById('reviewCloseBtn'); if (rc) rc.click(); return 'handled'; } var rpm = document.getElementById('m3ReviewPromptModal'); if (rpm && rpm.classList.contains('show')) { var rpl = document.getElementById('reviewPromptLaterBtn'); if (rpl) rpl.click(); return 'handled'; } var dm = document.getElementById('m3DonateModal'); if (dm && dm.classList.contains('show')) { var dc = document.getElementById('donateCloseBtn'); if (dc) dc.click(); return 'handled'; } var dpm = document.getElementById('m3DonatePromptModal'); if (dpm && dpm.classList.contains('show')) { var dpl = document.getElementById('donatePromptLaterBtn'); if (dpl) dpl.click(); return 'handled'; } var ps = document.getElementById('playerStyleSheet'); if (ps && ps.classList.contains('show')) { var psc = document.getElementById('closePlayerStyleBtn'); if (psc) psc.click(); return 'handled'; } var gs = document.getElementById('globalSettings'); if (gs && gs.classList.contains('show')) { var cb = document.getElementById('closeSettingsBtn'); if (cb) cb.click(); return 'handled'; } var pm = document.getElementById('settingsMenu'); if (pm && pm.classList.contains('show')) { pm.classList.remove('show'); var pb = document.getElementById('settingsBtn'); if (pb) pb.classList.remove('open'); return 'handled'; } var sm = document.getElementById('subMenu'); if (sm && sm.classList.contains('show')) { sm.classList.remove('show'); return 'handled'; } var mps = document.getElementById('modelPickerSheet'); if (mps && mps.classList.contains('show')) { var mc = document.getElementById('closeModelPickerBtn'); if (mc) mc.click(); return 'handled'; } var wls = document.getElementById('wordLookupSheet'); if (wls && wls.classList.contains('show')) { var c = document.getElementById('closeWordLookupBtn'); if (c) c.click(); return 'handled'; } var ab = document.getElementById('aiSummaryBox'); if (ab && ab.classList.contains('show')) { var ac = document.getElementById('closeAiBox'); if (ac) ac.click(); return 'handled'; } if (document.body.classList.contains('player-fullscreen-open')) { var fs = document.getElementById('fsBtn'); if (fs) fs.click(); return 'handled'; } return 'exit'; })()"
+                        "(function(){ var wm = document.getElementById('m3WelcomeModal'); if (wm && wm.classList.contains('show')) { var wb = document.getElementById('welcomeStartBtn'); if (wb) wb.click(); return 'handled'; } var ms = document.getElementById('mediaSourceSheet'); if (ms && ms.classList.contains('show')) { if (typeof window.__closeMediaSourceSheet === 'function') window.__closeMediaSourceSheet(); else { var msc = document.getElementById('closeMediaSourceBtn'); if (msc) msc.click(); } return 'handled'; } var rm = document.getElementById('m3ReviewModal'); if (rm && rm.classList.contains('show')) { var rc = document.getElementById('reviewCloseBtn'); if (rc) rc.click(); return 'handled'; } var rpm = document.getElementById('m3ReviewPromptModal'); if (rpm && rpm.classList.contains('show')) { var rpl = document.getElementById('reviewPromptLaterBtn'); if (rpl) rpl.click(); return 'handled'; } var dm = document.getElementById('m3DonateModal'); if (dm && dm.classList.contains('show')) { var dc = document.getElementById('donateCloseBtn'); if (dc) dc.click(); return 'handled'; } var dpm = document.getElementById('m3DonatePromptModal'); if (dpm && dpm.classList.contains('show')) { var dpl = document.getElementById('donatePromptLaterBtn'); if (dpl) dpl.click(); return 'handled'; } var ps = document.getElementById('playerStyleSheet'); if (ps && ps.classList.contains('show')) { var psc = document.getElementById('closePlayerStyleBtn'); if (psc) psc.click(); return 'handled'; } var gs = document.getElementById('globalSettings'); if (gs && gs.classList.contains('show')) { var cb = document.getElementById('closeSettingsBtn'); if (cb) cb.click(); return 'handled'; } var pm = document.getElementById('settingsMenu'); if (pm && pm.classList.contains('show')) { pm.classList.remove('show'); var pb = document.getElementById('settingsBtn'); if (pb) pb.classList.remove('open'); return 'handled'; } var sm = document.getElementById('subMenu'); if (sm && sm.classList.contains('show')) { sm.classList.remove('show'); return 'handled'; } var mps = document.getElementById('modelPickerSheet'); if (mps && mps.classList.contains('show')) { var mc = document.getElementById('closeModelPickerBtn'); if (mc) mc.click(); return 'handled'; } var wls = document.getElementById('wordLookupSheet'); if (wls && wls.classList.contains('show')) { var c = document.getElementById('closeWordLookupBtn'); if (c) c.click(); return 'handled'; } var ab = document.getElementById('aiSummaryBox'); if (ab && ab.classList.contains('show')) { var ac = document.getElementById('closeAiBox'); if (ac) ac.click(); return 'handled'; } if (document.body.classList.contains('player-fullscreen-open')) { var fs = document.getElementById('fsBtn'); if (fs) fs.click(); return 'handled'; } return 'exit'; })()"
                     ) { res ->
                         if (res != null && res.contains("handled")) {
                             // Вышли из полноэкранного плеера обратно в главное меню
@@ -446,6 +447,18 @@ class MainActivity : ComponentActivity() {
         if (intent == null) return
         if (intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND) return
 
+        if (intent.action == Intent.ACTION_SEND) {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!sharedText.isNullOrBlank()) {
+                val extracted = LinkMediaResolver.extractFirstUrl(sharedText)
+                if (extracted.isNotEmpty()) {
+                    pendingExternalLink = extracted
+                    flushPendingExternalLink()
+                    return
+                }
+            }
+        }
+
         val uri: Uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             else -> {
@@ -458,7 +471,15 @@ class MainActivity : ComponentActivity() {
         if (scheme != "content" && scheme != "file" && scheme != "http" && scheme != "https") return
         val isStream = scheme == "http" || scheme == "https"
         if (isStream) {
-            handleStreamIntent(uri, intent)
+            val urlStr = uri.toString()
+            if (LinkMediaResolver.extractYouTubeVideoId(urlStr) != null ||
+                LinkMediaResolver.extractVimeoVideoId(urlStr) != null
+            ) {
+                pendingExternalLink = urlStr
+                flushPendingExternalLink()
+            } else {
+                handleStreamIntent(uri, intent)
+            }
             return
         }
 
@@ -652,6 +673,25 @@ class MainActivity : ComponentActivity() {
         return json
     }
 
+    private fun flushPendingExternalLink() {
+        if (pendingExternalLink.isBlank()) return
+        val wv = webViewRef ?: return
+        val url = pendingExternalLink
+        pendingExternalLink = ""
+        wv.post {
+            wv.evaluateJavascript(
+                "window.__onExternalLink && window.__onExternalLink(${org.json.JSONObject.quote(url)});",
+                null
+            )
+        }
+    }
+
+    fun consumePendingExternalLink(): String {
+        val url = pendingExternalLink
+        pendingExternalLink = ""
+        return url
+    }
+
     fun requestNativeMicPermission() {
         runOnUiThread {
             if (ContextCompat.checkSelfPermission(
@@ -825,6 +865,9 @@ fun HybridVideoApp(
                         ): Boolean {
                             val uri = request?.url ?: return true
                             val urlStr = uri.toString()
+                            if (request.isForMainFrame == false) {
+                                return false
+                            }
                             if (
                                 urlStr.startsWith("https://appassets.androidplatform.net/") ||
                                 urlStr.startsWith("file:///android_asset/")
@@ -879,6 +922,13 @@ fun HybridVideoApp(
                             if (!pendingImg.isNullOrBlank()) {
                                 view.evaluateJavascript(
                                     "window.__onExternalImage && window.__onExternalImage(${org.json.JSONObject.quote(pendingImg)});",
+                                    null
+                                )
+                            }
+                            val pendingLink = activity?.consumePendingExternalLink()
+                            if (!pendingLink.isNullOrBlank()) {
+                                view.evaluateJavascript(
+                                    "window.__onExternalLink && window.__onExternalLink(${org.json.JSONObject.quote(pendingLink)});",
                                     null
                                 )
                             }

@@ -1,5 +1,6 @@
 package com.fromsub.app
 
+import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
@@ -31,6 +32,8 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -89,6 +92,20 @@ class ExoPlayerManager(
     private var currentMimeHint: String? = null
 
     @Volatile
+    private var currentHttpHeaders: Map<String, String> = emptyMap()
+
+    private val httpDataSourceFactory: DefaultHttpDataSource.Factory by lazy {
+        DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(12_000)
+            .setReadTimeoutMs(15_000)
+    }
+
+    private val mediaDataSourceFactory: DefaultDataSource.Factory by lazy {
+        DefaultDataSource.Factory(context, httpDataSourceFactory)
+    }
+
+    @Volatile
     private var webViewRef: WebView? = null
 
     @Volatile
@@ -145,7 +162,8 @@ class ExoPlayerManager(
         postJs = ::postJs,
         currentUriProvider = { currentVideoUri },
         currentMimeProvider = { currentMimeHint },
-        selectedAudioIndexProvider = { selectedAudioOrderIndex }
+        selectedAudioIndexProvider = { selectedAudioOrderIndex },
+        dataSourceFactoryProvider = { mediaDataSourceFactory }
     )
 
     init {
@@ -172,7 +190,7 @@ class ExoPlayerManager(
 
         ExoPlayer.Builder(context, renderersFactory)
             .setLoadControl(loadControl)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractorsFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory, extractorsFactory))
             .build()
             .apply {
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
@@ -302,6 +320,28 @@ class ExoPlayerManager(
     }
 
     fun setMediaUri(uriString: String, mimeHint: String? = null): Boolean {
+        return setMediaUriWithHeaders(uriString, mimeHint, null)
+    }
+
+    private fun parseHttpHeadersJson(headersJson: String?): Map<String, String> {
+        val raw = headersJson?.trim() ?: ""
+        if (raw.isEmpty() || !raw.startsWith("{")) return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val map = LinkedHashMap<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k, "").trim()
+                if (k.isNotBlank() && v.isNotEmpty()) map[k] = v
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun setMediaUriWithHeaders(uriString: String, mimeHint: String? = null, headersJson: String? = null): Boolean {
         val clean = uriString.trim()
         if (clean.isEmpty()) return false
         val uri = try {
@@ -312,6 +352,9 @@ class ExoPlayerManager(
         val scheme = uri.scheme?.lowercase() ?: ""
         val hint = mimeHint?.takeIf { it.isNotBlank() }
         if (scheme == "http" || scheme == "https") {
+            val headers = parseHttpHeadersJson(headersJson)
+            currentHttpHeaders = headers
+            httpDataSourceFactory.setDefaultRequestProperties(headers)
             storeMediaUri(uri, hint)
             return true
         }
@@ -333,8 +376,46 @@ class ExoPlayerManager(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         }
+        currentHttpHeaders = emptyMap()
+        httpDataSourceFactory.setDefaultRequestProperties(emptyMap())
         storeMediaUri(uri, hint)
         return true
+    }
+
+    fun getClipboardText(): String {
+        return try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return ""
+            val clip = cm.primaryClip ?: return ""
+            if (clip.itemCount <= 0) return ""
+            val text = clip.getItemAt(0)?.coerceToText(context)?.toString()?.trim() ?: ""
+            text.take(2048)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun requestResolveMediaUrlAsync(reqId: Int, rawUrl: String) {
+        ioExecutor.execute {
+            val payload = try {
+                LinkMediaResolver.resolveMediaUrl(rawUrl).toString()
+            } catch (e: Exception) {
+                Log.w(TAG, "requestResolveMediaUrlAsync failed: ${e.message}")
+                JSONObject().put("ok", false).put("error", e.message ?: "resolve_failed").toString()
+            }
+            postJs("if (window.__onNativeAsyncResult) window.__onNativeAsyncResult($reqId, true, ${JSONObject.quote(payload)});")
+        }
+    }
+
+    fun requestYouTubeSubtitlesAsync(reqId: Int, videoId: String) {
+        ioExecutor.execute {
+            val payload = try {
+                LinkMediaResolver.fetchYouTubeSubtitles(videoId).toString()
+            } catch (e: Exception) {
+                Log.w(TAG, "requestYouTubeSubtitlesAsync failed: ${e.message}")
+                JSONObject().put("ok", false).put("error", e.message ?: "yt_subs_failed").toString()
+            }
+            postJs("if (window.__onNativeAsyncResult) window.__onNativeAsyncResult($reqId, true, ${JSONObject.quote(payload)});")
+        }
     }
 
     fun getStoredMediaUri(): String = currentVideoUri?.toString() ?: ""

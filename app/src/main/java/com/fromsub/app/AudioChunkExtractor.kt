@@ -19,6 +19,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -47,7 +49,8 @@ class AudioChunkExtractor(
     private val postJs: (String) -> Unit,
     private val currentUriProvider: () -> Uri?,
     private val currentMimeProvider: () -> String?,
-    private val selectedAudioIndexProvider: () -> Int
+    private val selectedAudioIndexProvider: () -> Int,
+    private val dataSourceFactoryProvider: (() -> DataSource.Factory)? = null
 ) {
 
     private val activeSessionId = AtomicLong(0L)
@@ -301,9 +304,10 @@ class AudioChunkExtractor(
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
                 val renderersFactory = StreamAudioRenderersFactory(context, sink)
+                val dsFactory = dataSourceFactoryProvider?.invoke() ?: DefaultDataSource.Factory(context)
                 val player = ExoPlayer.Builder(context, renderersFactory)
                     .setLoadControl(loadControl)
-                    .setMediaSourceFactory(DefaultMediaSourceFactory(context))
+                    .setMediaSourceFactory(DefaultMediaSourceFactory(dsFactory))
                     .build()
                 capturePlayer = player
 

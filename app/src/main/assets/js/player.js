@@ -5,6 +5,7 @@
   const diag = root.diagnostics || { logWarn() {} };
   const bridgeMod = root.bridge;
   const subtitlesMod = root.subtitles;
+  const linkMediaMod = root.linkMedia;
 
   function createPlayerController(deps) {
     const {
@@ -79,6 +80,22 @@
     let lastVideoWidth = 0;
     let lastVideoHeight = 0;
     let usingNativeExoFallback = false;
+    let usingWebEmbed = false;
+    let webEmbedMode = '';
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytSyncTimer = null;
+    let ytPlaySeq = 0;
+    let vimeoIframe = null;
+    let vimeoMessageHandler = null;
+    let embedPaused = true;
+    let embedCurrentTime = 0;
+    let embedDuration = 0;
+    let embedPlaybackRate = 1;
+    let embedAnchorPerfMs = 0;
+    let embedPendingSeekSec = null;
+    let embedPendingPlay = false;
+    const webEmbedHostEl = document.getElementById('webEmbedHost');
     let hideControlsTimer = null;
     let audioTracksRefreshTimer = null;
     let lastTimeLabel = '';
@@ -114,7 +131,7 @@
     let audioCtx, gainNode, compressorNode, sourceNode;
 
     function initAudio() {
-      if (usingNativeExoFallback) return;
+      if (usingNativeExoFallback || usingWebEmbed) return;
       const vol = parseInt(volSlider.value, 10) || 100;
       const boost = getAudioBoost();
       if (!audioCtx && vol <= 100 && boost <= 100) return;
@@ -155,6 +172,19 @@
         }
         return;
       }
+      if (usingWebEmbed) {
+        if (webEmbedMode === 'youtube' && ytPlayer && ytReady && typeof ytPlayer.setVolume === 'function') {
+          try { ytPlayer.setVolume(Math.min(100, val || 0)); } catch (_) {}
+        } else if (webEmbedMode === 'vimeo' && vimeoIframe && vimeoIframe.contentWindow) {
+          try {
+            vimeoIframe.contentWindow.postMessage(
+              JSON.stringify({ method: 'setVolume', value: Math.min(1, (val || 0) / 100) }),
+              '*'
+            );
+          } catch (_) {}
+        }
+        return;
+      }
       const boost = getAudioBoost();
       if (val > 100 || boost > 100) initAudio();
       if (gainNode) {
@@ -170,7 +200,7 @@
       boostVal.textContent = val + '%';
       setAudioBoost(val);
       applySettings();
-      if (!usingNativeExoFallback) {
+      if (!usingNativeExoFallback && !usingWebEmbed) {
         if (val > 100) initAudio();
         if (gainNode) {
           gainNode.gain.value = ((parseInt(volSlider.value, 10) || 100) / 100) * (val / 100);
@@ -186,6 +216,7 @@
       const clamped = Math.min(2.0, Math.max(0.5, Number(spd) || 1));
       videoEl.playbackRate = clamped;
       nativePlaybackRate = clamped;
+      embedPlaybackRate = clamped;
       if (speedSlider) speedSlider.value = String(clamped);
       if (speedVal) speedVal.textContent = clamped.toFixed(clamped % 1 === 0 ? 1 : 2) + 'x';
       if (shadowSpeedBtn) {
@@ -197,6 +228,17 @@
         const b = bridgeMod.getBridge();
         if (b && typeof b.setSpeed === 'function') {
           try { b.setSpeed(clamped); } catch (err) { diag.logWarn('native.setSpeed', err); }
+        }
+      } else if (usingWebEmbed) {
+        if (webEmbedMode === 'youtube' && ytPlayer && ytReady && typeof ytPlayer.setPlaybackRate === 'function') {
+          try { ytPlayer.setPlaybackRate(clamped); } catch (_) {}
+        } else if (webEmbedMode === 'vimeo' && vimeoIframe && vimeoIframe.contentWindow) {
+          try {
+            vimeoIframe.contentWindow.postMessage(
+              JSON.stringify({ method: 'setPlaybackRate', value: clamped }),
+              '*'
+            );
+          } catch (_) {}
         }
       }
       return clamped;
@@ -700,6 +742,10 @@
 
     async function refreshAudioTracks() {
       if (!audioTrackAccItem || !audioTrackSelect) return;
+      if (usingWebEmbed) {
+        audioTrackAccItem.style.display = 'none';
+        return;
+      }
       const b = bridgeMod.getBridge();
       if (!b || (typeof b.requestAudioTracksAsync !== 'function' && typeof b.getAudioTracksJson !== 'function')) {
         audioTrackAccItem.style.display = 'none';
@@ -804,11 +850,13 @@
         const visible = Boolean(
           playerActive &&
           usingNativeExoFallback &&
+          !usingWebEmbed &&
           inVideoTab &&
           playerBox.style.display !== 'none' &&
           !document.body.classList.contains('global-settings-open') &&
           !document.body.classList.contains('welcome-modal-open') &&
-          !document.body.classList.contains('review-modal-open')
+          !document.body.classList.contains('review-modal-open') &&
+          !document.body.classList.contains('media-source-open')
         );
         if (!visible) {
           if (lastSentBoundsKey !== 'hidden') {
@@ -1046,6 +1094,370 @@
       };
     }
 
+    function stopYtSyncTimer() {
+      if (ytSyncTimer) {
+        clearInterval(ytSyncTimer);
+        ytSyncTimer = null;
+      }
+    }
+
+    function deactivateWebEmbed() {
+      ytPlaySeq++;
+      stopYtSyncTimer();
+      usingWebEmbed = false;
+      webEmbedMode = '';
+      embedPaused = true;
+      embedCurrentTime = 0;
+      embedDuration = 0;
+      embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      embedPendingSeekSec = null;
+      embedPendingPlay = false;
+
+      if (ytPlayer) {
+        try {
+          if (typeof ytPlayer.destroy === 'function') ytPlayer.destroy();
+        } catch (e) {
+          diag.logWarn('yt.destroy', e);
+        }
+        ytPlayer = null;
+      }
+      ytReady = false;
+
+      if (vimeoMessageHandler) {
+        window.removeEventListener('message', vimeoMessageHandler);
+        vimeoMessageHandler = null;
+      }
+      vimeoIframe = null;
+
+      if (webEmbedHostEl) {
+        webEmbedHostEl.innerHTML = '';
+      }
+      if (playerBox) {
+        playerBox.classList.remove('web-embed-active', 'web-embed-controlled', 'web-embed-passive');
+      }
+      bridgeMod.deactivateNativeExoFallback(videoEl);
+    }
+
+    function patchVideoElForWebEmbed(onPlayCmd, onPauseCmd, onSeekCmd, defaultW = 1280, defaultH = 720) {
+      lastVideoWidth = defaultW;
+      lastVideoHeight = defaultH;
+      embedPaused = true;
+      embedCurrentTime = 0;
+      embedDuration = 0;
+      embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+      Object.defineProperty(videoEl, 'currentTime', {
+        get() {
+          if (embedPaused) return embedCurrentTime;
+          const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const elapsed = Math.max(0, (nowMs - embedAnchorPerfMs) / 1000) * embedPlaybackRate;
+          const est = embedCurrentTime + elapsed;
+          return embedDuration > 0 ? Math.min(embedDuration, est) : est;
+        },
+        set(val) {
+          const sec = Math.max(0, Number(val) || 0);
+          embedCurrentTime = sec;
+          embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          if (typeof onSeekCmd === 'function') onSeekCmd(sec);
+        },
+        configurable: true
+      });
+
+      Object.defineProperty(videoEl, 'duration', {
+        get() { return embedDuration || 0; },
+        configurable: true
+      });
+      Object.defineProperty(videoEl, 'paused', {
+        get() { return embedPaused; },
+        configurable: true
+      });
+      Object.defineProperty(videoEl, 'videoWidth', {
+        get() { return lastVideoWidth || defaultW; },
+        configurable: true
+      });
+      Object.defineProperty(videoEl, 'videoHeight', {
+        get() { return lastVideoHeight || defaultH; },
+        configurable: true
+      });
+
+      videoEl.play = function () {
+        embedPaused = false;
+        embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (typeof onPlayCmd === 'function') onPlayCmd();
+        videoEl.dispatchEvent(new Event('play'));
+        return Promise.resolve();
+      };
+
+      videoEl.pause = function () {
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (!embedPaused) {
+          const elapsed = Math.max(0, (nowMs - embedAnchorPerfMs) / 1000) * embedPlaybackRate;
+          embedCurrentTime = embedDuration > 0 ? Math.min(embedDuration, embedCurrentTime + elapsed) : (embedCurrentTime + elapsed);
+        }
+        embedPaused = true;
+        embedAnchorPerfMs = nowMs;
+        if (typeof onPauseCmd === 'function') onPauseCmd();
+        videoEl.dispatchEvent(new Event('pause'));
+      };
+    }
+
+    function activateYouTubeEmbed(file) {
+      usingWebEmbed = true;
+      webEmbedMode = 'youtube';
+      const seq = ++ytPlaySeq;
+      const w = Number(file.width) || (file.isPortrait ? 720 : 1280);
+      const h = Number(file.height) || (file.isPortrait ? 1280 : 720);
+
+      if (playerBox) {
+        playerBox.classList.add('web-embed-active', 'web-embed-controlled');
+        playerBox.classList.remove('web-embed-passive');
+      }
+      if (webEmbedHostEl) {
+        webEmbedHostEl.innerHTML = '<div id="ytPlayerMount"></div>';
+      }
+
+      patchVideoElForWebEmbed(
+        () => {
+          embedPendingPlay = true;
+          if (ytPlayer && ytReady && typeof ytPlayer.playVideo === 'function') {
+            try { ytPlayer.playVideo(); } catch (_) {}
+          }
+        },
+        () => {
+          embedPendingPlay = false;
+          if (ytPlayer && ytReady && typeof ytPlayer.pauseVideo === 'function') {
+            try { ytPlayer.pauseVideo(); } catch (_) {}
+          }
+        },
+        (sec) => {
+          embedPendingSeekSec = sec;
+          if (ytPlayer && ytReady && typeof ytPlayer.seekTo === 'function') {
+            try { ytPlayer.seekTo(sec, true); } catch (_) {}
+            embedPendingSeekSec = null;
+          }
+        },
+        w,
+        h
+      );
+
+      syncPlayerAspectRatio(w, h);
+      const lm = linkMediaMod || (window.SubLyter && window.SubLyter.linkMedia);
+      if (!lm || typeof lm.loadYouTubeIframeApi !== 'function') {
+        diag.logWarn('yt.init', 'YouTube API loader unavailable');
+        return;
+      }
+
+      lm.loadYouTubeIframeApi().then((YT) => {
+        if (seq !== ytPlaySeq || !usingWebEmbed || webEmbedMode !== 'youtube') return;
+        const mount = document.getElementById('ytPlayerMount');
+        if (!mount) return;
+        const origin = (window.location && /^https?:/i.test(window.location.origin)) ? window.location.origin : undefined;
+        ytPlayer = new YT.Player(mount, {
+          videoId: file.youtubeId,
+          width: '100%',
+          height: '100%',
+          host: 'https://www.youtube.com',
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            iv_load_policy: 3,
+            cc_load_policy: 0,
+            fs: 0,
+            disablekb: 1,
+            enablejsapi: 1,
+            ...(origin ? { origin } : {})
+          },
+          events: {
+            onReady: () => {
+              if (seq !== ytPlaySeq) return;
+              ytReady = true;
+              try {
+                const dur = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
+                if (dur > 0) {
+                  embedDuration = dur;
+                  videoEl.dispatchEvent(new Event('loadedmetadata'));
+                }
+                const volValNow = parseInt(volSlider.value, 10);
+                if (Number.isFinite(volValNow) && typeof ytPlayer.setVolume === 'function') {
+                  ytPlayer.setVolume(Math.min(100, Math.max(0, volValNow)));
+                }
+                if (embedPlaybackRate !== 1 && typeof ytPlayer.setPlaybackRate === 'function') {
+                  ytPlayer.setPlaybackRate(embedPlaybackRate);
+                }
+                if (embedPendingSeekSec !== null && typeof ytPlayer.seekTo === 'function') {
+                  ytPlayer.seekTo(embedPendingSeekSec, true);
+                  embedPendingSeekSec = null;
+                }
+                if (embedPendingPlay && typeof ytPlayer.playVideo === 'function') {
+                  ytPlayer.playVideo();
+                }
+              } catch (e) {
+                diag.logWarn('yt.onReady', e);
+              }
+              syncTimeUI();
+              updateSubtitleFrame();
+            },
+            onStateChange: (ev) => {
+              if (seq !== ytPlaySeq || !ytPlayer) return;
+              const st = ev && ev.data;
+              const YTState = YT.PlayerState || { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
+              const dur = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
+              if (dur > 0 && Math.abs(dur - embedDuration) > 0.1) {
+                embedDuration = dur;
+                videoEl.dispatchEvent(new Event('loadedmetadata'));
+              }
+              const pos = Number(ytPlayer.getCurrentTime && ytPlayer.getCurrentTime());
+              if (Number.isFinite(pos) && pos >= 0) {
+                embedCurrentTime = pos;
+                embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+              }
+              if (st === YTState.PLAYING) {
+                embedPaused = false;
+                embedPendingPlay = false;
+                stopYtSyncTimer();
+                ytSyncTimer = setInterval(() => {
+                  if (!usingWebEmbed || webEmbedMode !== 'youtube' || !ytPlayer || !ytReady) return;
+                  try {
+                    const tNow = Number(ytPlayer.getCurrentTime());
+                    if (Number.isFinite(tNow) && tNow >= 0) {
+                      embedCurrentTime = tNow;
+                      embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                    }
+                    const dNow = Number(ytPlayer.getDuration());
+                    if (Number.isFinite(dNow) && dNow > 0 && Math.abs(dNow - embedDuration) > 0.2) {
+                      embedDuration = dNow;
+                    }
+                  } catch (_) {}
+                }, 150);
+                videoEl.dispatchEvent(new Event('play'));
+                startRenderLoop();
+              } else if (st === YTState.PAUSED || st === YTState.ENDED || st === YTState.CUED) {
+                embedPaused = true;
+                stopYtSyncTimer();
+                videoEl.dispatchEvent(new Event('pause'));
+              }
+              syncTimeUI();
+              updateSubtitleFrame();
+            },
+            onError: (ev) => {
+              diag.logWarn('yt.playerError', ev && ev.data);
+              if (statusEl) {
+                statusEl.innerText = t('status.ytEmbedBlocked', { code: (ev && ev.data) || 0 });
+              }
+            }
+          }
+        });
+      }).catch((e) => {
+        diag.logWarn('yt.apiLoad', e);
+        if (statusEl) statusEl.innerText = 'YouTube Player error: ' + (e && e.message ? e.message : String(e));
+      });
+    }
+
+    function activateVimeoEmbed(file) {
+      usingWebEmbed = true;
+      webEmbedMode = 'vimeo';
+      const w = Number(file.width) || (file.isPortrait ? 720 : 1280);
+      const h = Number(file.height) || (file.isPortrait ? 1280 : 720);
+      const src = file.embedUrl || `https://player.vimeo.com/video/${file.vimeoId}?api=1&playsinline=1`;
+
+      if (playerBox) {
+        playerBox.classList.add('web-embed-active', 'web-embed-controlled');
+        playerBox.classList.remove('web-embed-passive');
+      }
+      if (webEmbedHostEl) {
+        const ifr = document.createElement('iframe');
+        ifr.src = src;
+        ifr.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+        ifr.allowFullscreen = true;
+        webEmbedHostEl.innerHTML = '';
+        webEmbedHostEl.appendChild(ifr);
+        vimeoIframe = ifr;
+      }
+
+      const sendVimeoCmd = (method, value) => {
+        if (!vimeoIframe || !vimeoIframe.contentWindow) return;
+        try {
+          vimeoIframe.contentWindow.postMessage(
+            JSON.stringify(value !== undefined ? { method, value } : { method }),
+            '*'
+          );
+        } catch (_) {}
+      };
+
+      vimeoMessageHandler = (event) => {
+        if (!usingWebEmbed || webEmbedMode !== 'vimeo') return;
+        let msg = event.data;
+        if (typeof msg === 'string') {
+          try { msg = JSON.parse(msg); } catch (_) { return; }
+        }
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.event === 'ready') {
+          sendVimeoCmd('addEventListener', 'play');
+          sendVimeoCmd('addEventListener', 'pause');
+          sendVimeoCmd('addEventListener', 'ended');
+          sendVimeoCmd('addEventListener', 'timeupdate');
+          return;
+        }
+        if (msg.data && typeof msg.data.duration === 'number' && msg.data.duration > 0) {
+          if (Math.abs(msg.data.duration - embedDuration) > 0.1) {
+            embedDuration = msg.data.duration;
+            videoEl.dispatchEvent(new Event('loadedmetadata'));
+          }
+        }
+        if (msg.data && typeof msg.data.seconds === 'number') {
+          embedCurrentTime = msg.data.seconds;
+          embedAnchorPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        }
+        if (msg.event === 'play') {
+          embedPaused = false;
+          videoEl.dispatchEvent(new Event('play'));
+          startRenderLoop();
+        } else if (msg.event === 'pause' || msg.event === 'ended') {
+          embedPaused = true;
+          videoEl.dispatchEvent(new Event('pause'));
+        }
+        syncTimeUI();
+        updateSubtitleFrame();
+      };
+      window.addEventListener('message', vimeoMessageHandler);
+
+      patchVideoElForWebEmbed(
+        () => sendVimeoCmd('play'),
+        () => sendVimeoCmd('pause'),
+        (sec) => sendVimeoCmd('setCurrentTime', sec),
+        w,
+        h
+      );
+      syncPlayerAspectRatio(w, h);
+    }
+
+    function activateGenericEmbed(file) {
+      usingWebEmbed = true;
+      webEmbedMode = 'embed';
+      const w = Number(file.width) || (file.isPortrait ? 720 : 1280);
+      const h = Number(file.height) || (file.isPortrait ? 1280 : 720);
+      const src = file.embedUrl || file.uri || '';
+
+      if (playerBox) {
+        playerBox.classList.add('web-embed-active', 'web-embed-passive');
+        playerBox.classList.remove('web-embed-controlled');
+      }
+      if (webEmbedHostEl) {
+        const ifr = document.createElement('iframe');
+        ifr.src = src;
+        ifr.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+        ifr.allowFullscreen = true;
+        webEmbedHostEl.innerHTML = '';
+        webEmbedHostEl.appendChild(ifr);
+      }
+
+      patchVideoElForWebEmbed(null, null, null, w, h);
+      syncPlayerAspectRatio(w, h);
+    }
+
     function setupPlayer(file, opts = {}) {
       const newSig = getFileSignature(file);
       const forceReload = Boolean(opts && opts.forceReload);
@@ -1065,6 +1477,9 @@
         playerBox.style.aspectRatio = '';
         playerBox.style.removeProperty('--video-ar');
 
+        if (usingWebEmbed) {
+          deactivateWebEmbed();
+        }
         if (usingNativeExoFallback) {
           usingNativeExoFallback = false;
           if (nativeSyncTimer) {
@@ -1098,11 +1513,22 @@
       playerActive = true;
 
       if (isNewMedia) {
-        if (file.isExternalMedia) {
-          try {
-            if (window.__activateNativeExoFallback) window.__activateNativeExoFallback();
-          } catch (e) {
-            diag.logWarn('player.externalFallback', e);
+        if (file.linkKind === 'youtube' && file.youtubeId) {
+          activateYouTubeEmbed(file);
+        } else if (file.linkKind === 'vimeo' && file.vimeoId) {
+          activateVimeoEmbed(file);
+        } else if (file.linkKind === 'embed' && (file.embedUrl || file.uri)) {
+          activateGenericEmbed(file);
+        } else if (file.isExternalMedia) {
+          const b = bridgeMod.getBridge();
+          if (b && window.__activateNativeExoFallback) {
+            try {
+              window.__activateNativeExoFallback();
+            } catch (e) {
+              diag.logWarn('player.externalFallback', e);
+            }
+          } else {
+            videoEl.src = file.resolvedUrl || file.uri || '';
           }
         } else {
           mediaObjectURL = URL.createObjectURL(file);
@@ -1160,6 +1586,9 @@
       if (subMenu) subMenu.classList.remove('show');
       if (document.body.classList.contains('player-fullscreen-open') || document.fullscreenElement || document.webkitFullscreenElement) {
         exitFullscreenPlayer();
+      }
+      if (usingWebEmbed) {
+        deactivateWebEmbed();
       }
       if (usingNativeExoFallback) {
         usingNativeExoFallback = false;
@@ -1365,6 +1794,7 @@
       }
     });
     videoEl.addEventListener('error', () => {
+      if (usingWebEmbed) return;
       const b = bridgeMod.getBridge();
       if (b && !usingNativeExoFallback) {
         usingNativeExoFallback = true;
@@ -1564,6 +1994,7 @@
     }
 
     playerBox.addEventListener('click', (e) => {
+      if (usingWebEmbed && webEmbedMode === 'embed') return;
       if (controlsEl.contains(e.target) || settingsMenu.contains(e.target) || (subMenu && subMenu.contains(e.target)) || (e.target.closest && e.target.closest('#subtitleText .word.tappable, #subtitleSecondaryText .word.tappable'))) return;
       const rect = playerBox.getBoundingClientRect();
       const x = e.clientX - rect.left;

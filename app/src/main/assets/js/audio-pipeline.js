@@ -421,13 +421,16 @@
       const lwMod = localWhisperMod || (window.SubLyter && window.SubLyter.localWhisper);
       const isLocalModel = Boolean(lwMod && lwMod.isLocalWhisperModel(model));
 
-      if (isDeepgramModel && !deepgramKey) {
-        showMissingApiStatus(true, 'deepgram');
-        return;
-      }
-      if (!isDeepgramModel && !isLocalModel && !keys.length) {
-        showMissingApiStatus(true, 'groq');
-        return;
+      const hasYtSource = file.linkKind === 'youtube' && Boolean(file.youtubeId);
+      if (!hasYtSource) {
+        if (isDeepgramModel && !deepgramKey) {
+          showMissingApiStatus(true, 'deepgram');
+          return;
+        }
+        if (!isDeepgramModel && !isLocalModel && !keys.length) {
+          showMissingApiStatus(true, 'groq');
+          return;
+        }
       }
       if (Boolean(targetLang) && !keys.length && !geminiKey) {
         showMissingApiStatus(true, 'groq');
@@ -510,6 +513,15 @@
           fileUri: file.uri || (bridge && typeof bridge.getStoredMediaUri === 'function' ? bridge.getStoredMediaUri() : '') || '',
           fileMime: file.type || '',
           isStream: Boolean(file.isStream),
+          linkKind: file.linkKind || '',
+          youtubeId: file.youtubeId || '',
+          vimeoId: file.vimeoId || '',
+          embedUrl: file.embedUrl || '',
+          resolvedUrl: file.resolvedUrl || '',
+          isPortrait: Boolean(file.isPortrait),
+          width: Number(file.width) || 0,
+          height: Number(file.height) || 0,
+          httpHeaders: file.httpHeaders || null,
           updatedAt: now,
           model,
           isComplete: false,
@@ -534,7 +546,66 @@
           let allWords = [];
           let usedEmbeddedSubtitles = false;
 
+          if (file.linkKind === 'youtube' && file.youtubeId && startFromSec === 0) {
+            setStatus(t('status.ytLoadingCaptions'), 15);
+            try {
+              const ytRaw = bridge
+                ? await bridgeMod.callNativeAsync('requestYouTubeSubtitlesAsync', null, 20000, file.youtubeId)
+                : null;
+              const ytCap = ytRaw ? JSON.parse(ytRaw) : null;
+              if (ytCap && ytCap.ok && Array.isArray(ytCap.segments) && ytCap.segments.length) {
+                ytCap.segments.forEach((s) => {
+                  if (s && s.text) {
+                    const item = { start: Number(s.start) || 0, end: Number(s.end) || 0, text: String(s.text).trim() };
+                    if (Array.isArray(s.words) && s.words.length) item.words = s.words;
+                    allSegments.push(item);
+                  }
+                });
+                if (Array.isArray(ytCap.words)) {
+                  ytCap.words.forEach((w) => {
+                    if (w && w.word) allWords.push(w);
+                  });
+                }
+                if (allSegments.length) {
+                  usedEmbeddedSubtitles = true;
+                  setStatus(t('status.ytCaptionsLoaded', { n: allSegments.length }), 50);
+                }
+              } else if (ytCap && ytCap.audioStreamUrl && bridge && typeof bridge.setMediaUri === 'function') {
+                if (isDeepgramModel && !deepgramKey) {
+                  throw new Error(t('status.missingDeepgramKey'));
+                }
+                if (!isDeepgramModel && !isLocalModel && !keys.length) {
+                  throw new Error(t('status.missingApiGen'));
+                }
+                bridge.setMediaUri(ytCap.audioStreamUrl, 'audio/mp4');
+              } else {
+                throw new Error(t('status.ytNoCaptions'));
+              }
+            } catch (e) {
+              diag.logWarn('gen.ytCaptions', e);
+              throw e;
+            }
+          }
+
           if (
+            !usedEmbeddedSubtitles &&
+            Array.isArray(file.preloadedCaptions) &&
+            file.preloadedCaptions.length &&
+            startFromSec === 0
+          ) {
+            file.preloadedCaptions.forEach((s) => {
+              if (s && s.text) {
+                allSegments.push({ start: Number(s.start) || 0, end: Number(s.end) || 0, text: String(s.text).trim() });
+              }
+            });
+            if (allSegments.length) {
+              usedEmbeddedSubtitles = true;
+              setStatus(t('status.embeddedExtracted', { n: allSegments.length }), 50);
+            }
+          }
+
+          if (
+            !usedEmbeddedSubtitles &&
             !isLocalModel &&
             !isBatchMode &&
             !file.isStream &&
@@ -563,6 +634,9 @@
           }
 
           if (!usedEmbeddedSubtitles) {
+            if (file.linkKind === 'embed' && (!bridge || !bridge.hasNativeVideo())) {
+              throw new Error(t('status.embedNoAudioStream'));
+            }
             if (isLocalModel && !lwMod.isModelDownloaded(model)) {
               setStatus(t('status.downloadingModel', { model }));
               await lwMod.downloadModel(model, ({ pct }) => {
@@ -1136,6 +1210,15 @@
             fileUri: file.uri || (bridge && typeof bridge.getStoredMediaUri === 'function' ? bridge.getStoredMediaUri() : '') || '',
             fileMime: file.type || '',
             isStream: Boolean(file.isStream),
+            linkKind: file.linkKind || '',
+            youtubeId: file.youtubeId || '',
+            vimeoId: file.vimeoId || '',
+            embedUrl: file.embedUrl || '',
+            resolvedUrl: file.resolvedUrl || '',
+            isPortrait: Boolean(file.isPortrait),
+            width: Number(file.width) || 0,
+            height: Number(file.height) || 0,
+            httpHeaders: file.httpHeaders || null,
             updatedAt: Date.now(),
             model,
             isComplete: true,

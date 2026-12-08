@@ -37,11 +37,217 @@
 .home-drop #fileName { font-size: 12px; opacity: 0.78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-drop.has-file #fileName { font-size: 14px; font-weight: 600; opacity: 0.94; }
 .home-drop .file-pill {
-  padding: 7px 14px;
-  font-size: 12.5px;
+  padding: 6px 14px;
+  font-size: 18px;
+  line-height: 1;
   background: var(--md-primary);
   color: var(--md-on-primary);
   border: none;
+}
+
+/* Compact Material You bottom sheet for picking file vs pasting URL */
+#mediaSourceBackdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 18, 0.72);
+  z-index: 99992;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+}
+#mediaSourceBackdrop.show {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.26s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+}
+#mediaSourceSheet {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, var(--nav-bar-inset, 16px));
+  transform: translate3d(-50%, 34px, 0) scale(0.94);
+  width: 92%;
+  max-width: 420px;
+  max-height: 78vh;
+  overflow-y: auto;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  border-radius: 28px;
+  padding: 16px 16px 18px;
+  z-index: 99993;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  will-change: transform, opacity;
+  transition: opacity 0.20s cubic-bezier(0.4, 0, 1, 1), transform 0.22s cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 0.22s;
+}
+#mediaSourceSheet.show {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(-50%, 0, 0) scale(1);
+  transition: opacity 0.24s cubic-bezier(0.2, 0, 0, 1), transform 0.36s cubic-bezier(0.22, 1.08, 0.36, 1), visibility 0s linear 0s;
+}
+
+.m3-source-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m3-source-link-card {
+  border-radius: 20px;
+  background: var(--md-surface-container);
+  overflow: hidden;
+  transition: background-color 0.16s ease;
+}
+.m3-source-link-card.open {
+  background: color-mix(in srgb, var(--md-primary-container) 26%, var(--md-surface-container));
+}
+.m3-source-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 20px;
+  border: none;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+.m3-source-link-card .m3-source-option-link {
+  background: transparent;
+}
+.m3-source-option:active { transform: scale(0.985); }
+.m3-source-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.m3-source-ic svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.m3-source-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.m3-source-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.m3-source-desc {
+  font-size: 11.8px;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m3-source-arrow {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--md-on-surface-variant);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s ease;
+}
+.m3-source-link-card.open .m3-source-arrow {
+  transform: rotate(180deg);
+}
+
+.m3-source-link-panel {
+  display: none;
+  padding: 0 12px 12px;
+  flex-direction: column;
+  gap: 8px;
+}
+.m3-source-link-card.open .m3-source-link-panel {
+  display: flex;
+}
+.m3-source-link-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+#mediaUrlInput {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font-size: 13px;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#mediaUrlInput:focus {
+  outline: none;
+  border-color: var(--md-primary);
+}
+.m3-source-paste-btn,
+.m3-source-go-btn {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 13px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.14s ease;
+}
+.m3-source-paste-btn {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+.m3-source-go-btn {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.m3-source-go-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.m3-source-paste-btn:active,
+.m3-source-go-btn:active {
+  transform: scale(0.95);
+}
+.m3-source-link-status {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  min-height: 0;
+}
+.m3-source-link-status:empty {
+  display: none;
 }
 
 body[data-m3-mode="light"] #hubPanelVideo .file-box.home-drop {
@@ -49,3 +255,20 @@ body[data-m3-mode="light"] #hubPanelVideo .file-box.home-drop {
   border: none;
 }
 body[data-m3-mode="light"] .home-drop-title { color: #0f172a; }
+body[data-m3-mode="light"] #mediaSourceBackdrop {
+  background: rgba(15, 23, 42, 0.36);
+}
+body[data-m3-mode="light"] #mediaSourceSheet {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.22);
+}
+body[data-m3-mode="light"] .m3-source-option,
+body[data-m3-mode="light"] .m3-source-link-card {
+  background: #f1f5f9;
+}
+body[data-m3-mode="light"] #mediaUrlInput {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}

@@ -293,6 +293,7 @@ body[data-m3-mode="light"] #vttPanel { color: #1e293b; box-shadow: 0 4px 16px rg
 body.global-settings-open #playerContainer,
 body.welcome-modal-open #playerContainer,
 body.review-modal-open #playerContainer,
+body.media-source-open #playerContainer,
 body.hub-non-video-tab:not(.player-fullscreen-open) #playerContainer {
   display: none !important;
   visibility: hidden;
@@ -392,6 +393,55 @@ body.player-fullscreen-open video#videoPlayer,
 }
 video#videoPlayer.fill-crop { object-fit: cover; }
 video#videoPlayer.fill-stretch { object-fit: fill; }
+
+#webEmbedHost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 2;
+  background: #000000;
+  overflow: hidden;
+}
+#webEmbedHost iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+#embedTouchShield {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 5;
+  background: transparent;
+}
+#playerContainer.web-embed-active video#videoPlayer {
+  opacity: 0;
+  pointer-events: none;
+}
+#playerContainer.web-embed-active #webEmbedHost {
+  display: block;
+}
+#playerContainer.web-embed-controlled #embedTouchShield {
+  display: block;
+}
+#playerContainer.web-embed-passive #embedTouchShield {
+  display: none;
+}
+#playerContainer.web-embed-passive #playerControls {
+  justify-content: flex-end;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0) 100%);
+  pointer-events: none;
+}
+#playerContainer.web-embed-passive #playerControls .ctrl-btn {
+  pointer-events: auto;
+}
+#playerContainer.web-embed-passive #timeText,
+#playerContainer.web-embed-passive #seekBar {
+  display: none;
+}
 
 #subtitleOverlay {
   position: absolute;

@@ -149,15 +149,15 @@
     <option value="Vietnamese">Translate to Vietnamese</option>
   </select>
 
-  <label class="file-box home-drop" for="mediaFile">
+  <div class="file-box home-drop" id="mediaSourceTrigger" role="button" tabindex="0">
     <span class="home-drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6c-1.15-.68-2.5.15-2.5 1.48v9.84c0 1.33 1.35 2.16 2.5 1.48l8.48-4.92c1.14-.66 1.14-2.3 0-2.96L8.5 5.6z"/></svg></span>
     <span class="home-drop-text">
       <span class="home-drop-title" id="homeDropTitle">Choose a video</span>
       <span id="fileName" data-i18n="file.notSelected">Not selected</span>
     </span>
-    <span class="file-pill" data-i18n="file.pill">File</span>
-    <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv" style="display:none" />
-  </label>
+    <span class="file-pill" aria-hidden="true">+</span>
+  </div>
+  <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv" style="display:none" />
 
   <button id="btn" data-i18n="btn.generate">Generate subtitles</button>
   <div id="progressWrap"><div id="progressBar"></div></div>
@@ -359,6 +359,8 @@
 
   <div id="playerContainer">
     <video id="videoPlayer" playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+    <div id="webEmbedHost" aria-hidden="true"></div>
+    <div id="embedTouchShield" aria-hidden="true"></div>
 
     <div id="subtitleOverlay">
       <div id="subtitleText" class="bg-on"></div>
@@ -1367,6 +1369,50 @@
     </div>
   </div>
 
+  <!-- Media Source Compact Bottom Sheet (File or Link) -->
+  <div id="mediaSourceBackdrop"></div>
+  <div id="mediaSourceSheet" role="dialog" aria-modal="true" aria-labelledby="mediaSourceSheetTitle">
+    <div class="m3-sheet-handle" aria-hidden="true"></div>
+    <div class="m3-lookup-head">
+      <h3 class="m3-studio-title" id="mediaSourceSheetTitle" data-i18n="source.sheetTitle" style="font-size:18px;">Add video or audio</h3>
+      <button type="button" class="close-btn" id="closeMediaSourceBtn" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="m3-source-options">
+      <button type="button" class="m3-source-option" id="sourcePickFileBtn">
+        <span class="m3-source-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-4.5L7 20"/></svg>
+        </span>
+        <span class="m3-source-copy">
+          <span class="m3-source-title" data-i18n="source.pickFile">Choose from gallery / files</span>
+          <span class="m3-source-desc" data-i18n="source.pickFileDesc">MP4, MKV, MOV, audio from phone</span>
+        </span>
+        <svg class="m3-source-arrow" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <div class="m3-source-link-card" id="sourceLinkCard">
+        <button type="button" class="m3-source-option m3-source-option-link" id="sourcePasteLinkBtn" aria-expanded="false">
+          <span class="m3-source-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </span>
+          <span class="m3-source-copy">
+            <span class="m3-source-title" data-i18n="source.pasteLink">Paste link</span>
+            <span class="m3-source-desc" data-i18n="source.linkHint">YouTube, TikTok, Instagram, Vimeo, MP4...</span>
+          </span>
+          <svg class="m3-source-arrow" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="m3-source-link-panel" id="sourceLinkPanel">
+          <form class="m3-source-link-form" id="mediaUrlForm" autocomplete="off">
+            <input type="url" id="mediaUrlInput" inputmode="url" enterkeyhint="go" data-i18n-placeholder="source.urlPlaceholder" placeholder="https://youtu.be/... or video link" />
+            <button type="button" class="m3-source-paste-btn" id="mediaUrlPasteBtn" data-i18n="source.pasteBtn">Paste</button>
+            <button type="submit" class="m3-source-go-btn" id="mediaUrlSubmitBtn" data-i18n="source.openBtn">Open</button>
+          </form>
+          <div class="m3-source-link-status" id="mediaUrlStatus" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom Material You Speech Model Sheet -->
   <div id="modelPickerBackdrop"></div>
   <div id="modelPickerSheet" role="dialog" aria-modal="true" aria-labelledby="modelPickerSheetTitle">
@@ -1482,7 +1528,7 @@
   <div id="welcomeBackdrop"></div>
   <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="m3-welcome-hero">
-      <span class="m3-welcome-eyebrow">SubLyter · 1.3.6</span>
+      <span class="m3-welcome-eyebrow">SubLyter · 1.3.7</span>
       <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
       <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
     </div>
@@ -1660,6 +1706,7 @@
   <script defer src="js/storage.js"></script>
   <script defer src="js/i18n.js"></script>
   <script defer src="js/subtitles.js"></script>
+  <script defer src="js/link-media.js"></script>
   <script defer src="js/groq-api.js"></script>
   <script defer src="js/deepgram-api.js"></script>
   <script defer src="js/gemini-qa.js"></script>
