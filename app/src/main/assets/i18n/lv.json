@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram pieprasa pieteikšanos vai ir bloķējis anonīmu piekļuvi šim video.",
+  "source.noDirectVideo": "Šai saitei netika atrasta tīra tiešā video straume."
 }

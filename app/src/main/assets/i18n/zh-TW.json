@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram 需要登入或已封鎖匿名存取此影片。",
+  "source.noDirectVideo": "找不到此連結的純淨直接影片串流。"
 }

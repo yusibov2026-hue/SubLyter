@@ -38,7 +38,7 @@
       return abs[0].replace(/[.,;)\]]+$/, '');
     }
     const bare = text.match(
-      /(?:(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|tiktok\.com|instagram\.com)\/[^\s<>"']+)/i
+      /(?:(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|tiktok\.com|instagram\.com|instagr\.am)\/[^\s<>"']+)/i
     );
     if (bare) {
       return 'https://' + bare[0].replace(/[.,;)\]]+$/, '');
@@ -84,6 +84,36 @@
     return null;
   }
 
+  function extractInstagramShortcode(rawUrl) {
+    const url = extractUrlFromText(rawUrl);
+    if (!url) return null;
+    try {
+      const u = new URL(url);
+      const host = u.hostname.toLowerCase().replace(/^(?:www\.|m\.)/, '');
+      if (!host.endsWith('instagram.com') && host !== 'instagr.am') return null;
+      const segs = u.pathname.split('/').filter(Boolean);
+      if (segs.length >= 2 && segs[0] === 'accounts' && segs[1] === 'login') {
+        const nextRaw = u.searchParams.get('next');
+        if (nextRaw) {
+          const decoded = decodeURIComponent(nextRaw).trim();
+          const nextUrl = /^https?:/i.test(decoded)
+            ? decoded
+            : 'https://www.instagram.com/' + decoded.replace(/^\/+/, '');
+          return extractInstagramShortcode(nextUrl);
+        }
+        return null;
+      }
+      const types = ['reel', 'reels', 'p', 'tv'];
+      if (segs.length >= 2 && types.includes(segs[0].toLowerCase())) {
+        return /^[A-Za-z0-9_-]{5,32}$/.test(segs[1]) ? segs[1] : null;
+      }
+      if (segs.length >= 3 && types.includes(segs[1].toLowerCase())) {
+        return /^[A-Za-z0-9_-]{5,32}$/.test(segs[2]) ? segs[2] : null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function guessMimeFromUrl(rawUrl) {
     const clean = String(rawUrl || '').split('?')[0].split('#')[0];
     const dot = clean.lastIndexOf('.');
@@ -115,21 +145,6 @@
       };
     }
 
-    const vimeoId = extractVimeoId(url);
-    if (vimeoId) {
-      return {
-        ok: true,
-        kind: 'vimeo',
-        vimeoId,
-        originalUrl: url,
-        embedUrl: `https://player.vimeo.com/video/${vimeoId}?api=1&playsinline=1`,
-        title: 'Vimeo Video',
-        width: 1280,
-        height: 720,
-        isPortrait: false
-      };
-    }
-
     const directMime = guessMimeFromUrl(url);
     if (directMime) {
       let name = 'Stream';
@@ -149,49 +164,7 @@
       };
     }
 
-    try {
-      const u = new URL(url);
-      const host = u.hostname.toLowerCase().replace(/^www\./, '');
-      if (host.endsWith('tiktok.com')) {
-        const m = u.pathname.match(/\/video\/(\d+)/);
-        return {
-          ok: true,
-          kind: 'embed',
-          originalUrl: url,
-          embedUrl: m ? `https://www.tiktok.com/embed/v2/${m[1]}` : url,
-          title: 'TikTok Video',
-          width: 720,
-          height: 1280,
-          isPortrait: true
-        };
-      }
-      if (host.endsWith('instagram.com')) {
-        const m = u.pathname.match(/\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
-        const type = m ? (m[1].toLowerCase() === 'reels' ? 'reel' : m[1].toLowerCase()) : '';
-        return {
-          ok: true,
-          kind: 'embed',
-          originalUrl: url,
-          embedUrl: m ? `https://www.instagram.com/${type}/${m[2]}/embed/` : url,
-          title: 'Instagram Video',
-          width: 720,
-          height: 1280,
-          isPortrait: true
-        };
-      }
-      return {
-        ok: true,
-        kind: 'embed',
-        originalUrl: url,
-        embedUrl: url,
-        title: host || 'Video',
-        width: 1280,
-        height: 720,
-        isPortrait: false
-      };
-    } catch (_) {
-      return { ok: false, error: 'invalid_url' };
-    }
+    return { ok: false, error: 'no_direct_video', originalUrl: url };
   }
 
   function decodeHtmlEntities(str) {
@@ -330,6 +303,7 @@
     extractUrlFromText,
     extractYouTubeId,
     extractVimeoId,
+    extractInstagramShortcode,
     guessMimeFromUrl,
     isDirectMediaUrl,
     classifyMediaUrl,

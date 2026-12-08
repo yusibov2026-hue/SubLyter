@@ -7,6 +7,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 object LinkMediaResolver {
 
@@ -43,7 +44,7 @@ object LinkMediaResolver {
             return absMatch.value.trimEnd('.', ',', ';', ')', ']')
         }
         val bareMatch = Regex(
-            """(?:(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|tiktok\.com|instagram\.com)/[^\s<>"']+)""",
+            """(?:(?:www\.|m\.|vm\.|vt\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|tiktok\.com|instagram\.com|instagr\.am)/[^\s<>"']+)""",
             RegexOption.IGNORE_CASE
         ).find(trimmed)
         if (bareMatch != null) {
@@ -89,6 +90,38 @@ object LinkMediaResolver {
         return null
     }
 
+    fun extractInstagramShortcode(rawUrl: String): String? {
+        val url = extractFirstUrl(rawUrl)
+        if (url.isEmpty()) return null
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return null
+        if (!host.endsWith("instagram.com") && host != "instagr.am") return null
+
+        val segs = uri.pathSegments ?: emptyList()
+        if (segs.size >= 2 && segs[0] == "accounts" && segs[1] == "login") {
+            val nextRaw = uri.getQueryParameter("next")
+            if (!nextRaw.isNullOrBlank()) {
+                val decoded = Uri.decode(nextRaw).trim()
+                val nextUrl = if (decoded.startsWith("http", ignoreCase = true)) {
+                    decoded
+                } else {
+                    "https://www.instagram.com/" + decoded.trimStart('/')
+                }
+                return extractInstagramShortcode(nextUrl)
+            }
+            return null
+        }
+
+        val types = setOf("reel", "reels", "p", "tv")
+        if (segs.size >= 2 && segs[0].lowercase() in types) {
+            return segs[1].takeIf { it.matches(Regex("""[A-Za-z0-9_-]{5,32}""")) }
+        }
+        if (segs.size >= 3 && segs[1].lowercase() in types) {
+            return segs[2].takeIf { it.matches(Regex("""[A-Za-z0-9_-]{5,32}""")) }
+        }
+        return null
+    }
+
     private fun guessMimeFromUrl(url: String): String {
         val clean = url.substringBefore('?').substringBefore('#')
         val ext = clean.substringAfterLast('.', "").lowercase()
@@ -116,7 +149,8 @@ object LinkMediaResolver {
         userAgent: String = DESKTOP_UA,
         referer: String? = null,
         maxBytes: Int = 750_000,
-        readBodyIfHtmlOrJson: Boolean = true
+        readBodyIfHtmlOrJson: Boolean = true,
+        extraHeaders: Map<String, String> = emptyMap()
     ): HttpFetchResult {
         var currentUrl = urlStr
         val cookieMap = LinkedHashMap<String, String>()
@@ -132,6 +166,7 @@ object LinkMediaResolver {
                 setRequestProperty("Accept", "text/html,application/xhtml+xml,application/json,video/*,audio/*,*/*;q=0.8")
                 setRequestProperty("Accept-Language", "en-US,en;q=0.9,ru;q=0.8")
                 if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
+                extraHeaders.forEach { (k, v) -> setRequestProperty(k, v) }
                 if (cookieMap.isNotEmpty()) {
                     setRequestProperty("Cookie", cookieMap.entries.joinToString("; ") { "${it.key}=${it.value}" })
                 }
@@ -199,6 +234,38 @@ object LinkMediaResolver {
         }
     }
 
+    private fun postForm(
+        urlStr: String,
+        formParams: Map<String, String>,
+        extraHeaders: Map<String, String> = emptyMap(),
+        userAgent: String = DESKTOP_UA
+    ): HttpFetchResult {
+        val encodedBody = formParams.entries.joinToString("&") { (k, v) ->
+            URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8")
+        }
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 12_000
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
+            setRequestProperty("User-Agent", userAgent)
+            setRequestProperty("Accept", "*/*")
+            extraHeaders.forEach { (k, v) -> setRequestProperty(k, v) }
+        }
+        return try {
+            conn.outputStream.use { os ->
+                os.write(encodedBody.toByteArray(Charsets.UTF_8))
+            }
+            val code = conn.responseCode
+            val stream = if (code >= 400) conn.errorStream else conn.inputStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            HttpFetchResult(urlStr, code, conn.contentType ?: "", "", text)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     fun resolveMediaUrl(rawInput: String): JSONObject {
         val url = extractFirstUrl(rawInput)
         if (url.isEmpty()) {
@@ -231,7 +298,13 @@ object LinkMediaResolver {
             return resolveVimeo(vimeoId, url)
         }
 
-        // 4. Probe HTTP target (follows redirects for vm.tiktok.com, youtu.be, shorteners, direct CDNs)
+        // 3.5 TikTok: try clean no-watermark direct extractor first (works with short vm.tiktok.com links too)
+        val origHost = runCatching { Uri.parse(url).host?.lowercase()?.removePrefix("www.") ?: "" }.getOrDefault("")
+        if (origHost == "tiktok.com" || origHost.endsWith(".tiktok.com")) {
+            return resolveTikTok(url, url, "", "")
+        }
+
+        // 4. Probe HTTP target (follows redirects for shorteners, Instagram /share/ links, direct CDNs)
         val probe = runCatching { fetchUrl(url, userAgent = DESKTOP_UA) }.getOrNull()
         val finalUrl = probe?.finalUrl ?: url
 
@@ -264,14 +337,14 @@ object LinkMediaResolver {
         val host = runCatching { Uri.parse(finalUrl).host?.lowercase()?.removePrefix("www.") ?: "" }.getOrDefault("")
         val html = probe?.body ?: ""
 
-        if (host.endsWith("tiktok.com")) {
+        if (host == "tiktok.com" || host.endsWith(".tiktok.com")) {
             return resolveTikTok(url, finalUrl, html, probe?.cookies ?: "")
         }
-        if (host.endsWith("instagram.com")) {
-            return resolveInstagram(url, finalUrl, html)
+        if (origHost.endsWith("instagram.com") || origHost == "instagr.am" || host.endsWith("instagram.com") || host == "instagr.am") {
+            return resolveInstagram(url, finalUrl, html, probe?.cookies ?: "", probe?.statusCode ?: 0)
         }
 
-        // 5. Generic video web page extractor
+        // 5. Generic direct video extractor (no web iframe fallback)
         return resolveGenericPage(url, finalUrl, html)
     }
 
@@ -373,40 +446,66 @@ object LinkMediaResolver {
                 }
             }
         }
-        return JSONObject().apply {
-            put("ok", true)
-            put("kind", "vimeo")
-            put("vimeoId", vimeoId)
-            put("originalUrl", originalUrl)
-            put("embedUrl", "https://player.vimeo.com/video/$vimeoId?api=1&playsinline=1")
-            put("title", "Vimeo Video")
-            put("width", 1280)
-            put("height", 720)
-            put("isPortrait", false)
-        }
+        return JSONObject().put("ok", false).put("error", "no_direct_video")
     }
 
     private fun unescapeJsonString(raw: String): String {
         return raw
+            .replace("""\\/""", "/")
             .replace("""\/""", "/")
+            .replace("""\\u0026""", "&")
             .replace("""\u0026""", "&")
+            .replace("""\\u002F""", "/")
             .replace("""\u002F""", "/")
+            .replace("""\\u003D""", "=")
             .replace("""\u003D""", "=")
             .replace("&amp;", "&")
             .trim()
     }
 
     private fun resolveTikTok(originalUrl: String, finalUrl: String, initialHtml: String, initialCookies: String): JSONObject {
+        // Tier 1: Clean watermark-free MP4 via TikWM API (hdplay -> play, never wmplay)
+        runCatching {
+            val apiUrl = "https://www.tikwm.com/api/?hd=1&url=" + URLEncoder.encode(originalUrl, "UTF-8")
+            val apiRes = fetchUrl(apiUrl, userAgent = BROWSER_UA, maxBytes = 300_000)
+            if (apiRes.statusCode in 200..299 && apiRes.body.trimStart().startsWith("{")) {
+                val root = JSONObject(apiRes.body)
+                if (root.optInt("code", -1) == 0) {
+                    val data = root.optJSONObject("data")
+                    val rawPlay = data?.optString("hdplay", "")?.trim()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: data?.optString("play", "")?.trim()
+                        ?: ""
+                    if (rawPlay.isNotBlank()) {
+                        val cleanUrl = if (rawPlay.startsWith("/")) "https://www.tikwm.com$rawPlay" else rawPlay
+                        val ttTitle = data?.optString("title", "")?.trim()?.takeIf { it.isNotEmpty() } ?: "TikTok Video"
+                        return JSONObject().apply {
+                            put("ok", true)
+                            put("kind", "direct")
+                            put("originalUrl", originalUrl)
+                            put("resolvedUrl", cleanUrl)
+                            put("mime", "video/mp4")
+                            put("title", ttTitle.take(120))
+                            put("width", 720)
+                            put("height", 1280)
+                            put("isPortrait", true)
+                            put("headers", JSONObject().put("User-Agent", BROWSER_UA))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tier 2: Fallback to non-watermarked playAddr JSON inside TikTok HTML
+        var probedCookies = initialCookies
         val html = if (initialHtml.isNotEmpty()) initialHtml else {
-            runCatching { fetchUrl(finalUrl, userAgent = DESKTOP_UA, maxBytes = 850_000).body }.getOrDefault("")
+            val res = runCatching { fetchUrl(finalUrl, userAgent = DESKTOP_UA, maxBytes = 850_000) }.getOrNull()
+            if (res != null && probedCookies.isBlank()) probedCookies = res.cookies
+            res?.body ?: ""
         }
         var title = extractMetaContent(html, "og:title") ?: "TikTok Video"
-        val videoId = Regex("""/video/(\d+)""").find(finalUrl)?.groupValues?.getOrNull(1)
-            ?: Regex(""""id":"(\d{15,22})"""").find(html)?.groupValues?.getOrNull(1)
-
         val candidates = listOf(
             Regex(""""playAddr"\s*:\s*"([^"]+)""""),
-            Regex(""""downloadAddr"\s*:\s*"([^"]+)""""),
             Regex(""""PlayAddr"\s*:\s*\{\s*"UrlList"\s*:\s*\[\s*"([^"]+)""""),
             Regex("""https?:\\u002F\\u002F[^"'\\]+tiktokcdn[^"']+""")
         )
@@ -427,7 +526,7 @@ object LinkMediaResolver {
             val headers = JSONObject().apply {
                 put("Referer", "https://www.tiktok.com/")
                 put("User-Agent", DESKTOP_UA)
-                if (initialCookies.isNotBlank()) put("Cookie", initialCookies)
+                if (probedCookies.isNotBlank()) put("Cookie", probedCookies)
             }
             return JSONObject().apply {
                 put("ok", true)
@@ -443,70 +542,182 @@ object LinkMediaResolver {
             }
         }
 
-        if (!videoId.isNullOrBlank()) {
-            return JSONObject().apply {
-                put("ok", true)
-                put("kind", "embed")
-                put("originalUrl", originalUrl)
-                put("embedUrl", "https://www.tiktok.com/embed/v2/$videoId")
-                put("title", title.take(120))
-                put("width", 720)
-                put("height", 1280)
-                put("isPortrait", true)
+        return JSONObject().put("ok", false).put("error", "no_direct_video")
+    }
+
+    private fun extractInstagramVideoFromText(text: String): String? {
+        if (text.isEmpty()) return null
+        val candidates = listOfNotNull(
+            extractMetaContent(text, "og:video:secure_url"),
+            extractMetaContent(text, "og:video:url"),
+            extractMetaContent(text, "og:video"),
+            Regex("""\\"video_url\\":\\"([^\\"]+)\\"""").find(text)?.groupValues?.getOrNull(1),
+            Regex(""""video_url"\s*:\s*"([^"]+)"""").find(text)?.groupValues?.getOrNull(1),
+            Regex(""""video_versions"\s*:\s*\[\s*\{[^\}]*?"url"\s*:\s*"([^"]+)"""").find(text)?.groupValues?.getOrNull(1),
+            Regex("""<video\b[^>]*\bsrc=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(text)?.groupValues?.getOrNull(1)
+        )
+        for (raw in candidates) {
+            val clean = unescapeJsonString(raw)
+            if (clean.startsWith("http", ignoreCase = true) &&
+                !clean.contains(".html", ignoreCase = true) &&
+                !clean.contains("instagram.com/accounts", ignoreCase = true)
+            ) {
+                return clean
             }
         }
+        return null
+    }
+
+    private fun buildInstagramDirectResult(
+        originalUrl: String,
+        directUrl: String,
+        title: String,
+        width: Int = 720,
+        height: Int = 1280
+    ): JSONObject {
+        val cleanW = if (width > 0) width else 720
+        val cleanH = if (height > 0) height else 1280
         return JSONObject().apply {
             put("ok", true)
-            put("kind", "embed")
+            put("kind", "direct")
             put("originalUrl", originalUrl)
-            put("embedUrl", finalUrl)
+            put("resolvedUrl", directUrl)
+            put("mime", "video/mp4")
             put("title", title.take(120))
-            put("width", 720)
-            put("height", 1280)
-            put("isPortrait", true)
+            put("width", cleanW)
+            put("height", cleanH)
+            put("isPortrait", cleanH >= cleanW)
+            put(
+                "headers",
+                JSONObject()
+                    .put("Referer", "https://www.instagram.com/")
+                    .put("User-Agent", DESKTOP_UA)
+            )
         }
     }
 
-    private fun resolveInstagram(originalUrl: String, finalUrl: String, html: String): JSONObject {
-        val title = extractMetaContent(html, "og:title") ?: "Instagram Video"
-        val ogVideo = extractMetaContent(html, "og:video:secure_url")
-            ?: extractMetaContent(html, "og:video")
-            ?: Regex(""""video_url"\s*:\s*"([^"]+)"""").find(html)?.groupValues?.getOrNull(1)
+    private fun resolveInstagram(
+        originalUrl: String,
+        finalUrl: String,
+        initialHtml: String,
+        initialCookies: String,
+        initialStatus: Int
+    ): JSONObject {
+        var title = extractMetaContent(initialHtml, "og:title")
+            ?.takeIf { it.isNotBlank() && !it.equals("Instagram", ignoreCase = true) }
+            ?: "Instagram Video"
 
-        val directUrl = ogVideo?.let { unescapeJsonString(it) }?.takeIf { it.startsWith("http") }
-        if (!directUrl.isNullOrBlank()) {
-            return JSONObject().apply {
-                put("ok", true)
-                put("kind", "direct")
-                put("originalUrl", originalUrl)
-                put("resolvedUrl", directUrl)
-                put("mime", "video/mp4")
-                put("title", title.take(120))
-                put("width", 720)
-                put("height", 1280)
-                put("isPortrait", true)
-                put("headers", JSONObject().put("Referer", "https://www.instagram.com/"))
+        // Tier 1: Direct video URL already present in initial HTML
+        extractInstagramVideoFromText(initialHtml)?.let { direct ->
+            return buildInstagramDirectResult(originalUrl, direct, title)
+        }
+
+        val shortcode = extractInstagramShortcode(finalUrl) ?: extractInstagramShortcode(originalUrl)
+        var loginRequired = finalUrl.contains("/accounts/login", ignoreCase = true) ||
+            initialStatus == 401 || initialStatus == 429
+
+        var cookies = initialCookies
+        var lsdToken = "AVqbxe3J_YA"
+
+        // Tier 2: Captioned embed JSON (works on many public reels/posts without login)
+        if (!shortcode.isNullOrBlank()) {
+            runCatching {
+                val embUrl = "https://www.instagram.com/p/$shortcode/embed/captioned/"
+                val embRes = fetchUrl(embUrl, userAgent = DESKTOP_UA, maxBytes = 900_000)
+                if (embRes.cookies.isNotBlank()) cookies = embRes.cookies
+                Regex(""""LSD"\s*,\s*\[\]\s*,\s*\{"token"\s*:\s*"([^"]+)"""")
+                    .find(embRes.body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+                    ?.let { lsdToken = it }
+
+                extractMetaContent(embRes.body, "og:title")
+                    ?.takeIf { it.isNotBlank() && !it.equals("Instagram", ignoreCase = true) }
+                    ?.let { title = it }
+
+                extractInstagramVideoFromText(embRes.body)?.let { direct ->
+                    return buildInstagramDirectResult(originalUrl, direct, title)
+                }
+            }
+
+            // Tier 3: Public GraphQL post query (PolarisPostActionLoadPostQueryQuery)
+            val csrf = Regex("""(?:^|;\s*)csrftoken=([^;]+)""").find(cookies)?.groupValues?.getOrNull(1) ?: ""
+            for (docId in listOf("8845758582119845", "10015901848480474")) {
+                val gqlRes = runCatching {
+                    val gqlHeaders = LinkedHashMap<String, String>().apply {
+                        put("X-IG-App-ID", "936619743392459")
+                        put("X-FB-LSD", lsdToken)
+                        put("X-FB-Friendly-Name", "PolarisPostActionLoadPostQueryQuery")
+                        put("X-ASBD-ID", "129477")
+                        put("Origin", "https://www.instagram.com")
+                        put("Referer", "https://www.instagram.com/p/$shortcode/")
+                        if (csrf.isNotBlank()) put("X-CSRFToken", csrf)
+                        if (cookies.isNotBlank()) put("Cookie", cookies)
+                    }
+                    postForm(
+                        "https://www.instagram.com/graphql/query",
+                        mapOf(
+                            "av" to "0",
+                            "__d" to "www",
+                            "__user" to "0",
+                            "__a" to "1",
+                            "lsd" to lsdToken,
+                            "fb_api_caller_class" to "RelayModern",
+                            "fb_api_req_friendly_name" to "PolarisPostActionLoadPostQueryQuery",
+                            "variables" to JSONObject().put("shortcode", shortcode).toString(),
+                            "doc_id" to docId
+                        ),
+                        extraHeaders = gqlHeaders,
+                        userAgent = DESKTOP_UA
+                    )
+                }.getOrNull() ?: continue
+
+                if (gqlRes.statusCode == 401 || gqlRes.statusCode == 429 ||
+                    gqlRes.body.contains(""""require_login":true""", ignoreCase = true)
+                ) {
+                    loginRequired = true
+                }
+
+                if (gqlRes.statusCode in 200..299 && gqlRes.body.trimStart().startsWith("{")) {
+                    val mediaObj = runCatching {
+                        val data = JSONObject(gqlRes.body).optJSONObject("data")
+                        data?.optJSONObject("xdt_shortcode_media") ?: data?.optJSONObject("shortcode_media")
+                    }.getOrNull()
+                    if (mediaObj != null) {
+                        var vUrl = mediaObj.optString("video_url", "").trim()
+                        var w = mediaObj.optJSONObject("dimensions")?.optInt("width", 720) ?: 720
+                        var h = mediaObj.optJSONObject("dimensions")?.optInt("height", 1280) ?: 1280
+                        if (vUrl.isBlank()) {
+                            val sidecar = mediaObj.optJSONObject("edge_sidecar_to_children")?.optJSONArray("edges")
+                            if (sidecar != null) {
+                                for (i in 0 until sidecar.length()) {
+                                    val node = sidecar.optJSONObject(i)?.optJSONObject("node") ?: continue
+                                    val cand = node.optString("video_url", "").trim()
+                                    if (cand.startsWith("http")) {
+                                        vUrl = cand
+                                        w = node.optJSONObject("dimensions")?.optInt("width", w) ?: w
+                                        h = node.optJSONObject("dimensions")?.optInt("height", h) ?: h
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                        val capText = mediaObj.optJSONObject("edge_media_to_caption")
+                            ?.optJSONArray("edges")?.optJSONObject(0)
+                            ?.optJSONObject("node")?.optString("text", "")?.trim()
+                        if (!capText.isNullOrBlank()) title = capText
+                        if (vUrl.startsWith("http")) {
+                            return buildInstagramDirectResult(originalUrl, unescapeJsonString(vUrl), title, w, h)
+                        }
+                    }
+                    extractInstagramVideoFromText(gqlRes.body)?.let { direct ->
+                        return buildInstagramDirectResult(originalUrl, direct, title)
+                    }
+                }
             }
         }
 
-        val igMatch = Regex("""instagram\.com/(reel|reels|p|tv)/([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE).find(finalUrl)
-        val embedUrl = if (igMatch != null) {
-            val type = igMatch.groupValues[1].lowercase().let { if (it == "reels") "reel" else it }
-            val code = igMatch.groupValues[2]
-            "https://www.instagram.com/$type/$code/embed/"
-        } else {
-            finalUrl
-        }
-        return JSONObject().apply {
-            put("ok", true)
-            put("kind", "embed")
-            put("originalUrl", originalUrl)
-            put("embedUrl", embedUrl)
-            put("title", title.take(120))
-            put("width", 720)
-            put("height", 1280)
-            put("isPortrait", true)
-        }
+        return JSONObject()
+            .put("ok", false)
+            .put("error", if (loginRequired) "instagram_login_required" else "no_direct_video")
     }
 
     private fun resolveGenericPage(originalUrl: String, finalUrl: String, html: String): JSONObject {
@@ -530,8 +741,10 @@ object LinkMediaResolver {
                 val clean = unescapeJsonString(cand)
                 if (clean.startsWith("http")) clean else URL(URL(finalUrl), clean).toString()
             }.getOrNull() ?: continue
+            val lower = resolved.lowercase()
+            if (lower.contains("youtube.com/embed") || lower.contains("/embed/") || lower.endsWith(".html")) continue
             val mime = guessMimeFromUrl(resolved).ifBlank { "video/mp4" }
-            if (resolved.startsWith("http") && !resolved.contains("youtube.com/embed", true)) {
+            if (resolved.startsWith("http")) {
                 return JSONObject().apply {
                     put("ok", true)
                     put("kind", "direct")
@@ -549,27 +762,9 @@ object LinkMediaResolver {
             val cleanEmbed = unescapeJsonString(playerEmbed)
             extractYouTubeVideoId(cleanEmbed)?.let { return buildYouTubeResult(it, cleanEmbed) }
             extractVimeoVideoId(cleanEmbed)?.let { return resolveVimeo(it, cleanEmbed) }
-            return JSONObject().apply {
-                put("ok", true)
-                put("kind", "embed")
-                put("originalUrl", originalUrl)
-                put("embedUrl", cleanEmbed)
-                put("title", title.take(120))
-            }
         }
 
-        // Fallback: load webpage directly in embed frame if any URL is valid so any link still opens
-        if (html.isNotBlank()) {
-            return JSONObject().apply {
-                put("ok", true)
-                put("kind", "embed")
-                put("originalUrl", originalUrl)
-                put("embedUrl", finalUrl)
-                put("title", title.take(120))
-            }
-        }
-
-        return JSONObject().put("ok", false).put("error", "no_video_found")
+        return JSONObject().put("ok", false).put("error", "no_direct_video")
     }
 
     private fun extractMetaContent(html: String, key: String): String? {
@@ -593,7 +788,7 @@ object LinkMediaResolver {
         }
 
         var playerJson: JSONObject? = null
-        // Try Innertube Android client first (fast structured JSON with captionTracks + audio formats)
+        // Try Innertube ANDROID_VR client first (fast structured JSON with captionTracks + audio formats)
         runCatching {
             val req = JSONObject().apply {
                 put("videoId", cleanId)
@@ -602,16 +797,22 @@ object LinkMediaResolver {
                     JSONObject().put(
                         "client",
                         JSONObject()
-                            .put("clientName", "ANDROID")
-                            .put("clientVersion", "19.09.37")
-                            .put("androidSdkVersion", 30)
+                            .put("clientName", "ANDROID_VR")
+                            .put("clientVersion", "1.56.21")
+                            .put("deviceMake", "Oculus")
+                            .put("deviceModel", "Quest 3")
+                            .put("osName", "Android")
+                            .put("osVersion", "12L")
+                            .put("androidSdkVersion", 32)
+                            .put("hl", "en")
+                            .put("gl", "US")
                     )
                 )
             }
             val res = postJson(
                 "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
                 req,
-                userAgent = "com.google.android.youtube/19.09.37 (Linux; U; Android 11) gzip"
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
             )
             if (res.statusCode in 200..299 && res.body.startsWith("{")) {
                 playerJson = JSONObject(res.body)

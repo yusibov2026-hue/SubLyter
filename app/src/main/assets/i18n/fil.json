@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Kinakailangan ng Instagram ang pag-login o hinarang ang anonymous access sa video na ito.",
+  "source.noDirectVideo": "Walang nahanap na malinis na direktang video stream para sa link na ito."
 }

@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "A área de transferência não contém um link de vídeo.",
   "source.invalidUrl": "Cole um link de vídeo válido (https://...).",
   "source.resolving": "Verificando link do vídeo...",
-  "source.resolveFailed": "Não foi possível abrir este link."
+  "source.resolveFailed": "Não foi possível abrir este link.",
+  "source.instagramBlocked": "O Instagram exige login ou bloqueou o acesso anônimo a este vídeo.",
+  "source.noDirectVideo": "Não foi encontrado um fluxo de vídeo direto e limpo para este link."
 }

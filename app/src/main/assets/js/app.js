@@ -1213,7 +1213,8 @@
       const dualLang = (studioCtrl && typeof studioCtrl.getDualSubLang === 'function')
         ? studioCtrl.getDualSubLang()
         : 'original';
-      const mainLang = cachedWhisper.activeLang || '';
+      const activeTargetLang = ($('translateLang') && $('translateLang').value) || '';
+      const mainLang = cachedWhisper.activeLang || (liveOriginalCues.length ? activeTargetLang : '');
       if (!dualLang || dualLang === 'original') {
         return mainLang ? getOriginalCues() : [];
       }
@@ -1308,7 +1309,9 @@
       if (playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
       return;
     }
-    if (!getApiKeys().length) {
+    const geminiKey = (geminiKeyInput && geminiKeyInput.value.trim()) || storageMod.getGeminiKeyFromKeystore();
+    const geminiModel = (geminiModelSelect && geminiModelSelect.value) || 'gemini-2.5-flash';
+    if (!getApiKeys().length && !geminiKey) {
       if (statusElRef) statusElRef.textContent = t('status.missingApiGen');
       return;
     }
@@ -1319,14 +1322,20 @@
     if (statusElRef) statusElRef.textContent = t('subMenu.translating');
     try {
       const cloned = subtitlesMod.cloneCues(sourceCues);
-      const dualConcurrency = Math.min(10, Math.max(2, getApiKeys().length * 3));
+      const dualConcurrency = getApiKeys().length ? Math.min(10, Math.max(2, getApiKeys().length * 3)) : 2;
       const failed = await groqMod.translateSegments(
         cloned,
         dualLang,
         null,
         dualAbortCtrl.signal,
         dualConcurrency,
-        { keyPool, t, primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b' }
+        {
+          keyPool,
+          t,
+          primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b',
+          geminiKey,
+          geminiModel
+        }
       );
       cachedWhisper.translations[dualLang] = cloned;
       if (statusElRef) {
@@ -2110,6 +2119,10 @@
   };
 
   function resetGenerationResults() {
+    if (dualAbortCtrl) {
+      try { dualAbortCtrl.abort(); } catch (_) {}
+      dualAbortCtrl = null;
+    }
     cues = [];
     liveOriginalCues = [];
     playerCtrl.resetOverlayState();
@@ -2430,7 +2443,10 @@
     if (mediaUrlSubmitBtn) mediaUrlSubmitBtn.disabled = false;
 
     if (!resolved || !resolved.ok) {
-      const errMsg = t('source.resolveFailed');
+      const errCode = resolved && resolved.error;
+      const errMsg = errCode === 'instagram_login_required'
+        ? t('source.instagramBlocked')
+        : (errCode === 'no_direct_video' ? t('source.noDirectVideo') : t('source.resolveFailed'));
       if (mediaUrlStatus) mediaUrlStatus.textContent = errMsg;
       if (statusEl) statusEl.innerText = errMsg;
       return false;

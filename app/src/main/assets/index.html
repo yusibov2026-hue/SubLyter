@@ -155,7 +155,7 @@
       <span class="home-drop-title" id="homeDropTitle">Choose a video</span>
       <span id="fileName" data-i18n="file.notSelected">Not selected</span>
     </span>
-    <span class="file-pill" aria-hidden="true">+</span>
+    <span class="file-pill" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
   </div>
   <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv" style="display:none" />
 
@@ -1404,8 +1404,10 @@
         <div class="m3-source-link-panel" id="sourceLinkPanel">
           <form class="m3-source-link-form" id="mediaUrlForm" autocomplete="off">
             <input type="url" id="mediaUrlInput" inputmode="url" enterkeyhint="go" data-i18n-placeholder="source.urlPlaceholder" placeholder="https://youtu.be/... or video link" />
-            <button type="button" class="m3-source-paste-btn" id="mediaUrlPasteBtn" data-i18n="source.pasteBtn">Paste</button>
-            <button type="submit" class="m3-source-go-btn" id="mediaUrlSubmitBtn" data-i18n="source.openBtn">Open</button>
+            <div class="m3-source-link-actions">
+              <button type="button" class="m3-source-paste-btn" id="mediaUrlPasteBtn" data-i18n="source.pasteBtn">Paste</button>
+              <button type="submit" class="m3-source-go-btn" id="mediaUrlSubmitBtn" data-i18n="source.openBtn">Open</button>
+            </div>
           </form>
           <div class="m3-source-link-status" id="mediaUrlStatus" aria-live="polite"></div>
         </div>

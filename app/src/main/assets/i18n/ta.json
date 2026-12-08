@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram உள்நுழைவைக் கோருகிறது அல்லது இந்த வீடியோவிற்கான அநாமதேய அணுகலைத் தடுத்துள்ளது.",
+  "source.noDirectVideo": "இந்த இணைப்பிற்கு சுத்தமான நேரடி வீடியோ ஸ்ட்ரீம் கிடைக்கவில்லை."
 }

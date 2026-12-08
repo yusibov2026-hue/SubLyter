@@ -386,6 +386,8 @@
     'source.invalidUrl': 'Paste a valid video link (https://...).',
     'source.resolving': 'Checking video link...',
     'source.resolveFailed': 'Could not open this link.',
+    'source.instagramBlocked': 'Instagram requires login or blocked anonymous access to this video.',
+    'source.noDirectVideo': 'Clean direct video stream not found for this link.',
     'status.downloadingModel': '📥 Downloading {model}...',
     'status.downloadingModelPct': '📥 Downloading {model}: {pct}%',
     'status.firstSubsReady': '▶️ First subtitles ready — you can watch while remaining parts process...',

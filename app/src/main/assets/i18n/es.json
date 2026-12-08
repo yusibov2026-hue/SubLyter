@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "El portapapeles no contiene un enlace de video.",
   "source.invalidUrl": "Pega un enlace de video válido (https://...).",
   "source.resolving": "Comprobando enlace de video...",
-  "source.resolveFailed": "No se pudo abrir este enlace."
+  "source.resolveFailed": "No se pudo abrir este enlace.",
+  "source.instagramBlocked": "Instagram requiere iniciar sesión o bloqueó el acceso anónimo a este video.",
+  "source.noDirectVideo": "No se encontró un flujo de video directo y limpio para este enlace."
 }

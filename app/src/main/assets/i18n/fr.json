@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Le presse-papiers ne contient pas de lien vidéo.",
   "source.invalidUrl": "Collez un lien vidéo valide (https://...).",
   "source.resolving": "Vérification du lien vidéo...",
-  "source.resolveFailed": "Impossible d'ouvrir ce lien."
+  "source.resolveFailed": "Impossible d'ouvrir ce lien.",
+  "source.instagramBlocked": "Instagram exige une connexion ou bloque l’accès anonyme à cette vidéo.",
+  "source.noDirectVideo": "Aucun flux vidéo direct et propre n’a été trouvé pour ce lien."
 }

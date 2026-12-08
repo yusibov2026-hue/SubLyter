@@ -540,6 +540,7 @@
         setProgress
       };
 
+      let generationCompletedOk = false;
       try {
         if (cachedWhisper.fileSig !== fileSig || cachedWhisper.model !== model || !cachedWhisper.rawSegments.length || startFromSec > 0) {
           let allSegments = [];
@@ -1235,7 +1236,7 @@
         setStatus((startFromSec === 0 ? t('status.doneSaved') : t('status.doneLoaded')) + translationWarn);
         if (typeof setLiveOriginalCues === 'function') setLiveOriginalCues([]);
         setupPlayer(file);
-        if (typeof onGenerationComplete === 'function') onGenerationComplete();
+        generationCompletedOk = true;
 
         if (autoPlayToggle.checked && videoEl.paused) {
           videoEl.play().catch(() => {});
@@ -1255,6 +1256,9 @@
             try { bridge.stopForegroundService(); } catch (e) { diag.logWarn('pipeline.finalStopFg', e); }
           }
           setActiveAbortCtrl(null);
+          if (generationCompletedOk && !signal.aborted && typeof onGenerationComplete === 'function') {
+            onGenerationComplete();
+          }
           btn.classList.remove('cancel-mode');
           updateButtonLabel();
           if (signal.aborted) {

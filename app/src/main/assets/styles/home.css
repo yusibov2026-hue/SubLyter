@@ -37,12 +37,26 @@
 .home-drop #fileName { font-size: 12px; opacity: 0.78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-drop.has-file #fileName { font-size: 14px; font-weight: 600; opacity: 0.94; }
 .home-drop .file-pill {
-  padding: 6px 14px;
-  font-size: 18px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 999px;
   background: var(--md-primary);
   color: var(--md-on-primary);
   border: none;
+}
+.home-drop .file-pill svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Compact Material You bottom sheet for picking file vs pasting URL */
@@ -191,20 +205,20 @@
 }
 .m3-source-link-form {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 #mediaUrlInput {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   margin: 0;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
   background: var(--md-surface-container-low);
   color: var(--md-on-surface);
-  font-size: 13px;
+  font-size: 13.5px;
   font-family: inherit;
   user-select: text;
   -webkit-user-select: text;
@@ -213,13 +227,20 @@
   outline: none;
   border-color: var(--md-primary);
 }
+.m3-source-link-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
 .m3-source-paste-btn,
 .m3-source-go-btn {
-  flex-shrink: 0;
+  flex: 1;
+  min-height: 40px;
   border: none;
-  border-radius: 13px;
-  padding: 10px 12px;
-  font-size: 12.5px;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 13px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;

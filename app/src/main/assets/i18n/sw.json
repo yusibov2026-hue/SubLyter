@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram inahitaji kuingia au imezuia ufikiaji usiojulikana kwa video hii.",
+  "source.noDirectVideo": "Hakuna mtiririko safi wa video wa moja kwa moja uliopatikana kwa kiungo hiki."
 }

@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram krever innlogging eller har blokkert anonym tilgang til denne videoen.",
+  "source.noDirectVideo": "Fant ingen ren direkte videostrøm for denne lenken."
 }

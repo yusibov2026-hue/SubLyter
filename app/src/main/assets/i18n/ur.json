@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram لاگ ان کا تقاضا کرتا ہے یا اس ویڈیو تک گمنام رسائی بلاک کر دی ہے۔",
+  "source.noDirectVideo": "اس لنک کے لیے صاف براہِ راست ویڈیو اسٹریم نہیں ملا۔"
 }

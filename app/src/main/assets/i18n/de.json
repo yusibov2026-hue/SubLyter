@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Die Zwischenablage enthält keinen Videolink.",
   "source.invalidUrl": "Füge einen gültigen Videolink ein (https://...).",
   "source.resolving": "Videolink wird geprüft...",
-  "source.resolveFailed": "Dieser Link konnte nicht geöffnet werden."
+  "source.resolveFailed": "Dieser Link konnte nicht geöffnet werden.",
+  "source.instagramBlocked": "Instagram erfordert eine Anmeldung oder blockiert den anonymen Zugriff auf dieses Video.",
+  "source.noDirectVideo": "Für diesen Link wurde kein direkter, sauberer Videostream gefunden."
 }

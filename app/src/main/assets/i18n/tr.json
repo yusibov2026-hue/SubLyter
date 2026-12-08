@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Panoda video bağlantısı yok.",
   "source.invalidUrl": "Geçerli bir video bağlantısı yapıştırın (https://...).",
   "source.resolving": "Video bağlantısı kontrol ediliyor...",
-  "source.resolveFailed": "Bu bağlantı açılamadı."
+  "source.resolveFailed": "Bu bağlantı açılamadı.",
+  "source.instagramBlocked": "Instagram giriş gerektiriyor veya bu videoya anonim erişimi engelledi.",
+  "source.noDirectVideo": "Bu bağlantı için temiz ve doğrudan bir video akışı bulunamadı."
 }

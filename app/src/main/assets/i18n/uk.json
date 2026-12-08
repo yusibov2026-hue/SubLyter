@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "У буфері обміну немає посилання на відео.",
   "source.invalidUrl": "Вставте коректне посилання на відео (https://...).",
   "source.resolving": "Перевірка посилання на відео...",
-  "source.resolveFailed": "Не вдалося відкрити це посилання."
+  "source.resolveFailed": "Не вдалося відкрити це посилання.",
+  "source.instagramBlocked": "Instagram вимагає вхід або обмежив прямий доступ до цього відео.",
+  "source.noDirectVideo": "Не вдалося отримати прямий потік чистого відео за цим посиланням."
 }

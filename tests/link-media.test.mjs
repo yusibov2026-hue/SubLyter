@@ -6,6 +6,7 @@ const {
   extractUrlFromText,
   extractYouTubeId,
   extractVimeoId,
+  extractInstagramShortcode,
   isDirectMediaUrl,
   guessMimeFromUrl,
   classifyMediaUrl,
@@ -57,22 +58,39 @@ test('extractVimeoId, isDirectMediaUrl, and classifyMediaUrl classify diverse so
   assert.equal(ytWatch.isPortrait, false);
 
   const vimeo = classifyMediaUrl('https://vimeo.com/123456789');
-  assert.equal(vimeo.kind, 'vimeo');
-  assert.equal(vimeo.vimeoId, '123456789');
+  assert.equal(vimeo.ok, false);
+  assert.equal(vimeo.error, 'no_direct_video');
 
   const direct = classifyMediaUrl('https://files.example.org/clip.mp4');
+  assert.equal(direct.ok, true);
   assert.equal(direct.kind, 'direct');
   assert.equal(direct.mime, 'video/mp4');
 
   const ig = classifyMediaUrl('https://www.instagram.com/reel/CxYz123AbC/');
-  assert.equal(ig.kind, 'embed');
-  assert.equal(ig.isPortrait, true);
-  assert.equal(ig.embedUrl, 'https://www.instagram.com/reel/CxYz123AbC/embed/');
+  assert.equal(ig.ok, false);
+  assert.equal(ig.error, 'no_direct_video');
 
   const tt = classifyMediaUrl('https://www.tiktok.com/@user/video/7200000000000000000');
-  assert.equal(tt.kind, 'embed');
-  assert.equal(tt.isPortrait, true);
-  assert.equal(tt.embedUrl, 'https://www.tiktok.com/embed/v2/7200000000000000000');
+  assert.equal(tt.ok, false);
+  assert.equal(tt.error, 'no_direct_video');
+
+  const page = classifyMediaUrl('https://example.com/watch/123');
+  assert.equal(page.ok, false);
+  assert.equal(page.error, 'no_direct_video');
+});
+
+test('extractInstagramShortcode parses reel, reels, p, tv, profile reels, instagr.am, and login next URLs', () => {
+  assert.equal(extractInstagramShortcode('https://www.instagram.com/reel/CxYz123AbC/'), 'CxYz123AbC');
+  assert.equal(extractInstagramShortcode('https://www.instagram.com/reels/Cop84x6u7CP/'), 'Cop84x6u7CP');
+  assert.equal(extractInstagramShortcode('https://instagram.com/p/-Cmh1cukG2/?igsh=abc'), '-Cmh1cukG2');
+  assert.equal(extractInstagramShortcode('https://www.instagram.com/tv/BkfuX9UB-eK/'), 'BkfuX9UB-eK');
+  assert.equal(extractInstagramShortcode('https://www.instagram.com/creator.name/reel/CWqAgUZgCku/'), 'CWqAgUZgCku');
+  assert.equal(extractInstagramShortcode('https://instagr.am/reel/AbCdEf12345/'), 'AbCdEf12345');
+  assert.equal(
+    extractInstagramShortcode('https://www.instagram.com/accounts/login/?next=%2Freel%2FDDFx987AbCd%2F'),
+    'DDFx987AbCd'
+  );
+  assert.equal(extractInstagramShortcode('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), null);
 });
 
 test('parseYouTubeJson3Captions and parseYouTubeXmlCaptions build timed segments and words', () => {

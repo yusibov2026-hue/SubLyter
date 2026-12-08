@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Clipboard does not contain a video link.",
   "source.invalidUrl": "Paste a valid video link (https://...).",
   "source.resolving": "Checking video link...",
-  "source.resolveFailed": "Could not open this link."
+  "source.resolveFailed": "Could not open this link.",
+  "source.instagramBlocked": "Instagram ulgama girmegi talap edýär ýa-da bu wideo anonim girişi petikledi.",
+  "source.noDirectVideo": "Bu baglanyşyk üçin arassa göni wideo akymy tapylmady."
 }

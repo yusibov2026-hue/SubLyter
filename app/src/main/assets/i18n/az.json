@@ -377,5 +377,7 @@
   "source.clipboardEmpty": "Buferdə video linki yoxdur.",
   "source.invalidUrl": "Etibarlı video linki yapışdırın (https://...).",
   "source.resolving": "Video linki yoxlanılır...",
-  "source.resolveFailed": "Bu linki açmaq mümkün olmadı."
+  "source.resolveFailed": "Bu linki açmaq mümkün olmadı.",
+  "source.instagramBlocked": "Instagram giriş tələb edir və ya bu videoya anonim girişi bloklayıb.",
+  "source.noDirectVideo": "Bu keçid üçün təmiz birbaşa video axını tapılmadı."
 }
