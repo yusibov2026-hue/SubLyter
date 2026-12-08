@@ -137,12 +137,14 @@ class StreamAudioCaptureSink(
     }
 
     override fun getFormatSupport(format: Format): Int {
-        val mime = format.sampleMimeType ?: return AudioSink.SINK_FORMAT_UNSUPPORTED
-        if (!mime.startsWith("audio/")) return AudioSink.SINK_FORMAT_UNSUPPORTED
-        return if (mime == "audio/raw") {
-            AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
-        } else {
-            AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
+        if (format.sampleMimeType != "audio/raw") return AudioSink.SINK_FORMAT_UNSUPPORTED
+        return when (format.pcmEncoding) {
+            C.ENCODING_PCM_8BIT,
+            C.ENCODING_PCM_16BIT,
+            C.ENCODING_PCM_24BIT,
+            C.ENCODING_PCM_32BIT,
+            C.ENCODING_PCM_FLOAT -> AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+            else -> AudioSink.SINK_FORMAT_UNSUPPORTED
         }
     }
 
@@ -290,11 +292,13 @@ class StreamAudioCaptureSink(
                 currentOut = null
                 try { currentFile?.delete() } catch (_: Exception) {}
                 currentFile = null
-            } else {
-                finishLocked(false)
+                listener = null
+                return
             }
+            finishLocked(true)
             listener = null
         }
+        drainPendingCallbacks()
     }
 
     private fun processPcmLocked(buffer: ByteBuffer) {
@@ -555,7 +559,8 @@ class StreamAudioRenderersFactory(
 ) : DefaultRenderersFactory(context) {
 
     init {
-        setExtensionRendererMode(EXTENSION_RENDERER_MODE_OFF)
+        setExtensionRendererMode(EXTENSION_RENDERER_MODE_PREFER)
+        setEnableDecoderFallback(true)
     }
 
     override fun buildVideoRenderers(
@@ -581,15 +586,15 @@ class StreamAudioRenderersFactory(
         eventListener: AudioRendererEventListener,
         out: ArrayList<Renderer>
     ) {
-        out.add(
-            MediaCodecAudioRenderer(
-                context,
-                mediaCodecSelector,
-                enableDecoderFallback,
-                eventHandler,
-                eventListener,
-                sink
-            )
+        super.buildAudioRenderers(
+            context,
+            extensionRendererMode,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            sink,
+            eventHandler,
+            eventListener,
+            out
         )
     }
 }

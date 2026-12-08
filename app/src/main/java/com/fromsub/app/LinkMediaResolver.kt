@@ -15,6 +15,8 @@ object LinkMediaResolver {
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
     private const val DESKTOP_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    private const val YT_VR_UA =
+        "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
 
     private val DIRECT_EXT_MIME = mapOf(
         "mp4" to "video/mp4",
@@ -348,44 +350,204 @@ object LinkMediaResolver {
         return resolveGenericPage(url, finalUrl, html)
     }
 
+    private fun fetchYouTubePlayerJson(videoId: String): JSONObject? {
+        var playerJson: JSONObject? = null
+        runCatching {
+            val req = JSONObject().apply {
+                put("videoId", videoId)
+                put(
+                    "context",
+                    JSONObject().put(
+                        "client",
+                        JSONObject()
+                            .put("clientName", "ANDROID_VR")
+                            .put("clientVersion", "1.56.21")
+                            .put("deviceMake", "Oculus")
+                            .put("deviceModel", "Quest 3")
+                            .put("osName", "Android")
+                            .put("osVersion", "12L")
+                            .put("androidSdkVersion", 32)
+                            .put("hl", "en")
+                            .put("gl", "US")
+                    )
+                )
+            }
+            val res = postJson(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                req,
+                userAgent = YT_VR_UA
+            )
+            if (res.statusCode in 200..299 && res.body.startsWith("{")) {
+                playerJson = JSONObject(res.body)
+            }
+        }
+        val hasCaptions = playerJson?.optJSONObject("captions")
+            ?.optJSONObject("playerCaptionsTracklistRenderer")
+            ?.optJSONArray("captionTracks")
+            ?.let { it.length() > 0 } == true
+        val hasStreaming = playerJson?.optJSONObject("streamingData") != null
+        if (!hasCaptions || !hasStreaming) {
+            runCatching {
+                val watchRes = fetchUrl("https://www.youtube.com/watch?v=$videoId&hl=en", userAgent = DESKTOP_UA, maxBytes = 1_200_000)
+                val extracted = extractJsonObjectAfter(watchRes.body, "ytInitialPlayerResponse = ")
+                if (extracted != null) {
+                    if (playerJson == null || !hasStreaming) {
+                        playerJson = extracted
+                    } else if (!hasCaptions && extracted.optJSONObject("captions") != null) {
+                        playerJson?.put("captions", extracted.optJSONObject("captions"))
+                    }
+                }
+            }
+        }
+        return playerJson
+    }
+
     private fun buildYouTubeResult(ytId: String, originalUrl: String): JSONObject {
-        var title = "YouTube Video"
+        var title = ""
         var width = 1280
         var height = 720
         var isPortrait = originalUrl.contains("/shorts/", ignoreCase = true)
 
-        runCatching {
-            val oembedUrl = "https://www.youtube.com/oembed?url=" +
-                Uri.encode("https://www.youtube.com/watch?v=$ytId") + "&format=json"
-            val res = fetchUrl(oembedUrl, maxBytes = 64_000)
-            if (res.statusCode in 200..299 && res.body.isNotBlank()) {
-                val obj = JSONObject(res.body)
-                val t = obj.optString("title", "").trim()
-                if (t.isNotEmpty()) title = t
-                val w = obj.optInt("width", 0)
-                val h = obj.optInt("height", 0)
-                if (w > 0 && h > 0) {
-                    width = w
-                    height = h
-                    if (h > w) isPortrait = true
+        val playerJson = fetchYouTubePlayerJson(ytId)
+        val detailsTitle = playerJson?.optJSONObject("videoDetails")?.optString("title", "")?.trim() ?: ""
+        if (detailsTitle.isNotEmpty()) title = detailsTitle
+
+        if (title.isEmpty()) {
+            runCatching {
+                val oembedUrl = "https://www.youtube.com/oembed?url=" +
+                    Uri.encode("https://www.youtube.com/watch?v=$ytId") + "&format=json"
+                val res = fetchUrl(oembedUrl, maxBytes = 64_000)
+                if (res.statusCode in 200..299 && res.body.isNotBlank()) {
+                    val obj = JSONObject(res.body)
+                    val t = obj.optString("title", "").trim()
+                    if (t.isNotEmpty()) title = t
+                    val w = obj.optInt("width", 0)
+                    val h = obj.optInt("height", 0)
+                    if (w > 0 && h > 0) {
+                        width = w
+                        height = h
+                        if (h > w) isPortrait = true
+                    }
                 }
             }
         }
-        if (isPortrait && width > height) {
-            width = 720
-            height = 1280
+        if (title.isEmpty()) title = "YouTube Video"
+
+        var bestVideoUrl = ""
+        var bestVideoScore = -1
+        var bestVideoW = 0
+        var bestVideoH = 0
+        var bestAudioUrl = ""
+        var bestAudioScore = -1
+
+        val streamingData = playerJson?.optJSONObject("streamingData")
+        val adaptive = streamingData?.optJSONArray("adaptiveFormats")
+        if (adaptive != null) {
+            for (i in 0 until adaptive.length()) {
+                val f = adaptive.optJSONObject(i) ?: continue
+                val u = f.optString("url", "")
+                if (!u.startsWith("http")) continue
+                val mime = f.optString("mimeType", "").lowercase()
+                if (mime.startsWith("video/mp4")) {
+                    val fw = f.optInt("width", 0)
+                    val fh = f.optInt("height", 0)
+                    val qMetric = minOf(maxOf(fw, fh), if (fh > fw) fh else fw)
+                    val isAvc = mime.contains("avc1")
+                    val heightVal = if (fh > 0) fh else 480
+                    if (heightVal > 1080) continue
+                    val score = (if (isAvc) 10_000 else 1_000) + heightVal + (qMetric / 100)
+                    if (score > bestVideoScore) {
+                        bestVideoScore = score
+                        bestVideoUrl = u
+                        if (fw > 0 && fh > 0) {
+                            bestVideoW = fw
+                            bestVideoH = fh
+                        }
+                    }
+                } else if (mime.startsWith("audio/")) {
+                    val isMp4Audio = mime.startsWith("audio/mp4")
+                    val br = f.optInt("bitrate", 0)
+                    val score = (if (isMp4Audio) 10_000_000 else 0) + br
+                    if (score > bestAudioScore) {
+                        bestAudioScore = score
+                        bestAudioUrl = u
+                    }
+                }
+            }
         }
 
-        return JSONObject().apply {
-            put("ok", true)
-            put("kind", "youtube")
-            put("youtubeId", ytId)
-            put("originalUrl", originalUrl)
-            put("title", title)
-            put("width", width)
-            put("height", height)
-            put("isPortrait", isPortrait)
+        val ytHeaders = JSONObject().put("User-Agent", YT_VR_UA)
+
+        if (bestVideoUrl.isNotBlank() && bestAudioUrl.isNotBlank()) {
+            if (bestVideoW > 0 && bestVideoH > 0) {
+                width = bestVideoW
+                height = bestVideoH
+                isPortrait = bestVideoH > bestVideoW
+            } else if (isPortrait && width > height) {
+                width = 720
+                height = 1280
+            }
+            return JSONObject().apply {
+                put("ok", true)
+                put("kind", "direct")
+                put("youtubeId", ytId)
+                put("originalUrl", originalUrl)
+                put("resolvedUrl", bestVideoUrl)
+                put("audioUrl", bestAudioUrl)
+                put("mime", "video/mp4")
+                put("title", title.take(120))
+                put("width", width)
+                put("height", height)
+                put("isPortrait", isPortrait)
+                put("headers", ytHeaders)
+            }
         }
+
+        val muxed = streamingData?.optJSONArray("formats")
+        var muxedUrl = ""
+        var muxedBestScore = -1
+        if (muxed != null) {
+            for (i in 0 until muxed.length()) {
+                val f = muxed.optJSONObject(i) ?: continue
+                val u = f.optString("url", "")
+                if (!u.startsWith("http")) continue
+                val fw = f.optInt("width", 0)
+                val fh = f.optInt("height", 0)
+                if (fh > 1080) continue
+                val score = if (fh > 0) fh else 360
+                if (score > muxedBestScore) {
+                    muxedBestScore = score
+                    muxedUrl = u
+                    if (fw > 0 && fh > 0) {
+                        width = fw
+                        height = fh
+                        isPortrait = fh > fw
+                    }
+                }
+            }
+        }
+
+        if (muxedUrl.isNotBlank()) {
+            if (isPortrait && width > height) {
+                width = 720
+                height = 1280
+            }
+            return JSONObject().apply {
+                put("ok", true)
+                put("kind", "direct")
+                put("youtubeId", ytId)
+                put("originalUrl", originalUrl)
+                put("resolvedUrl", muxedUrl)
+                put("mime", "video/mp4")
+                put("title", title.take(120))
+                put("width", width)
+                put("height", height)
+                put("isPortrait", isPortrait)
+                put("headers", ytHeaders)
+            }
+        }
+
+        return JSONObject().put("ok", false).put("error", "no_direct_video")
     }
 
     private fun resolveVimeo(vimeoId: String, originalUrl: String): JSONObject {
@@ -787,50 +949,7 @@ object LinkMediaResolver {
             return JSONObject().put("ok", false).put("error", "invalid_video_id")
         }
 
-        var playerJson: JSONObject? = null
-        // Try Innertube ANDROID_VR client first (fast structured JSON with captionTracks + audio formats)
-        runCatching {
-            val req = JSONObject().apply {
-                put("videoId", cleanId)
-                put(
-                    "context",
-                    JSONObject().put(
-                        "client",
-                        JSONObject()
-                            .put("clientName", "ANDROID_VR")
-                            .put("clientVersion", "1.56.21")
-                            .put("deviceMake", "Oculus")
-                            .put("deviceModel", "Quest 3")
-                            .put("osName", "Android")
-                            .put("osVersion", "12L")
-                            .put("androidSdkVersion", 32)
-                            .put("hl", "en")
-                            .put("gl", "US")
-                    )
-                )
-            }
-            val res = postJson(
-                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-                req,
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
-            )
-            if (res.statusCode in 200..299 && res.body.startsWith("{")) {
-                playerJson = JSONObject(res.body)
-            }
-        }
-
-        // Fallback to watch page ytInitialPlayerResponse
-        val hasCaptions = playerJson?.optJSONObject("captions")
-            ?.optJSONObject("playerCaptionsTracklistRenderer")
-            ?.optJSONArray("captionTracks")
-            ?.let { it.length() > 0 } == true
-        if (!hasCaptions) {
-            runCatching {
-                val watchRes = fetchUrl("https://www.youtube.com/watch?v=$cleanId&hl=en", userAgent = DESKTOP_UA, maxBytes = 1_200_000)
-                val extracted = extractJsonObjectAfter(watchRes.body, "ytInitialPlayerResponse = ")
-                if (extracted != null) playerJson = extracted
-            }
-        }
+        val playerJson = fetchYouTubePlayerJson(cleanId)
 
         var audioStreamUrl = ""
         val formats = playerJson?.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
@@ -841,7 +960,8 @@ object LinkMediaResolver {
                 val mime = f.optString("mimeType", "").lowercase()
                 val u = f.optString("url", "")
                 if (mime.startsWith("audio/") && u.startsWith("http")) {
-                    val br = f.optInt("bitrate", 0)
+                    val isMp4Audio = mime.startsWith("audio/mp4")
+                    val br = (if (isMp4Audio) 10_000_000 else 0) + f.optInt("bitrate", 0)
                     if (br > bestAudioBitrate) {
                         bestAudioBitrate = br
                         audioStreamUrl = u
@@ -849,6 +969,8 @@ object LinkMediaResolver {
                 }
             }
         }
+
+        val audioHeaders = JSONObject().put("User-Agent", YT_VR_UA)
 
         val tracks = playerJson?.optJSONObject("captions")
             ?.optJSONObject("playerCaptionsTracklistRenderer")
@@ -891,7 +1013,10 @@ object LinkMediaResolver {
                         put("words", parsed.second)
                         put("lang", langCode)
                         put("isAsr", isAsr)
-                        if (audioStreamUrl.isNotBlank()) put("audioStreamUrl", audioStreamUrl)
+                        if (audioStreamUrl.isNotBlank()) {
+                            put("audioStreamUrl", audioStreamUrl)
+                            put("audioHeaders", audioHeaders)
+                        }
                     }
                 }
             }
@@ -900,7 +1025,10 @@ object LinkMediaResolver {
         return JSONObject().apply {
             put("ok", false)
             put("error", "no_captions")
-            if (audioStreamUrl.isNotBlank()) put("audioStreamUrl", audioStreamUrl)
+            if (audioStreamUrl.isNotBlank()) {
+                put("audioStreamUrl", audioStreamUrl)
+                put("audioHeaders", audioHeaders)
+            }
         }
     }
 

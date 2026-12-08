@@ -516,8 +516,9 @@
           linkKind: file.linkKind || '',
           youtubeId: file.youtubeId || '',
           vimeoId: file.vimeoId || '',
-          embedUrl: file.embedUrl || '',
           resolvedUrl: file.resolvedUrl || '',
+          audioUrl: file.audioUrl || '',
+          embedUrl: file.embedUrl || '',
           isPortrait: Boolean(file.isPortrait),
           width: Number(file.width) || 0,
           height: Number(file.height) || 0,
@@ -547,7 +548,7 @@
           let allWords = [];
           let usedEmbeddedSubtitles = false;
 
-          if (file.linkKind === 'youtube' && file.youtubeId && startFromSec === 0) {
+          if (file.youtubeId && startFromSec === 0) {
             setStatus(t('status.ytLoadingCaptions'), 15);
             try {
               const ytRaw = bridge
@@ -571,20 +572,38 @@
                   usedEmbeddedSubtitles = true;
                   setStatus(t('status.ytCaptionsLoaded', { n: allSegments.length }), 50);
                 }
-              } else if (ytCap && ytCap.audioStreamUrl && bridge && typeof bridge.setMediaUri === 'function') {
-                if (isDeepgramModel && !deepgramKey) {
-                  throw new Error(t('status.missingDeepgramKey'));
+              } else if (!file.audioUrl && ytCap && ytCap.audioStreamUrl && bridge) {
+                const hdrs = ytCap.audioHeaders ? JSON.stringify(ytCap.audioHeaders) : '';
+                if (typeof bridge.setMediaUriWithHeadersAndAudio === 'function') {
+                  bridge.setMediaUriWithHeadersAndAudio(
+                    file.resolvedUrl || ytCap.audioStreamUrl,
+                    file.type || 'video/mp4',
+                    hdrs,
+                    ytCap.audioStreamUrl
+                  );
+                } else if (typeof bridge.setMediaUriWithHeaders === 'function') {
+                  bridge.setMediaUriWithHeaders(ytCap.audioStreamUrl, 'audio/mp4', hdrs);
+                } else if (typeof bridge.setMediaUri === 'function') {
+                  bridge.setMediaUri(ytCap.audioStreamUrl, 'audio/mp4');
                 }
-                if (!isDeepgramModel && !isLocalModel && !keys.length) {
-                  throw new Error(t('status.missingApiGen'));
-                }
-                bridge.setMediaUri(ytCap.audioStreamUrl, 'audio/mp4');
-              } else {
-                throw new Error(t('status.ytNoCaptions'));
               }
             } catch (e) {
               diag.logWarn('gen.ytCaptions', e);
-              throw e;
+              if (!bridge || !bridge.hasNativeVideo()) {
+                throw e;
+              }
+            }
+
+            if (!usedEmbeddedSubtitles) {
+              if (!bridge || !bridge.hasNativeVideo()) {
+                throw new Error(t('status.ytNoCaptions'));
+              }
+              if (isDeepgramModel && !deepgramKey) {
+                throw new Error(t('status.missingDeepgramKey'));
+              }
+              if (!isDeepgramModel && !isLocalModel && !keys.length) {
+                throw new Error(t('status.missingApiGen'));
+              }
             }
           }
 
@@ -1214,8 +1233,9 @@
             linkKind: file.linkKind || '',
             youtubeId: file.youtubeId || '',
             vimeoId: file.vimeoId || '',
-            embedUrl: file.embedUrl || '',
             resolvedUrl: file.resolvedUrl || '',
+            audioUrl: file.audioUrl || '',
+            embedUrl: file.embedUrl || '',
             isPortrait: Boolean(file.isPortrait),
             width: Number(file.width) || 0,
             height: Number(file.height) || 0,

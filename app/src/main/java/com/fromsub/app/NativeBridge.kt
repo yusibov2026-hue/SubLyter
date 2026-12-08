@@ -18,6 +18,14 @@ class NativeBridge(private val manager: ExoPlayerManager) {
         manager.setMediaUriWithHeaders(uriString, mimeHint, headersJson)
 
     @JavascriptInterface
+    fun setMediaUriWithHeadersAndAudio(
+        uriString: String,
+        mimeHint: String,
+        headersJson: String,
+        audioUriString: String
+    ): Boolean = manager.setMediaUriWithHeadersAndAudio(uriString, mimeHint, headersJson, audioUriString)
+
+    @JavascriptInterface
     fun getClipboardText(): String = manager.getClipboardText()
 
     @JavascriptInterface

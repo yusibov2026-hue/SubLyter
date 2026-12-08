@@ -30,6 +30,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
@@ -50,7 +52,8 @@ class AudioChunkExtractor(
     private val currentUriProvider: () -> Uri?,
     private val currentMimeProvider: () -> String?,
     private val selectedAudioIndexProvider: () -> Int,
-    private val dataSourceFactoryProvider: (() -> DataSource.Factory)? = null
+    private val dataSourceFactoryProvider: (() -> DataSource.Factory)? = null,
+    private val currentHeadersProvider: (() -> Map<String, String>)? = null
 ) {
 
     private val activeSessionId = AtomicLong(0L)
@@ -248,6 +251,125 @@ class AudioChunkExtractor(
         }
     }
 
+    private fun isAdaptiveManifest(uri: Uri, mime: String?): Boolean {
+        val m = mime?.lowercase()?.substringBefore(';')?.trim() ?: ""
+        if (m == "application/x-mpegurl" || m == "application/vnd.apple.mpegurl" || m == "application/dash+xml") {
+            return true
+        }
+        val cleanPath = uri.toString().substringBefore('?').substringBefore('#').lowercase()
+        return cleanPath.endsWith(".m3u8") || cleanPath.endsWith(".mpd")
+    }
+
+    private fun setExtractorDataSource(extractor: MediaExtractor, uri: Uri) {
+        val scheme = uri.scheme?.lowercase()
+        val path = uri.path
+        if (scheme == "file" && !path.isNullOrBlank()) {
+            extractor.setDataSource(path)
+        } else {
+            extractor.setDataSource(context, uri, null)
+        }
+    }
+
+    private fun tryDownloadAndExtractProgressiveFallback(
+        sessionId: Long,
+        uri: Uri,
+        startSec: Double,
+        targetSampleRate: Int,
+        batchMode: Boolean,
+        emittedAnyChunk: AtomicBoolean,
+        fallbackTriggered: AtomicBoolean
+    ): Boolean {
+        val mime = currentMimeProvider()
+        if (isAdaptiveManifest(uri, mime) || emittedAnyChunk.get()) return false
+        if (!fallbackTriggered.compareAndSet(false, true)) return true
+
+        mainHandler.post { releaseCapturePlayer() }
+        val headers = currentHeadersProvider?.invoke() ?: emptyMap()
+        val tmpFile = File(ChunkCachePaths.chunkDir(context), "stream_s${sessionId}.tmp")
+
+        Thread({
+            try {
+                if (!isSessionActive(sessionId)) return@Thread
+                val chunkDir = ChunkCachePaths.chunkDir(context)
+                if (!chunkDir.exists()) chunkDir.mkdirs()
+
+                var currentUrl = uri.toString()
+                var redirects = 0
+                var downloaded = false
+                val maxBytes = 150L * 1024L * 1024L
+
+                while (redirects < 6 && isSessionActive(sessionId)) {
+                    val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 12_000
+                        readTimeout = 20_000
+                        requestMethod = "GET"
+                        headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                    }
+                    try {
+                        val code = conn.responseCode
+                        val loc = conn.getHeaderField("Location")
+                        if (code in 300..399 && !loc.isNullOrBlank()) {
+                            currentUrl = URL(URL(currentUrl), loc).toString()
+                            redirects++
+                            continue
+                        }
+                        if (code !in 200..299) {
+                            throw IllegalStateException("HTTP $code")
+                        }
+                        val totalLen = conn.contentLengthLong
+                        if (totalLen > maxBytes) {
+                            throw IllegalStateException("Stream too large for temp fallback")
+                        }
+                        var written = 0L
+                        conn.inputStream.use { inp ->
+                            BufferedOutputStream(FileOutputStream(tmpFile), 65536).use { out ->
+                                val buf = ByteArray(16384)
+                                while (isSessionActive(sessionId)) {
+                                    val n = inp.read(buf)
+                                    if (n <= 0) break
+                                    written += n
+                                    if (written > maxBytes) {
+                                        throw IllegalStateException("Stream exceeded 150 MB limit")
+                                    }
+                                    out.write(buf, 0, n)
+                                }
+                            }
+                        }
+                        downloaded = written > 0L
+                        break
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+
+                if (!isSessionActive(sessionId)) return@Thread
+                if (!downloaded || !tmpFile.exists() || tmpFile.length() <= 0L) {
+                    throw IllegalStateException("Empty audio download")
+                }
+
+                extractParallelOrSequentialWavChunksAsync(
+                    sessionId = sessionId,
+                    uri = Uri.fromFile(tmpFile),
+                    startSec = startSec,
+                    targetSampleRate = targetSampleRate,
+                    batchMode = batchMode
+                )
+            } catch (e: Exception) {
+                if (isSessionActive(sessionId)) {
+                    val quoted = JSONObject.quote(e.message ?: "Stream audio extraction error")
+                    postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
+                }
+            } finally {
+                try { tmpFile.delete() } catch (_: Exception) {}
+                if (activeSessionId.get() == sessionId) {
+                    extractionRunning = false
+                }
+            }
+        }, "SubLyter-StreamFallback-$sessionId").start()
+        return true
+    }
+
     private fun startStreamAudioCapture(
         sessionId: Long,
         uri: Uri,
@@ -259,6 +381,9 @@ class AudioChunkExtractor(
         val safeStartSec = if (startSec >= 30.0) startSec else 0.0
         val mime = currentMimeProvider()
         val selectedAudioIdx = selectedAudioIndexProvider()
+        val emittedAnyChunk = AtomicBoolean(false)
+        val fallbackTriggered = AtomicBoolean(false)
+        val batchMode = chunkDurationSec >= 300
 
         mainHandler.post {
             releaseCapturePlayer()
@@ -268,6 +393,7 @@ class AudioChunkExtractor(
                     context,
                     onChunk = { chunkObj, isLast ->
                         if (isSessionActive(sessionId)) {
+                            emittedAnyChunk.set(true)
                             val json = chunkObj.toString()
                             postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($json, $isLast); }")
                         }
@@ -282,6 +408,13 @@ class AudioChunkExtractor(
                         mainHandler.post { releaseCapturePlayer() }
                     },
                     onError = { message ->
+                        if (isSessionActive(sessionId) &&
+                            tryDownloadAndExtractProgressiveFallback(
+                                sessionId, uri, startSec, targetSampleRate, batchMode, emittedAnyChunk, fallbackTriggered
+                            )
+                        ) {
+                            return@StreamAudioCaptureSink
+                        }
                         if (activeSessionId.get() == sessionId) {
                             extractionRunning = false
                         }
@@ -314,11 +447,19 @@ class AudioChunkExtractor(
                 player.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (playbackState == Player.STATE_ENDED) {
+                            try { sink.playToEndOfStream() } catch (_: Exception) {}
                             mainHandler.post { releaseCapturePlayer() }
                         }
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
+                        if (isSessionActive(sessionId) &&
+                            tryDownloadAndExtractProgressiveFallback(
+                                sessionId, uri, startSec, targetSampleRate, batchMode, emittedAnyChunk, fallbackTriggered
+                            )
+                        ) {
+                            return
+                        }
                         if (isSessionActive(sessionId)) {
                             val quoted = JSONObject.quote(error.message ?: "Stream read error")
                             postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
@@ -334,7 +475,7 @@ class AudioChunkExtractor(
                 val mediaItem = MediaItem.Builder()
                     .setUri(uri)
                     .apply {
-                        if (!mime.isNullOrBlank() && mime != "video/*" && mime != "*/*") {
+                        if (isAdaptiveManifest(uri, mime) && !mime.isNullOrBlank()) {
                             setMimeType(mime)
                         }
                     }
@@ -403,7 +544,7 @@ class AudioChunkExtractor(
         val extractor = MediaExtractor()
         val selectedAudioIdx = selectedAudioIndexProvider()
         return try {
-            extractor.setDataSource(context, uri, null)
+            setExtractorDataSource(extractor, uri)
             val candidates = mutableListOf<MediaFormat>()
             for (i in 0 until extractor.trackCount) {
                 val fmt = extractor.getTrackFormat(i)
@@ -548,7 +689,7 @@ class AudioChunkExtractor(
         var permitAcquired = false
 
         try {
-            extractor.setDataSource(context, uri, null)
+            setExtractorDataSource(extractor, uri)
             val audioCandidates = mutableListOf<Triple<Int, MediaFormat, String>>()
             for (i in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(i)
@@ -824,7 +965,7 @@ class AudioChunkExtractor(
         }
 
         val extractor = MediaExtractor()
-        extractor.setDataSource(context, uri, null)
+        setExtractorDataSource(extractor, uri)
 
         var audioTrackIndex = -1
         var audioFormat: MediaFormat? = null

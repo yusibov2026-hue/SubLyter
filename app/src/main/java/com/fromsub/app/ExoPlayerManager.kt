@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import org.json.JSONArray
@@ -89,6 +90,9 @@ class ExoPlayerManager(
     private var currentVideoUri: Uri? = null
 
     @Volatile
+    private var currentAudioUri: Uri? = null
+
+    @Volatile
     private var currentMimeHint: String? = null
 
     @Volatile
@@ -99,6 +103,11 @@ class ExoPlayerManager(
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(12_000)
             .setReadTimeoutMs(15_000)
+    }
+
+    private val extractorsFactory: DefaultExtractorsFactory by lazy {
+        DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
     }
 
     private val mediaDataSourceFactory: DefaultDataSource.Factory by lazy {
@@ -160,10 +169,11 @@ class ExoPlayerManager(
         context = context,
         mainHandler = mainHandler,
         postJs = ::postJs,
-        currentUriProvider = { currentVideoUri },
-        currentMimeProvider = { currentMimeHint },
+        currentUriProvider = { currentAudioUri ?: currentVideoUri },
+        currentMimeProvider = { if (currentAudioUri != null) "audio/mp4" else currentMimeHint },
         selectedAudioIndexProvider = { selectedAudioOrderIndex },
-        dataSourceFactoryProvider = { mediaDataSourceFactory }
+        dataSourceFactoryProvider = { mediaDataSourceFactory },
+        currentHeadersProvider = { currentHttpHeaders }
     )
 
     init {
@@ -178,9 +188,6 @@ class ExoPlayerManager(
         val renderersFactory = DefaultRenderersFactory(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             .setEnableDecoderFallback(true)
-
-        val extractorsFactory = DefaultExtractorsFactory()
-            .setConstantBitrateSeekingEnabled(true)
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(5_000, 15_000, 1_500, 3_000)
@@ -310,6 +317,7 @@ class ExoPlayerManager(
 
     fun storeMediaUri(uri: Uri, mimeHint: String? = null) {
         currentVideoUri = uri
+        currentAudioUri = null
         currentMimeHint = mimeHint
         selectedAudioOrderIndex = 0
         cachedPositionMs = 0L
@@ -320,7 +328,11 @@ class ExoPlayerManager(
     }
 
     fun setMediaUri(uriString: String, mimeHint: String? = null): Boolean {
-        return setMediaUriWithHeaders(uriString, mimeHint, null)
+        return setMediaUriWithHeadersAndAudio(uriString, mimeHint, null, null)
+    }
+
+    fun setMediaUriWithHeaders(uriString: String, mimeHint: String? = null, headersJson: String? = null): Boolean {
+        return setMediaUriWithHeadersAndAudio(uriString, mimeHint, headersJson, null)
     }
 
     private fun parseHttpHeadersJson(headersJson: String?): Map<String, String> {
@@ -341,7 +353,12 @@ class ExoPlayerManager(
         }
     }
 
-    fun setMediaUriWithHeaders(uriString: String, mimeHint: String? = null, headersJson: String? = null): Boolean {
+    fun setMediaUriWithHeadersAndAudio(
+        uriString: String,
+        mimeHint: String? = null,
+        headersJson: String? = null,
+        audioUriString: String? = null
+    ): Boolean {
         val clean = uriString.trim()
         if (clean.isEmpty()) return false
         val uri = try {
@@ -353,9 +370,23 @@ class ExoPlayerManager(
         val hint = mimeHint?.takeIf { it.isNotBlank() }
         if (scheme == "http" || scheme == "https") {
             val headers = parseHttpHeadersJson(headersJson)
+            var userAgent: String? = null
+            val defaultProps = LinkedHashMap<String, String>()
+            headers.forEach { (k, v) ->
+                if (k.equals("User-Agent", ignoreCase = true)) {
+                    userAgent = v
+                } else {
+                    defaultProps[k] = v
+                }
+            }
             currentHttpHeaders = headers
-            httpDataSourceFactory.setDefaultRequestProperties(headers)
+            httpDataSourceFactory.setUserAgent(userAgent)
+            httpDataSourceFactory.setDefaultRequestProperties(defaultProps)
             storeMediaUri(uri, hint)
+            val cleanAudio = audioUriString?.trim() ?: ""
+            if (cleanAudio.startsWith("http", ignoreCase = true)) {
+                currentAudioUri = runCatching { Uri.parse(cleanAudio) }.getOrNull()
+            }
             return true
         }
         val readable = try {
@@ -377,6 +408,7 @@ class ExoPlayerManager(
             )
         }
         currentHttpHeaders = emptyMap()
+        httpDataSourceFactory.setUserAgent(null)
         httpDataSourceFactory.setDefaultRequestProperties(emptyMap())
         storeMediaUri(uri, hint)
         return true
@@ -513,7 +545,15 @@ class ExoPlayerManager(
                         }
                     }
                     .build()
-                exoPlayer.setMediaItem(mediaItem)
+                val audioUri = currentAudioUri
+                if (audioUri != null) {
+                    val sourceFactory = DefaultMediaSourceFactory(mediaDataSourceFactory, extractorsFactory)
+                    val videoSource = sourceFactory.createMediaSource(mediaItem)
+                    val audioSource = sourceFactory.createMediaSource(MediaItem.fromUri(audioUri))
+                    exoPlayer.setMediaSource(MergingMediaSource(videoSource, audioSource))
+                } else {
+                    exoPlayer.setMediaItem(mediaItem)
+                }
                 exoPlayer.seekTo(0L)
                 exoPlayer.prepare()
                 if (cachedPlaybackSpeed != 1f) {
@@ -883,7 +923,7 @@ class ExoPlayerManager(
         return try {
             val scheme = uri.scheme?.lowercase()
             if (scheme == "http" || scheme == "https") {
-                retriever.setDataSource(uri.toString(), emptyMap())
+                retriever.setDataSource(uri.toString(), currentHttpHeaders)
             } else {
                 retriever.setDataSource(context, uri)
             }

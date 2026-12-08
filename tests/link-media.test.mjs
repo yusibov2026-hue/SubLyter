@@ -49,13 +49,12 @@ test('extractVimeoId, isDirectMediaUrl, and classifyMediaUrl classify diverse so
   assert.equal(isDirectMediaUrl('https://www.tiktok.com/@user/video/7123456789'), false);
 
   const ytShort = classifyMediaUrl('https://youtube.com/shorts/dQw4w9WgXcQ');
-  assert.equal(ytShort.ok, true);
-  assert.equal(ytShort.kind, 'youtube');
-  assert.equal(ytShort.isPortrait, true);
+  assert.equal(ytShort.ok, false);
+  assert.equal(ytShort.error, 'no_direct_video');
 
   const ytWatch = classifyMediaUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-  assert.equal(ytWatch.kind, 'youtube');
-  assert.equal(ytWatch.isPortrait, false);
+  assert.equal(ytWatch.ok, false);
+  assert.equal(ytWatch.error, 'no_direct_video');
 
   const vimeo = classifyMediaUrl('https://vimeo.com/123456789');
   assert.equal(vimeo.ok, false);
