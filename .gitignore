@@ -19,3 +19,6 @@ keystore.properties
 captures/
 adjuntos/
 preview/
+
+# Local agent work log (not published)
+MEMORIA.md
