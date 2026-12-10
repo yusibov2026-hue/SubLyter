@@ -26,9 +26,6 @@ class NativeBridge(private val manager: ExoPlayerManager) {
     ): Boolean = manager.setMediaUriWithHeadersAndAudio(uriString, mimeHint, headersJson, audioUriString)
 
     @JavascriptInterface
-    fun getClipboardText(): String = manager.getClipboardText()
-
-    @JavascriptInterface
     fun requestResolveMediaUrlAsync(reqId: Int, rawUrl: String) =
         manager.requestResolveMediaUrlAsync(reqId, rawUrl)
 
@@ -223,31 +220,4 @@ class NativeBridge(private val manager: ExoPlayerManager) {
 
     @JavascriptInterface
     fun cancelNativeVoiceRecording() = manager.cancelNativeVoiceRecording()
-
-    @JavascriptInterface
-    fun saveApiKey(key: String): Boolean = manager.keyVault.saveApiKey(key)
-
-    @JavascriptInterface
-    fun getApiKey(): String = manager.keyVault.getApiKey()
-
-    @JavascriptInterface
-    fun saveGeminiApiKey(key: String): Boolean = manager.keyVault.saveGeminiApiKey(key)
-
-    @JavascriptInterface
-    fun getGeminiApiKey(): String = manager.keyVault.getGeminiApiKey()
-
-    @JavascriptInterface
-    fun saveDeepgramApiKey(key: String): Boolean = manager.keyVault.saveDeepgramApiKey(key)
-
-    @JavascriptInterface
-    fun getDeepgramApiKey(): String = manager.keyVault.getDeepgramApiKey()
-
-    @JavascriptInterface
-    fun saveSecureKey(alias: String, plainValue: String): Boolean = manager.keyVault.saveSecureKey(alias, plainValue)
-
-    @JavascriptInterface
-    fun getSecureKey(alias: String): String = manager.keyVault.getSecureKey(alias)
-
-    @JavascriptInterface
-    fun hasSecureKey(alias: String): Boolean = manager.keyVault.hasSecureKey(alias)
 }

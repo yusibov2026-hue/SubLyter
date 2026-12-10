@@ -11,7 +11,7 @@
 <p>
   <a href="https://github.com/yusibov2026-hue/SubLyter/releases/latest"><img src="https://img.shields.io/github/v/release/yusibov2026-hue/SubLyter?label=release" alt="Последний релиз" /></a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-2ea043" alt="Android 7.0+" />
-  <img src="https://img.shields.io/badge/tests-68%20passing-22c55e" alt="68 тестов проходят" />
+  <img src="https://img.shields.io/badge/tests-72%20passing-22c55e" alt="72 теста проходят" />
 </p>
 
 <p><a href="https://github.com/yusibov2026-hue/SubLyter/releases/latest"><strong>Скачать последний APK</strong></a></p>

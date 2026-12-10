@@ -22,6 +22,8 @@
   let sessionGroqKeys = '';
   let sessionGeminiKey = '';
   let sessionDeepgramKey = '';
+  const dirtyAliases = new Set();
+  let hydratePromise = null;
 
   function parseKeyList(rawText) {
     const keys = [];
@@ -32,10 +34,71 @@
     return keys;
   }
 
+  function hasSecureBridge() {
+    return Boolean(root.bridge && typeof root.bridge.hasSecureBridge === 'function' && root.bridge.hasSecureBridge());
+  }
+
+  function hydrateSecureKeys() {
+    if (hydratePromise) return hydratePromise;
+    if (!hasSecureBridge()) {
+      hydratePromise = Promise.resolve({
+        groqKeys: sessionGroqKeys,
+        geminiKey: sessionGeminiKey,
+        deepgramKey: sessionDeepgramKey
+      });
+      return hydratePromise;
+    }
+    hydratePromise = root.bridge.callSecureBridge('vault.getAll', {}, 6000)
+      .then((res) => {
+        const data = (res && res.data) || {};
+        if (!dirtyAliases.has('groq')) {
+          let g = String(data.groq_api_keys || '').trim();
+          if (!g) {
+            const k1 = String(data.groq_api_key || '').trim();
+            const k2 = String(data.groq_api_key_2 || '').trim();
+            g = [k1, k2].filter(Boolean).join('\n');
+          }
+          sessionGroqKeys = g;
+        }
+        if (!dirtyAliases.has('gemini')) {
+          sessionGeminiKey = String(data.gemini_api_key || '').trim();
+        }
+        if (!dirtyAliases.has('deepgram')) {
+          sessionDeepgramKey = String(data.deepgram_api_key || '').trim();
+        }
+        return {
+          groqKeys: sessionGroqKeys,
+          geminiKey: sessionGeminiKey,
+          deepgramKey: sessionDeepgramKey
+        };
+      })
+      .catch((e) => {
+        diag.logError('keystore.hydrate', e);
+        return {
+          groqKeys: sessionGroqKeys,
+          geminiKey: sessionGeminiKey,
+          deepgramKey: sessionDeepgramKey
+        };
+      });
+    return hydratePromise;
+  }
+
   function saveGroqApiKeys(rawText) {
     const keys = parseKeyList(rawText);
     const joined = keys.join('\n');
     sessionGroqKeys = joined;
+    dirtyAliases.add('groq');
+
+    if (hasSecureBridge()) {
+      root.bridge.callSecureBridge('vault.saveBatch', {
+        entries: {
+          groq_api_keys: joined,
+          groq_api_key: keys[0] || '',
+          groq_api_key_2: keys[1] || ''
+        }
+      }, 6000).catch((e) => diag.logError('keystore.saveGroq', e));
+      return keys;
+    }
 
     const bridge = getBridge();
     if (bridge && typeof bridge.saveSecureKey === 'function') {
@@ -52,6 +115,9 @@
   }
 
   function getGroqApiKeysFromKeystore() {
+    if (dirtyAliases.has('groq') || hasSecureBridge()) {
+      return sessionGroqKeys || '';
+    }
     let stored = '';
     const bridge = getBridge();
     if (bridge && typeof bridge.getSecureKey === 'function') {
@@ -72,6 +138,12 @@
   function saveGeminiKeyToKeystore(key) {
     const clean = String(key || '').trim();
     sessionGeminiKey = clean;
+    dirtyAliases.add('gemini');
+    if (hasSecureBridge()) {
+      root.bridge.callSecureBridge('vault.save', { alias: 'gemini_api_key', value: clean }, 6000)
+        .catch((e) => diag.logError('keystore.saveGemini', e));
+      return;
+    }
     const bridge = getBridge();
     if (bridge && typeof bridge.saveGeminiApiKey === 'function') {
       try { bridge.saveGeminiApiKey(clean); } catch (e) { diag.logError('keystore.saveGemini', e); }
@@ -81,6 +153,9 @@
   }
 
   function getGeminiKeyFromKeystore() {
+    if (dirtyAliases.has('gemini') || hasSecureBridge()) {
+      return sessionGeminiKey;
+    }
     const bridge = getBridge();
     if (bridge && typeof bridge.getGeminiApiKey === 'function') {
       try {
@@ -104,6 +179,12 @@
   function saveDeepgramApiKey(key) {
     const clean = String(key || '').trim();
     sessionDeepgramKey = clean;
+    dirtyAliases.add('deepgram');
+    if (hasSecureBridge()) {
+      root.bridge.callSecureBridge('vault.save', { alias: 'deepgram_api_key', value: clean }, 6000)
+        .catch((e) => diag.logError('keystore.saveDeepgram', e));
+      return;
+    }
     const bridge = getBridge();
     if (bridge && typeof bridge.saveDeepgramApiKey === 'function') {
       try { bridge.saveDeepgramApiKey(clean); } catch (e) { diag.logError('keystore.saveDeepgram', e); }
@@ -113,6 +194,9 @@
   }
 
   function getDeepgramApiKeyFromKeystore() {
+    if (dirtyAliases.has('deepgram') || hasSecureBridge()) {
+      return sessionDeepgramKey;
+    }
     const bridge = getBridge();
     if (bridge && typeof bridge.getDeepgramApiKey === 'function') {
       try {
@@ -521,6 +605,7 @@
     safeGetStorage,
     safeSetStorage,
     parseKeyList,
+    hydrateSecureKeys,
     saveGroqApiKeys,
     getGroqApiKeysFromKeystore,
     saveGeminiKeyToKeystore,
@@ -537,4 +622,7 @@
     deleteProjectFromHistory,
     clearHistoryProjects
   };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = root.storage;
+  }
 })();

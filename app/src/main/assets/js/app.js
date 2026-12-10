@@ -631,10 +631,15 @@
     }
   }
 
+  let groqEditedByUser = false;
+  let dgEditedByUser = false;
+  let geminiEditedByUser = false;
+
   const initialGroqKeys = storageMod.getGroqApiKeysFromKeystore();
   if (apiKeysListEl) {
     apiKeysListEl.value = initialGroqKeys;
     const onKeysEdit = () => {
+      groqEditedByUser = true;
       const keys = storageMod.saveGroqApiKeys(apiKeysListEl.value);
       cachedApiKeys = keys;
       keyPool.reset();
@@ -652,6 +657,7 @@
   if (deepgramKeyInput) {
     deepgramKeyInput.value = storageMod.getDeepgramApiKeyFromKeystore();
     const onDgKeyEdit = () => {
+      dgEditedByUser = true;
       const dgKeys = storageMod.saveDeepgramApiKeys(deepgramKeyInput.value);
       cachedDgApiKeys = dgKeys;
       dgKeyPool.reset();
@@ -663,11 +669,49 @@
     deepgramKeyInput.addEventListener('change', onDgKeyEdit);
   }
   syncDgKeysBadge(getDeepgramApiKeys());
-  refreshMissingApiStatusHint();
+  if (!(bridgeMod.hasSecureBridge && bridgeMod.hasSecureBridge())) {
+    refreshMissingApiStatusHint();
+  }
 
   geminiKeyInput.value = storageMod.getGeminiKeyFromKeystore();
-  geminiKeyInput.addEventListener('input', () => storageMod.saveGeminiKeyToKeystore(geminiKeyInput.value));
-  geminiKeyInput.addEventListener('change', () => storageMod.saveGeminiKeyToKeystore(geminiKeyInput.value));
+  geminiKeyInput.addEventListener('input', () => {
+    geminiEditedByUser = true;
+    storageMod.saveGeminiKeyToKeystore(geminiKeyInput.value);
+  });
+  geminiKeyInput.addEventListener('change', () => {
+    geminiEditedByUser = true;
+    storageMod.saveGeminiKeyToKeystore(geminiKeyInput.value);
+  });
+
+  if (typeof storageMod.hydrateSecureKeys === 'function') {
+    storageMod.hydrateSecureKeys()
+      .then(() => {
+        if (!groqEditedByUser && apiKeysListEl) {
+          const gRaw = storageMod.getGroqApiKeysFromKeystore();
+          apiKeysListEl.value = gRaw;
+          cachedApiKeys = null;
+          keyPool.reset();
+          const keys = getApiKeys();
+          if (keyInput) keyInput.value = keys[0] || '';
+          if (keyInput2) keyInput2.value = keys[1] || '';
+          syncKeysBadge(keys);
+        }
+        if (!dgEditedByUser && deepgramKeyInput) {
+          deepgramKeyInput.value = storageMod.getDeepgramApiKeyFromKeystore();
+          cachedDgApiKeys = null;
+          dgKeyPool.reset();
+          syncDgKeysBadge(getDeepgramApiKeys());
+        }
+        if (!geminiEditedByUser && geminiKeyInput) {
+          geminiKeyInput.value = storageMod.getGeminiKeyFromKeystore();
+        }
+      })
+      .catch((e) => diag.logWarn('app.hydrateKeys', e))
+      .finally(() => {
+        refreshMissingApiStatusHint();
+        if (typeof syncModelPickerUI === 'function') syncModelPickerUI();
+      });
+  }
 
   const savedGeminiModel = storageMod.safeGetStorage('gemini_model', 'gemini-4-hydrogen');
   const hasGeminiOpt = savedGeminiModel && Array.from(geminiModelSelect.options).some((o) => o.value === savedGeminiModel);
@@ -2390,10 +2434,9 @@
   async function readClipboardLink() {
     const lm = linkMediaMod || (root && root.linkMedia);
     const extract = lm && typeof lm.extractUrlFromText === 'function' ? lm.extractUrlFromText : (s) => String(s || '').trim();
-    const b = bridgeMod.getBridge();
-    if (b && typeof b.getClipboardText === 'function') {
+    if (bridgeMod && typeof bridgeMod.readClipboardSecure === 'function') {
       try {
-        const clip = b.getClipboardText() || '';
+        const clip = await bridgeMod.readClipboardSecure();
         const url = extract(clip);
         if (url) return url;
       } catch (_) {}

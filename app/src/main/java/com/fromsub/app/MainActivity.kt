@@ -87,10 +87,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
@@ -98,6 +101,7 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
 
     private lateinit var exoPlayerManager: ExoPlayerManager
+    private lateinit var secureBridge: SecureWebMessageBridge
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var webViewRef: WebView? = null
     private var pendingExternalJson: String = ""
@@ -433,6 +437,7 @@ class MainActivity : ComponentActivity() {
         }
 
         exoPlayerManager = ExoPlayerManager(applicationContext, this)
+        secureBridge = SecureWebMessageBridge(exoPlayerManager)
         handleExternalIntent(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -461,6 +466,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             HybridVideoApp(
                 exoPlayerManager = exoPlayerManager,
+                secureBridge = secureBridge,
                 onOpenFileChooser = { callback, fileChooserParams ->
                     filePathCallback?.onReceiveValue(null)
                     filePathCallback = callback
@@ -910,9 +916,13 @@ class MainActivity : ComponentActivity() {
             stopLoading()
             removeJavascriptInterface("ExoPlayerManager")
             removeJavascriptInterface("AndroidBridge")
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                runCatching { WebViewCompat.removeWebMessageListener(this, SecureWebMessageBridge.JS_OBJECT_NAME) }
+            }
             destroy()
         }
         webViewRef = null
+        if (::secureBridge.isInitialized) secureBridge.release()
         exoPlayerManager.release()
         super.onDestroy()
     }
@@ -923,6 +933,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun HybridVideoApp(
     exoPlayerManager: ExoPlayerManager,
+    secureBridge: SecureWebMessageBridge,
     onOpenFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams?) -> Boolean,
     onPermissionRequest: (PermissionRequest) -> Unit,
     onWebViewCreated: (WebView) -> Unit
@@ -1024,8 +1035,20 @@ fun HybridVideoApp(
 
                     addJavascriptInterface(nativeBridge, "ExoPlayerManager")
                     addJavascriptInterface(nativeBridge, "AndroidBridge")
+                    secureBridge.attach(this)
 
                     webViewClient = object : WebViewClient() {
+                        private fun isAllowedSubframeUrl(uri: Uri): Boolean {
+                            if (uri.toString().equals("about:blank", ignoreCase = true)) return true
+                            if (!uri.scheme.equals("https", ignoreCase = true)) return false
+                            val host = uri.host?.lowercase() ?: return false
+                            return host == "appassets.androidplatform.net" ||
+                                host == "youtube.com" ||
+                                host.endsWith(".youtube.com") ||
+                                host == "youtube-nocookie.com" ||
+                                host.endsWith(".youtube-nocookie.com")
+                        }
+
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
                             request: WebResourceRequest?
@@ -1033,12 +1056,13 @@ fun HybridVideoApp(
                             val uri = request?.url ?: return true
                             val urlStr = uri.toString()
                             if (request.isForMainFrame == false) {
-                                return false
+                                val allowed = isAllowedSubframeUrl(uri)
+                                if (!allowed) {
+                                    Log.w("SubLyterWebView", "Blocked subframe navigation to: $uri")
+                                }
+                                return !allowed
                             }
-                            if (
-                                urlStr.startsWith("https://appassets.androidplatform.net/") ||
-                                urlStr.startsWith("file:///android_asset/")
-                            ) {
+                            if (urlStr.startsWith("${SecureWebMessageBridge.APP_ORIGIN}/")) {
                                 return false
                             }
                             if (urlStr.startsWith("https://") || urlStr.startsWith("http://")) {
@@ -1046,7 +1070,8 @@ fun HybridVideoApp(
                                     context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     })
-                                } catch (_: Exception) {
+                                } catch (e: Exception) {
+                                    Log.w("SubLyterWebView", "Failed to open external URI: ${e.javaClass.simpleName}")
                                 }
                             }
                             return true
@@ -1059,6 +1084,30 @@ fun HybridVideoApp(
                             val uri = request?.url ?: return null
                             val url = uri.toString()
                             if (exoPlayerManager.isChunkStreamUrl(url)) {
+                                val headers = request.requestHeaders
+                                var originHeader: String? = null
+                                var refererHeader: String? = null
+                                if (headers != null) {
+                                    for ((k, v) in headers) {
+                                        if (k.equals("Origin", ignoreCase = true)) originHeader = v
+                                        else if (k.equals("Referer", ignoreCase = true)) refererHeader = v
+                                    }
+                                }
+                                val originValid = originHeader == null || originHeader == SecureWebMessageBridge.APP_ORIGIN
+                                val refererValid = refererHeader == null ||
+                                    refererHeader == SecureWebMessageBridge.APP_ORIGIN ||
+                                    refererHeader.startsWith("${SecureWebMessageBridge.APP_ORIGIN}/")
+                                if ((originHeader == null && refererHeader == null) || !originValid || !refererValid) {
+                                    Log.w("SubLyterWebView", "Blocked chunk request from untrusted origin=$originHeader referer=$refererHeader")
+                                    return WebResourceResponse(
+                                        "text/plain",
+                                        "utf-8",
+                                        403,
+                                        "Forbidden",
+                                        mapOf("Cache-Control" to "no-store"),
+                                        ByteArrayInputStream(ByteArray(0))
+                                    )
+                                }
                                 return exoPlayerManager.buildChunkStreamResponse(url)
                             }
                             return assetLoader.shouldInterceptRequest(uri)
@@ -1109,7 +1158,8 @@ fun HybridVideoApp(
                             view?.post {
                                 try {
                                     view.loadUrl("https://appassets.androidplatform.net/assets/index.html")
-                                } catch (_: Exception) {
+                                } catch (e: Exception) {
+                                    Log.w("SubLyterWebView", "Failed to reload after render process gone: ${e.javaClass.simpleName}")
                                 }
                             }
                             return true

@@ -6,5 +6,6 @@
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">api.groq.com</domain>
         <domain includeSubdomains="true">generativelanguage.googleapis.com</domain>
+        <domain includeSubdomains="true">api.deepgram.com</domain>
     </domain-config>
 </network-security-config>

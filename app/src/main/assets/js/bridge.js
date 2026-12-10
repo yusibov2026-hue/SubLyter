@@ -1,11 +1,95 @@
-(function () {
+(function (root) {
   'use strict';
 
-  const root = window.SubLyter = window.SubLyter || {};
-  const diag = root.diagnostics || { logWarn() {}, logError() {} };
+  const subRoot = root.SubLyter = root.SubLyter || {};
+  const diag = subRoot.diagnostics || { logWarn() {}, logError() {} };
 
   function getBridge() {
-    return window.AndroidBridge || window.ExoPlayerManager || null;
+    const win = root.window || root;
+    return win.AndroidBridge || win.ExoPlayerManager || root.AndroidBridge || root.ExoPlayerManager || null;
+  }
+
+  function getSecureBridge() {
+    const win = root.window || root;
+    return win.SubLyterSecureBridge || root.SubLyterSecureBridge || null;
+  }
+
+  function hasSecureBridge() {
+    const sb = getSecureBridge();
+    return Boolean(sb && typeof sb.postMessage === 'function');
+  }
+
+  let nextSecureReqId = 1;
+  const pendingSecure = new Map();
+  let secureListenerAttached = false;
+
+  function ensureSecureListener() {
+    const sb = getSecureBridge();
+    if (!sb || secureListenerAttached) return;
+    if (typeof sb.addEventListener === 'function') {
+      sb.addEventListener('message', (event) => {
+        let data = null;
+        try {
+          data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        } catch (e) {
+          diag.logWarn('secureBridge.parse', e);
+          return;
+        }
+        if (!data || typeof data.id !== 'number') return;
+        const entry = pendingSecure.get(data.id);
+        if (!entry) return;
+        pendingSecure.delete(data.id);
+        clearTimeout(entry.timer);
+        if (data.ok) entry.resolve(data);
+        else entry.reject(new Error(data.error || 'SecureBridge error'));
+      });
+      secureListenerAttached = true;
+    }
+  }
+
+  function callSecureBridge(action, payload = {}, timeoutMs = 6000) {
+    const sb = getSecureBridge();
+    if (!sb || typeof sb.postMessage !== 'function') {
+      return Promise.reject(new Error('SecureBridge unavailable'));
+    }
+    ensureSecureListener();
+    const id = nextSecureReqId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingSecure.delete(id);
+        reject(new Error(`SecureBridge timeout (${action})`));
+      }, timeoutMs);
+      pendingSecure.set(id, { resolve, reject, timer });
+      try {
+        sb.postMessage(JSON.stringify(Object.assign({ id, action }, payload)));
+      } catch (e) {
+        pendingSecure.delete(id);
+        clearTimeout(timer);
+        diag.logError('secureBridge.' + action, e);
+        reject(e);
+      }
+    });
+  }
+
+  async function readClipboardSecure() {
+    if (hasSecureBridge()) {
+      try {
+        const res = await callSecureBridge('clipboard.read', {}, 3000);
+        return (res && typeof res.value === 'string') ? res.value : '';
+      } catch (e) {
+        diag.logWarn('secureBridge.clipboard', e);
+        return '';
+      }
+    }
+    const b = getBridge();
+    if (b && typeof b.getClipboardText === 'function') {
+      try {
+        return String(b.getClipboardText() || '');
+      } catch (e) {
+        diag.logWarn('bridge.clipboard', e);
+      }
+    }
+    return '';
   }
 
   /* ---- Асинхронный RPC для тяжёлых вызовов моста ---- */
@@ -99,10 +183,16 @@
     });
   }
 
-  root.bridge = {
+  subRoot.bridge = {
     getBridge,
+    hasSecureBridge,
+    callSecureBridge,
+    readClipboardSecure,
     callNativeAsync,
     loadChunkBlob,
     deactivateNativeExoFallback
   };
-})();
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = subRoot.bridge;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.util.Base64
+import android.util.Log
 import android.webkit.WebResourceResponse
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -193,7 +194,8 @@ class AudioChunkExtractor(
             }
             chunkPermits?.release(64)
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AudioChunkExtractor", "clearAudioCache failed: ${e.javaClass.simpleName}")
             false
         }
     }
@@ -216,7 +218,8 @@ class AudioChunkExtractor(
                 chunkPermits?.release()
             }
             deleted
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AudioChunkExtractor", "deleteChunkFile failed: ${e.javaClass.simpleName}")
             false
         }
     }
@@ -233,7 +236,8 @@ class AudioChunkExtractor(
             if (!file.exists() || !file.canRead()) return null
 
             val headers = HashMap<String, String>()
-            headers["Access-Control-Allow-Origin"] = "*"
+            headers["Access-Control-Allow-Origin"] = SecureWebMessageBridge.APP_ORIGIN
+            headers["Vary"] = "Origin"
             headers["Cache-Control"] = "no-store"
             headers["Content-Type"] = "audio/wav"
             headers["Content-Length"] = file.length().toString()
@@ -246,7 +250,8 @@ class AudioChunkExtractor(
                 headers,
                 FileInputStream(file)
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AudioChunkExtractor", "buildChunkStreamResponse failed: ${e.javaClass.simpleName}")
             null
         }
     }
