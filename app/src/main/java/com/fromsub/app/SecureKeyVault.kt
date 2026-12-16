@@ -95,6 +95,7 @@ class SecureKeyVault(private val context: Context) {
             } finally {
                 migrationChecked = true
             }
+            Unit
         }
     }
 

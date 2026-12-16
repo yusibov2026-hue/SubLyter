@@ -4,14 +4,12 @@
 #donateBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 11, 20, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(8, 11, 20, 0.78);
   z-index: 100000;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.24s ease, visibility 0s linear 0.24s;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
 }
 #reviewPromptBackdrop.show,
 #reviewBackdrop.show,

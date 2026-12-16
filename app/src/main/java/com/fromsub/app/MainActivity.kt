@@ -73,8 +73,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread {
             val cm = CookieManager.getInstance()
             cm.setAcceptCookie(true)
-            var loginWv: WebView? = null
+            var loginWv: WebView?
             var settled = false
             val dialog = Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar)
 
@@ -1252,54 +1252,48 @@ private fun MaterialYouLaunchSplash(
     val emphasizedDecel = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
 
     val glowAlpha = remember { Animatable(0f) }
-    val ringProgress = remember { Animatable(0f) }
-    val squircleScale = remember { Animatable(0.62f) }
-    val squircleAlpha = remember { Animatable(0f) }
-    val squircleRotation = remember { Animatable(-10f) }
+    val arcSweep = remember { Animatable(0f) }
+    val arcStart = remember { Animatable(-90f) }
+    val coreScale = remember { Animatable(0.76f) }
+    val coreAlpha = remember { Animatable(0f) }
 
-    val pill1 = remember { Animatable(0f) }
-    val pill2 = remember { Animatable(0f) }
-    val pill3 = remember { Animatable(0f) }
+    val wave1 = remember { Animatable(0f) }
+    val wave2 = remember { Animatable(0f) }
+    val wave3 = remember { Animatable(0f) }
+    val wave4 = remember { Animatable(0f) }
+    val wave5 = remember { Animatable(0f) }
 
     val exitAlpha = remember { Animatable(1f) }
     val exitScale = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
         try {
-            launch {
-                glowAlpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
-            }
-            launch {
-                ringProgress.animateTo(1f, tween(680, easing = emphasizedDecel))
-            }
-            launch {
-                squircleAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
-            }
-            launch {
-                squircleScale.animateTo(1f, tween(420, easing = emphasizedDecel))
-            }
-            launch {
-                squircleRotation.animateTo(0f, tween(420, easing = emphasizedDecel))
-            }
+            launch { glowAlpha.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
+            launch { coreAlpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
+            launch { coreScale.animateTo(1f, tween(380, easing = emphasizedDecel)) }
+            launch { arcSweep.animateTo(360f, tween(640, easing = emphasizedDecel)) }
+            launch { arcStart.animateTo(150f, tween(640, easing = emphasizedDecel)) }
 
-            delay(90L)
-            launch { pill1.animateTo(1f, tween(300, easing = emphasizedDecel)) }
+            delay(70L)
+            launch { wave1.animateTo(1f, tween(260, easing = emphasizedDecel)) }
+            delay(55L)
+            launch { wave2.animateTo(1f, tween(260, easing = emphasizedDecel)) }
+            delay(55L)
+            launch { wave3.animateTo(1f, tween(260, easing = emphasizedDecel)) }
+            delay(55L)
+            launch { wave4.animateTo(1f, tween(260, easing = emphasizedDecel)) }
+            delay(55L)
+            launch { wave5.animateTo(1f, tween(260, easing = emphasizedDecel)) }
 
-            delay(90L)
-            launch { pill2.animateTo(1f, tween(300, easing = emphasizedDecel)) }
-
-            delay(80L)
-            launch { pill3.animateTo(1f, tween(300, easing = emphasizedDecel)) }
-
-            delay(380L)
+            delay(360L)
             if (!currentReady) {
                 withTimeoutOrNull(2000L) {
                     snapshotFlow { currentReady }.first { it }
                 }
             }
 
-            launch { exitAlpha.animateTo(0f, tween(280, easing = FastOutSlowInEasing)) }
-            exitScale.animateTo(1.06f, tween(280, easing = FastOutSlowInEasing))
+            launch { exitAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
+            exitScale.animateTo(1.05f, tween(240, easing = FastOutSlowInEasing))
         } finally {
             onDismissed()
         }
@@ -1312,10 +1306,10 @@ private fun MaterialYouLaunchSplash(
             .background(palette.surface),
         contentAlignment = Alignment.Center
     ) {
-        val tintColor = palette.primaryContainer.copy(alpha = (0.20f * glowAlpha.value).coerceIn(0f, 1f))
+        val tintColor = palette.primaryContainer.copy(alpha = (0.22f * glowAlpha.value).coerceIn(0f, 1f))
         val secondaryTint = palette.secondaryContainer.copy(alpha = (0.12f * glowAlpha.value).coerceIn(0f, 1f))
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = maxOf(size.width, size.height) * 0.55f
+            val radius = maxOf(size.width, size.height) * 0.52f
             if (radius > 1f && glowAlpha.value > 0.001f) {
                 val center = Offset(size.width * 0.5f, size.height * 0.5f)
                 drawCircle(
@@ -1332,7 +1326,7 @@ private fun MaterialYouLaunchSplash(
 
         Canvas(
             modifier = Modifier
-                .size(112.dp)
+                .size(116.dp)
                 .graphicsLayer {
                     scaleX = exitScale.value
                     scaleY = exitScale.value
@@ -1340,57 +1334,68 @@ private fun MaterialYouLaunchSplash(
         ) {
             if (size.width <= 1f || size.height <= 1f) return@Canvas
             val center = Offset(size.width * 0.5f, size.height * 0.5f)
+            val cAlpha = coreAlpha.value.coerceIn(0f, 1f)
+            val cScale = coreScale.value.coerceAtLeast(0.05f)
 
-            val rp = ringProgress.value.coerceIn(0f, 1f)
-            val ringAlpha = ((1f - rp) * 0.65f).coerceIn(0f, 1f)
-            if (ringAlpha > 0.01f) {
-                val ringRadius = (30.dp + 24.dp * rp).toPx()
-                if (ringRadius > 1f) {
-                    drawCircle(
-                        color = palette.primaryContainer.copy(alpha = ringAlpha),
-                        radius = ringRadius,
-                        center = center,
-                        style = Stroke(width = (2.5.dp * (1f - 0.35f * rp)).toPx())
+            val trackRadius = 42.dp.toPx() * cScale
+            val strokePx = 3.2.dp.toPx()
+            if (trackRadius > 2f && cAlpha > 0.01f) {
+                drawCircle(
+                    color = palette.primaryContainer.copy(alpha = 0.34f * cAlpha),
+                    radius = trackRadius,
+                    center = center,
+                    style = Stroke(width = strokePx)
+                )
+                val sweep = arcSweep.value.coerceIn(0f, 360f)
+                if (sweep > 1f) {
+                    val arcTopLeft = Offset(center.x - trackRadius, center.y - trackRadius)
+                    val arcSize = Size(trackRadius * 2f, trackRadius * 2f)
+                    drawArc(
+                        color = palette.primary.copy(alpha = cAlpha),
+                        startAngle = arcStart.value,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
                     )
                 }
-            }
 
-            val sqAlpha = squircleAlpha.value.coerceIn(0f, 1f)
-            val sqSide = 68.dp.toPx() * squircleScale.value.coerceAtLeast(0.05f)
-            val cornerPx = 22.dp.toPx() * squircleScale.value.coerceAtLeast(0.05f)
-            if (sqSide > 1f && sqAlpha > 0.01f) {
-                rotate(degrees = squircleRotation.value, pivot = center) {
-                    drawRoundRect(
-                        color = palette.primaryContainer.copy(alpha = sqAlpha),
-                        topLeft = Offset(center.x - sqSide * 0.5f, center.y - sqSide * 0.5f),
-                        size = Size(sqSide, sqSide),
-                        cornerRadius = CornerRadius(cornerPx, cornerPx)
+                val discRadius = 32.dp.toPx() * cScale
+                if (discRadius > 1f) {
+                    drawCircle(
+                        color = palette.primaryContainer.copy(alpha = 0.88f * cAlpha),
+                        radius = discRadius,
+                        center = center
                     )
+                }
 
-                    val pillH = 7.dp.toPx()
-                    val pillGap = 5.5.dp.toPx()
-                    val startX = center.x - 21.dp.toPx()
-                    val blockTop = center.y - (pillH * 3f + pillGap * 2f) * 0.5f
-
-                    fun drawCaptionPill(rowIdx: Int, targetW: Float, progress: Float, color: ComposeColor) {
-                        val p = progress.coerceIn(0f, 1f)
-                        if (p <= 0.01f) return
-                        val w = targetW * (0.45f + 0.55f * p)
-                        val x = startX + (1f - p) * (-8.dp.toPx())
-                        val y = blockTop + rowIdx * (pillH + pillGap) + (1f - p) * 3.dp.toPx()
-                        if (w > 1f && pillH > 1f) {
-                            drawRoundRect(
-                                color = color.copy(alpha = p),
-                                topLeft = Offset(x, y),
-                                size = Size(w, pillH),
-                                cornerRadius = CornerRadius(pillH * 0.5f, pillH * 0.5f)
-                            )
-                        }
-                    }
-
-                    drawCaptionPill(0, 34.dp.toPx(), pill1.value, palette.primary)
-                    drawCaptionPill(1, 42.dp.toPx(), pill2.value, palette.onPrimaryContainer)
-                    drawCaptionPill(2, 24.dp.toPx(), pill3.value, palette.tertiary)
+                val barW = 4.6.dp.toPx() * cScale
+                val barGap = 4.2.dp.toPx() * cScale
+                val totalW = barW * 5f + barGap * 4f
+                val startX = center.x - totalW * 0.5f
+                val maxHeights = listOf(14.dp, 24.dp, 32.dp, 22.dp, 12.dp)
+                val progresses = listOf(wave1.value, wave2.value, wave3.value, wave4.value, wave5.value)
+                val barColors = listOf(
+                    palette.primary,
+                    palette.onPrimaryContainer,
+                    palette.primary,
+                    palette.tertiary,
+                    palette.onPrimaryContainer
+                )
+                for (i in 0 until 5) {
+                    val p = progresses[i].coerceIn(0f, 1f)
+                    if (p <= 0.01f) continue
+                    val targetH = maxHeights[i].toPx() * cScale
+                    val curH = (4.dp.toPx() + (targetH - 4.dp.toPx()) * p).coerceAtLeast(barW)
+                    val bx = startX + i * (barW + barGap)
+                    val by = center.y - curH * 0.5f + (1f - p) * 4.dp.toPx()
+                    drawRoundRect(
+                        color = barColors[i].copy(alpha = p * cAlpha),
+                        topLeft = Offset(bx, by),
+                        size = Size(barW, curH),
+                        cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f)
+                    )
                 }
             }
         }

@@ -909,7 +909,24 @@
             document.fullscreenElement ||
             document.webkitFullscreenElement
           );
-          syncWallpaperCutout(isFs ? null : rect);
+          const hdrEl = document.getElementById('appFixedHeader');
+          const clipTop = (!isFs && hdrEl) ? Math.ceil(hdrEl.getBoundingClientRect().bottom) : 0;
+          if (!isFs && (rect.bottom <= clipTop + 2 || rect.top >= vh - 2)) {
+            syncWallpaperCutout(null);
+            if (lastSentBoundsKey !== 'hidden') {
+              lastSentBoundsKey = 'hidden';
+              try {
+                if (typeof nativeBridge.setPlayerVisibility === 'function') {
+                  nativeBridge.setPlayerVisibility(false);
+                }
+              } catch (_) {}
+            }
+            return;
+          }
+          const cutoutRect = (!isFs && clipTop > rect.top)
+            ? { left: rect.left, top: clipTop, right: rect.right, bottom: rect.bottom, width: rect.width, height: Math.max(0, rect.bottom - clipTop) }
+            : rect;
+          syncWallpaperCutout(isFs ? null : cutoutRect);
           const nextKey = `${Math.round(rect.left)}_${Math.round(rect.top)}_${Math.round(rect.width)}_${Math.round(rect.height)}_${vw}_${vh}_${isFs ? 1 : 0}`;
           if (nextKey === lastSentBoundsKey) return;
           lastSentBoundsKey = nextKey;
@@ -938,6 +955,8 @@
 
       window.__syncNativePlayerBounds = syncNativePlayerBounds;
       window.addEventListener('scroll', syncNativePlayerBounds, { passive: true });
+      const hubVideoPanelEl = document.getElementById('hubPanelVideo');
+      if (hubVideoPanelEl) hubVideoPanelEl.addEventListener('scroll', syncNativePlayerBounds, { passive: true });
       window.addEventListener('resize', syncNativePlayerBounds);
 
       const syncNativeNowOnce = () => {
@@ -1868,6 +1887,11 @@
     window.addEventListener('scroll', positionPlayerSettingsMenu, { passive: true });
     window.addEventListener('resize', positionPlayerSubMenu);
     window.addEventListener('scroll', positionPlayerSubMenu, { passive: true });
+    const hubPanelVideoScrollEl = document.getElementById('hubPanelVideo');
+    if (hubPanelVideoScrollEl) {
+      hubPanelVideoScrollEl.addEventListener('scroll', positionPlayerSettingsMenu, { passive: true });
+      hubPanelVideoScrollEl.addEventListener('scroll', positionPlayerSubMenu, { passive: true });
+    }
     window.addEventListener('resize', () => syncPlayerAspectRatio());
     window.addEventListener('orientationchange', () => setTimeout(() => syncPlayerAspectRatio(), 160));
     document.addEventListener('fullscreenchange', () => setTimeout(() => syncPlayerAspectRatio(), 80));

@@ -24,7 +24,15 @@ body.player-fullscreen-open #appWallpaper .sfi,
 body.app-hidden #appWallpaper .sf,
 body.app-hidden #appWallpaper .sfi,
 body.ime-open #appWallpaper .sf,
-body.ime-open #appWallpaper .sfi {
+body.ime-open #appWallpaper .sfi,
+body.global-settings-open #appWallpaper .sf,
+body.global-settings-open #appWallpaper .sfi,
+body.media-source-open #appWallpaper .sf,
+body.media-source-open #appWallpaper .sfi,
+body.review-modal-open #appWallpaper .sf,
+body.review-modal-open #appWallpaper .sfi,
+body.welcome-modal-open #appWallpaper .sf,
+body.welcome-modal-open #appWallpaper .sfi {
   animation-play-state: paused;
 }
 

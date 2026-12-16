@@ -2,12 +2,12 @@
 #settingsBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 12, 18, 0.88);
+  background: rgba(10, 12, 18, 0.84);
   z-index: 99998;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.20s ease-out, visibility 0s linear 0.20s;
+  transition: opacity 0.22s ease-out, visibility 0s linear 0.22s;
   will-change: opacity;
 }
 body[data-m3-mode="light"] #settingsBackdrop {
@@ -17,17 +17,18 @@ body[data-m3-mode="light"] #settingsBackdrop {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 0.32s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+  transition: opacity 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
 }
 
 #globalSettings {
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate3d(-50%, calc(-50% + 36px), 0) scale(0.90);
+  transform: translate3d(-50%, calc(-50% + 18px), 0) scale(0.96);
   width: 93%;
   max-width: 420px;
   isolation: isolate;
+  contain: layout style paint;
   height: min(680px, 86vh);
   max-height: 87vh;
   overflow: hidden;
@@ -37,41 +38,40 @@ body[data-m3-mode="light"] #settingsBackdrop {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background-color: var(--md-surface-container-low);
+  background-color: var(--bg-main);
   color: var(--md-on-surface);
   border: none;
-  border-radius: 38px;
+  border-radius: 28px;
   padding: 12px 14px 14px;
   z-index: 99999;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
   box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56);
-  will-change: transform, opacity, border-radius;
+  will-change: transform, opacity;
   transition:
-    opacity 0.20s cubic-bezier(0.4, 0, 1, 1),
-    transform 0.24s cubic-bezier(0.4, 0, 1, 1),
-    border-radius 0.24s ease,
-    visibility 0s linear 0.24s;
+    opacity 0.16s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.18s cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s linear 0.18s;
 }
 body[data-m3-mode="light"] #globalSettings {
+  background-color: var(--bg-main);
   box-shadow: 0 22px 48px rgba(15, 23, 42, 0.22);
 }
 #globalSettings.show {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
-  border-radius: 30px;
+  border-radius: 28px;
   transform: translate3d(-50%, calc(-50% - var(--ime-inset, 0px) * 0.5), 0) scale(1);
   max-height: calc(100vh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 24px);
   transition:
-    opacity 0.26s cubic-bezier(0.2, 0, 0, 1),
-    transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1),
-    border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.20s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.24s cubic-bezier(0.2, 0.9, 0.2, 1),
     visibility 0s linear 0s;
 }
 body.ime-open #globalSettings.show {
-  transition: opacity 0.18s ease, transform 0.06s linear, border-radius 0.24s ease;
+  transition: opacity 0.16s ease, transform 0.06s linear;
 }
 body.ime-animating #globalSettings.show {
   transition: none !important;
@@ -79,22 +79,9 @@ body.ime-animating #globalSettings.show {
 #globalSettings > .settings-header,
 #globalSettings > .m3-settings-tabs,
 #globalSettings > .m3-settings-viewport {
-  opacity: 0;
-  transform: translate3d(0, 10px, 0);
-  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
-}
-#globalSettings.show > .settings-header,
-#globalSettings.show > .m3-settings-tabs,
-#globalSettings.show > .m3-settings-viewport {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
-  transition:
-    opacity 0.30s cubic-bezier(0.2, 0, 0, 1),
-    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: none;
 }
-#globalSettings.show > .settings-header { transition-delay: 0.03s; }
-#globalSettings.show > .m3-settings-tabs { transition-delay: 0.06s; }
-#globalSettings.show > .m3-settings-viewport { transition-delay: 0.09s; }
 @media (max-height: 520px) {
   #globalSettings {
     height: 92dvh;

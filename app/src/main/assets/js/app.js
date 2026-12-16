@@ -512,21 +512,22 @@
     }
   }
   function openSettings(initialTab) {
-    if (settingsViewport) settingsViewport.scrollLeft = 0;
-    document.body.classList.add('global-settings-open');
-    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
-    globalSettings.classList.add('show');
-    settingsBackdrop.classList.add('show');
-    settingsToggle.classList.add('open');
     const targetTab = (typeof initialTab === 'string' && SETTINGS_TABS.includes(initialTab))
       ? initialTab
       : activeSettingsTab;
+    if (settingsViewport && settingsViewport.scrollLeft !== 0) settingsViewport.scrollLeft = 0;
+    document.body.classList.add('global-settings-open');
     switchSettingsTab(targetTab, { instant: true });
-    requestAnimationFrame(() => {
-      cacheSettingsTabMetrics();
-      positionSettingsIndicator(SETTINGS_TABS.indexOf(activeSettingsTab), true);
-      themeCtrl.syncAllM3Sliders();
-    });
+    settingsBackdrop.classList.add('show');
+    globalSettings.classList.add('show');
+    settingsToggle.classList.add('open');
+    if (window.__syncNativePlayerBounds) window.__syncNativePlayerBounds(true);
+    if (!cachedTabRects || !cachedTabRects.length) {
+      requestAnimationFrame(() => {
+        cacheSettingsTabMetrics();
+        positionSettingsIndicator(SETTINGS_TABS.indexOf(activeSettingsTab), true);
+      });
+    }
   }
   function closeSettings() {
     blurActiveInput(globalSettings);

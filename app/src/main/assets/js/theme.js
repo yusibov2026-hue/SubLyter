@@ -287,6 +287,7 @@
       const nSat = isAchromatic ? 0 : Math.min(18, Math.max(8, pSat * 0.16));
       const lSat = isAchromatic ? 0 : Math.min(26, Math.max(11, pSat * 0.26));
 
+      const surfHsl = cpHexToHsl(themeCfg.surface) || { h: 222, s: 22, l: 16 };
       let tokens;
       if (!isLight) {
         const effectiveAccent = seedHex;
@@ -307,15 +308,15 @@
           '--md-on-primary-container': isWhiteSeed ? '#ffffff' : cpHslToHex(h, Math.min(95, pSat), 92),
           '--md-secondary-container': isWhiteSeed ? '#2b303c' : cpHslToHex(secHue, Math.min(54, Math.max(22, pSat * 0.48)), Math.min(34, baseL + 20)),
           '--md-on-secondary-container': isWhiteSeed ? '#f1f4fa' : cpHslToHex(secHue, Math.min(84, pSat * 0.84), 92),
-          '--md-surface-container-low': cpHslToHex(nHue, nSat, baseL + 3),
-          '--md-surface-container': cpHslToHex(nHue, isAchromatic ? 0 : nSat + 2, baseL + 8),
-          '--md-surface-container-high': cpHslToHex(nHue, isAchromatic ? 0 : nSat + 3, baseL + 13),
-          '--md-surface-container-highest': cpHslToHex(nHue, isAchromatic ? 0 : nSat + 4, baseL + 18),
-          '--md-on-surface': cpHslToHex(nHue, isAchromatic ? 0 : Math.min(16, nSat + 6), 93),
-          '--md-on-surface-variant': cpHslToHex(nHue, isAchromatic ? 0 : Math.min(16, nSat + 6), 75),
-          '--md-outline': cpHslToHex(nHue, isAchromatic ? 0 : 12, 56),
-          '--md-outline-variant': cpHslToHex(nHue, isAchromatic ? 0 : 14, baseL + 21),
-          '--md-slider-track': cpHslToHex(nHue, isAchromatic ? 0 : Math.min(18, nSat + 4), Math.min(42, baseL + 24)),
+          '--md-surface-container-low': themeCfg.main,
+          '--md-surface-container': themeCfg.surface,
+          '--md-surface-container-high': cpHslToHex(surfHsl.h, surfHsl.s, Math.min(34, surfHsl.l + 5)),
+          '--md-surface-container-highest': cpHslToHex(surfHsl.h, surfHsl.s, Math.min(40, surfHsl.l + 10)),
+          '--md-on-surface': '#e6e8f0',
+          '--md-on-surface-variant': '#9aa4b8',
+          '--md-outline': cpHslToHex(surfHsl.h, Math.min(18, surfHsl.s), 54),
+          '--md-outline-variant': themeCfg.border,
+          '--md-slider-track': cpHslToHex(surfHsl.h, Math.min(20, surfHsl.s), Math.min(42, baseL + 24)),
           '--md-error-container': '#93000a',
           '--md-on-error-container': '#ffdad6'
         };
@@ -325,13 +326,15 @@
           : (hsl.l > 54 ? cpHslToHex(h, Math.min(92, Math.max(38, hsl.s)), 42) : seedHex);
         const onAccent = getReadableOnAccent(effectiveAccent);
         const chevronStroke = onAccent === '#ffffff' ? '%23ffffff' : '%230a0f18';
+        const lightMain = isAchromatic ? '#e8ecf2' : cpHslToHex(nHue, Math.min(18, lSat + 4), 91);
+        const lightElev = isAchromatic ? '#dfe4ec' : cpHslToHex(nHue, Math.min(20, lSat + 5), 87);
         tokens = {
           '--accent': effectiveAccent,
           '--on-accent': onAccent,
           '--on-accent-chevron': "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='" + chevronStroke + "' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")",
-          '--bg-main': isAchromatic ? '#e8ecf2' : cpHslToHex(nHue, Math.min(18, lSat + 4), 91),
+          '--bg-main': lightMain,
           '--bg-surface': '#ffffff',
-          '--bg-elevated': isAchromatic ? '#dfe4ec' : cpHslToHex(nHue, Math.min(20, lSat + 5), 87),
+          '--bg-elevated': lightElev,
           '--border-soft': isAchromatic ? '#b9c3d2' : cpHslToHex(nHue, Math.min(22, lSat + 6), 74),
           '--text-muted': '#3b4758',
           '--md-primary': isWhiteSeed ? '#1b202b' : cpHslToHex(h, Math.min(92, Math.max(44, pSat)), 38),
@@ -340,14 +343,14 @@
           '--md-on-primary-container': isWhiteSeed ? '#111620' : cpHslToHex(h, Math.min(95, pSat), 14),
           '--md-secondary-container': isWhiteSeed ? '#cdd5e3' : cpHslToHex(secHue, Math.min(60, Math.max(24, pSat * 0.50)), 80),
           '--md-on-secondary-container': isWhiteSeed ? '#111620' : cpHslToHex(secHue, Math.max(30, pSat * 0.72), 14),
-          '--md-surface-container-low': cpHslToHex(nHue, lSat, 93),
-          '--md-surface-container': cpHslToHex(nHue, isAchromatic ? 0 : lSat + 3, 87),
-          '--md-surface-container-high': cpHslToHex(nHue, isAchromatic ? 0 : lSat + 5, 81),
-          '--md-surface-container-highest': cpHslToHex(nHue, isAchromatic ? 0 : lSat + 6, 73),
-          '--md-on-surface': cpHslToHex(nHue, isAchromatic ? 0 : Math.min(20, lSat + 4), 10),
-          '--md-on-surface-variant': cpHslToHex(nHue, isAchromatic ? 0 : Math.min(18, lSat + 4), 28),
+          '--md-surface-container-low': lightMain,
+          '--md-surface-container': '#ffffff',
+          '--md-surface-container-high': lightElev,
+          '--md-surface-container-highest': cpHslToHex(nHue, isAchromatic ? 0 : lSat + 6, 78),
+          '--md-on-surface': '#111520',
+          '--md-on-surface-variant': '#3b4758',
           '--md-outline': cpHslToHex(nHue, isAchromatic ? 0 : 14, 42),
-          '--md-outline-variant': cpHslToHex(nHue, isAchromatic ? 0 : 16, 68),
+          '--md-outline-variant': cpHslToHex(nHue, isAchromatic ? 0 : 16, 72),
           '--md-slider-track': cpHslToHex(nHue, isAchromatic ? 0 : Math.min(24, lSat + 6), 68),
           '--md-error-container': '#ffdad6',
           '--md-on-error-container': '#410002'

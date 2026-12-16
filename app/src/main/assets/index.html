@@ -24,7 +24,8 @@
 </head>
 <body>
   <div id="appWallpaper" aria-hidden="true" data-wallpaper="snow"></div>
-  <div id="appTopSection">
+  <div id="appShell">
+  <div id="appFixedHeader">
   <header class="app-header">
     <h2>SubLyter</h2>
     <div class="app-header-actions">
@@ -70,9 +71,11 @@
       <span class="m3-tab-badge" id="voiceCount"></span>
     </button>
   </nav>
+  </div><!-- /#appFixedHeader -->
 
   <div class="m3-hub-viewport" id="hubViewport">
   <div id="hubPanelVideo" class="m3-hub-panel active">
+  <div id="appTopSection">
   <select id="model" style="display:none" aria-hidden="true">
     <option value="auto" selected>Choose model (Auto)</option>
     <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
@@ -235,10 +238,42 @@
   <div id="vttPanelWrapper">
     <pre id="vttPanel" class="hidden" data-i18n-title="ai.vttTitle" title="Tap to copy text"></pre>
   </div>
+  </div><!-- /#appTopSection -->
+
+  <div id="playerContainer">
+    <video id="videoPlayer" playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+    <div id="webEmbedHost" aria-hidden="true"></div>
+    <div id="embedTouchShield" aria-hidden="true"></div>
+
+    <div id="subtitleOverlay">
+      <div id="subtitleText" class="bg-on"></div>
+      <div id="subtitleSecondaryText" class="bg-on"></div>
+    </div>
+
+    <div id="playerControls">
+      <span id="timeText">0:00 / 0:00</span>
+      <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1">
+
+      <button type="button" class="ctrl-btn" id="subMenuBtn" data-i18n-aria="subMenu.title" aria-label="Subtitles">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 13h4M14 13h3M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+
+      <button class="ctrl-btn" id="settingsBtn">
+        <svg viewBox="0 0 24 24">
+          <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+        </svg>
+      </button>
+
+      <button class="ctrl-btn" id="fsBtn">
+        <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+      </button>
+    </div>
+  </div>
   </div><!-- /#hubPanelVideo -->
 
   <!-- Feature 1: Language Studio -->
   <div id="hubPanelLearn" class="m3-hub-panel">
+  <div class="m3-hub-surface">
     <div class="m3-studio-card">
       <div class="m3-studio-card-head">
         <h3 class="m3-studio-title" data-i18n="learn.kicker">Language Studio</h3>
@@ -292,10 +327,12 @@
       </div>
       <div class="m3-vocab-list" id="vocabList"></div>
     </div>
+  </div><!-- /.m3-hub-surface -->
   </div><!-- /#hubPanelLearn -->
 
   <!-- Feature 2: Subtitle History -->
   <div id="hubPanelHistory" class="m3-hub-panel">
+  <div class="m3-hub-surface">
     <div class="m3-studio-card">
       <div class="m3-studio-card-head">
         <h3 class="m3-studio-title" data-i18n="history.title">Subtitle History</h3>
@@ -308,10 +345,12 @@
 
     <div id="historyEmpty" class="m3-empty-state" data-i18n="history.empty">Your generated subtitles are saved here automatically for instant one-tap reopening.</div>
     <div class="m3-cards-list" id="historyList"></div>
+  </div><!-- /.m3-hub-surface -->
   </div><!-- /#hubPanelHistory -->
 
   <!-- Feature 3: AI Voice Recorder & Notes -->
   <div id="hubPanelVoice" class="m3-hub-panel">
+  <div class="m3-hub-surface">
     <div class="m3-studio-card">
       <div class="m3-studio-card-head">
         <h3 class="m3-studio-title" data-i18n="voice.title">AI Voice Recorder &amp; Notes</h3>
@@ -352,39 +391,10 @@
     </label>
     <div id="voiceEmpty" class="m3-empty-state" style="display:none"></div>
     <div class="m3-cards-list" id="voiceList"></div>
+  </div><!-- /.m3-hub-surface -->
   </div><!-- /#hubPanelVoice -->
   </div><!-- /#hubViewport -->
-  </div><!-- /#appTopSection -->
-
-  <div id="playerContainer">
-    <video id="videoPlayer" playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
-    <div id="webEmbedHost" aria-hidden="true"></div>
-    <div id="embedTouchShield" aria-hidden="true"></div>
-
-    <div id="subtitleOverlay">
-      <div id="subtitleText" class="bg-on"></div>
-      <div id="subtitleSecondaryText" class="bg-on"></div>
-    </div>
-
-    <div id="playerControls">
-      <span id="timeText">0:00 / 0:00</span>
-      <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1">
-
-      <button type="button" class="ctrl-btn" id="subMenuBtn" data-i18n-aria="subMenu.title" aria-label="Subtitles">
-        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 13h4M14 13h3M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-
-      <button class="ctrl-btn" id="settingsBtn">
-        <svg viewBox="0 0 24 24">
-          <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
-        </svg>
-      </button>
-
-      <button class="ctrl-btn" id="fsBtn">
-        <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
-      </button>
-    </div>
-  </div>
+  </div><!-- /#appShell -->
 
   <div id="settingsMenu">
     <div class="m3-player-menu-head">
