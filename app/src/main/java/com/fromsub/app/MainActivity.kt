@@ -73,7 +73,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +98,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(UnstableApi::class)
 class MainActivity : ComponentActivity() {
@@ -420,6 +425,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splashScreenView ->
+                splashScreenView.remove()
+            }
+        }
 
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
@@ -1208,6 +1218,29 @@ private data class SplashPalette(
     val onPrimaryContainer: ComposeColor
 )
 
+private fun buildMorphScallopPath(
+    path: Path,
+    cx: Float,
+    cy: Float,
+    baseRadius: Float,
+    lobes: Int,
+    lobeAmp: Float,
+    rotationRad: Float,
+    steps: Int = 84
+) {
+    path.reset()
+    val twoPi = (2.0 * PI).toFloat()
+    for (i in 0 until steps) {
+        val t = (i.toFloat() / steps.toFloat()) * twoPi
+        val r = baseRadius * (1f + lobeAmp * cos(lobes * t))
+        val angle = t + rotationRad
+        val x = cx + r * cos(angle)
+        val y = cy + r * sin(angle)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+}
+
 @Composable
 private fun MaterialYouLaunchSplash(
     readyToDismiss: Boolean,
@@ -1250,50 +1283,40 @@ private fun MaterialYouLaunchSplash(
 
     val currentReady by rememberUpdatedState(readyToDismiss)
     val emphasizedDecel = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
+    val expressiveSpring = remember { CubicBezierEasing(0.18f, 0.92f, 0.22f, 1.0f) }
 
-    val glowAlpha = remember { Animatable(0f) }
-    val arcSweep = remember { Animatable(0f) }
-    val arcStart = remember { Animatable(-90f) }
-    val coreScale = remember { Animatable(0.76f) }
-    val coreAlpha = remember { Animatable(0f) }
-
-    val wave1 = remember { Animatable(0f) }
-    val wave2 = remember { Animatable(0f) }
-    val wave3 = remember { Animatable(0f) }
-    val wave4 = remember { Animatable(0f) }
-    val wave5 = remember { Animatable(0f) }
-
+    val bloom = remember { Animatable(0f) }
+    val morph = remember { Animatable(0f) }
+    val ribbon = remember { Animatable(0f) }
+    val drift = remember { Animatable(0f) }
     val exitAlpha = remember { Animatable(1f) }
     val exitScale = remember { Animatable(1f) }
 
+    val outerPath = remember { Path() }
+    val innerPath = remember { Path() }
+    val ribbonPath = remember { Path() }
+
     LaunchedEffect(Unit) {
         try {
-            launch { glowAlpha.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
-            launch { coreAlpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
-            launch { coreScale.animateTo(1f, tween(380, easing = emphasizedDecel)) }
-            launch { arcSweep.animateTo(360f, tween(640, easing = emphasizedDecel)) }
-            launch { arcStart.animateTo(150f, tween(640, easing = emphasizedDecel)) }
+            launch { bloom.animateTo(1f, tween(620, easing = expressiveSpring)) }
+            launch { morph.animateTo(1f, tween(940, easing = emphasizedDecel)) }
+            launch { drift.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
+            delay(85L)
+            launch { ribbon.animateTo(1f, tween(780, easing = emphasizedDecel)) }
 
-            delay(70L)
-            launch { wave1.animateTo(1f, tween(260, easing = emphasizedDecel)) }
-            delay(55L)
-            launch { wave2.animateTo(1f, tween(260, easing = emphasizedDecel)) }
-            delay(55L)
-            launch { wave3.animateTo(1f, tween(260, easing = emphasizedDecel)) }
-            delay(55L)
-            launch { wave4.animateTo(1f, tween(260, easing = emphasizedDecel)) }
-            delay(55L)
-            launch { wave5.animateTo(1f, tween(260, easing = emphasizedDecel)) }
-
-            delay(360L)
+            delay(760L)
             if (!currentReady) {
+                val idleJob = launch {
+                    drift.animateTo(2.4f, tween(2000, easing = FastOutSlowInEasing))
+                }
                 withTimeoutOrNull(2000L) {
                     snapshotFlow { currentReady }.first { it }
                 }
+                idleJob.cancel()
             }
 
-            launch { exitAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
-            exitScale.animateTo(1.05f, tween(240, easing = FastOutSlowInEasing))
+            launch { exitAlpha.animateTo(0f, tween(250, easing = FastOutSlowInEasing)) }
+            exitScale.animateTo(1.07f, tween(250, easing = FastOutSlowInEasing))
         } finally {
             onDismissed()
         }
@@ -1306,97 +1329,205 @@ private fun MaterialYouLaunchSplash(
             .background(palette.surface),
         contentAlignment = Alignment.Center
     ) {
-        val tintColor = palette.primaryContainer.copy(alpha = (0.22f * glowAlpha.value).coerceIn(0f, 1f))
-        val secondaryTint = palette.secondaryContainer.copy(alpha = (0.12f * glowAlpha.value).coerceIn(0f, 1f))
+        // Layer 1: Dual counter-drifting Material You tonal atmosphere
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = maxOf(size.width, size.height) * 0.52f
-            if (radius > 1f && glowAlpha.value > 0.001f) {
-                val center = Offset(size.width * 0.5f, size.height * 0.5f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(tintColor, secondaryTint, ComposeColor.Transparent),
-                        center = center,
-                        radius = radius
+            if (size.width <= 1f || size.height <= 1f) return@Canvas
+            val b = bloom.value.coerceIn(0f, 1f)
+            val d = drift.value
+            if (b <= 0.005f) return@Canvas
+
+            val maxDim = maxOf(size.width, size.height)
+            val shiftX = size.width * 0.16f * cos(d * 1.35f)
+            val shiftY = size.height * 0.11f * sin(d * 1.15f)
+
+            val r1 = (maxDim * 0.48f).coerceAtLeast(2f)
+            val c1 = Offset(size.width * 0.5f - shiftX, size.height * 0.5f - shiftY)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.primaryContainer.copy(alpha = (0.34f * b).coerceIn(0f, 1f)),
+                        palette.secondaryContainer.copy(alpha = (0.12f * b).coerceIn(0f, 1f)),
+                        ComposeColor.Transparent
                     ),
-                    center = center,
-                    radius = radius
-                )
-            }
+                    center = c1,
+                    radius = r1
+                ),
+                center = c1,
+                radius = r1
+            )
+
+            val r2 = (maxDim * 0.40f).coerceAtLeast(2f)
+            val c2 = Offset(size.width * 0.5f + shiftX * 0.9f, size.height * 0.5f + shiftY * 0.9f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.tertiary.copy(alpha = (0.20f * b).coerceIn(0f, 1f)),
+                        ComposeColor.Transparent
+                    ),
+                    center = c2,
+                    radius = r2
+                ),
+                center = c2,
+                radius = r2
+            )
         }
 
+        // Layers 2-5: M3 Expressive Morphing Scalloped Blossom + Kinetic Lissajous Silk Ribbon + Satellites
         Canvas(
             modifier = Modifier
-                .size(116.dp)
+                .size(176.dp)
                 .graphicsLayer {
                     scaleX = exitScale.value
                     scaleY = exitScale.value
                 }
         ) {
             if (size.width <= 1f || size.height <= 1f) return@Canvas
-            val center = Offset(size.width * 0.5f, size.height * 0.5f)
-            val cAlpha = coreAlpha.value.coerceIn(0f, 1f)
-            val cScale = coreScale.value.coerceAtLeast(0.05f)
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.5f
+            val b = bloom.value.coerceIn(0f, 1f)
+            val m = morph.value.coerceIn(0f, 1f)
+            val rb = ribbon.value.coerceIn(0f, 1f)
+            val d = drift.value
+            if (b <= 0.01f) return@Canvas
 
-            val trackRadius = 42.dp.toPx() * cScale
-            val strokePx = 3.2.dp.toPx()
-            if (trackRadius > 2f && cAlpha > 0.01f) {
+            val outerScale = (0.42f + 0.58f * b).coerceAtLeast(0.05f)
+            val outerBaseR = (54.dp.toPx() * outerScale).coerceAtLeast(2f)
+            // 8-lobe M3 Expressive cookie whose scallop depth gently breathes
+            val outerAmp = 0.095f + 0.035f * sin(m * PI.toFloat())
+            val outerRot = (m * 0.62f + d * 0.18f)
+
+            buildMorphScallopPath(
+                path = outerPath,
+                cx = cx,
+                cy = cy,
+                baseRadius = outerBaseR,
+                lobes = 8,
+                lobeAmp = outerAmp,
+                rotationRad = outerRot
+            )
+            drawPath(
+                path = outerPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        palette.secondaryContainer.copy(alpha = (0.72f * b).coerceIn(0f, 1f)),
+                        palette.primaryContainer.copy(alpha = (0.58f * b).coerceIn(0f, 1f))
+                    ),
+                    start = Offset(cx - outerBaseR, cy - outerBaseR),
+                    end = Offset(cx + outerBaseR, cy + outerBaseR)
+                )
+            )
+            drawPath(
+                path = outerPath,
+                color = palette.primary.copy(alpha = (0.24f * b).coerceIn(0f, 1f)),
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+
+            // Layer 3: Counter-rotating 4-lobe Clover morphing smoothly toward soft diamond/squircle
+            val innerScale = (0.34f + 0.66f * b).coerceAtLeast(0.05f)
+            val innerBaseR = (37.dp.toPx() * innerScale).coerceAtLeast(2f)
+            val innerAmp = 0.145f * (1f - 0.36f * m) + 0.02f * cos(d * 2.2f)
+            val innerRot = -(m * 0.85f + d * 0.22f) + (PI / 4.0).toFloat()
+
+            buildMorphScallopPath(
+                path = innerPath,
+                cx = cx,
+                cy = cy,
+                baseRadius = innerBaseR,
+                lobes = 4,
+                lobeAmp = innerAmp,
+                rotationRad = innerRot
+            )
+            drawPath(
+                path = innerPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        palette.primary.copy(alpha = (0.94f * b).coerceIn(0f, 1f)),
+                        palette.tertiary.copy(alpha = (0.86f * b).coerceIn(0f, 1f))
+                    ),
+                    start = Offset(cx - innerBaseR, cy - innerBaseR),
+                    end = Offset(cx + innerBaseR, cy + innerBaseR)
+                )
+            )
+
+            // Soft tonal inner depth disc
+            val coreR = (24.dp.toPx() * innerScale).coerceAtLeast(1f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.primaryContainer.copy(alpha = (0.44f * b).coerceIn(0f, 1f)),
+                        ComposeColor.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = coreR
+                ),
+                center = Offset(cx, cy),
+                radius = coreR
+            )
+
+            // Layer 4: Harmonic Kinetic Lissajous Silk Ribbon drawn smoothly inside the clover
+            if (rb > 0.02f) {
+                ribbonPath.reset()
+                val segs = 64
+                val maxT = (2.0 * PI).toFloat() * rb
+                val rx = 18.5.dp.toPx() * innerScale
+                val ry = 12.dp.toPx() * innerScale
+                val phase = d * 0.9f
+                var tipX = cx
+                var tipY = cy
+                for (i in 0..segs) {
+                    val s = (i.toFloat() / segs.toFloat()) * maxT
+                    val px = cx + rx * sin(s + phase)
+                    val py = cy + ry * sin(2f * s + phase * 1.25f)
+                    if (i == 0) ribbonPath.moveTo(px, py) else ribbonPath.lineTo(px, py)
+                    if (i == segs) {
+                        tipX = px
+                        tipY = py
+                    }
+                }
+                // Soft luminous under-stroke
+                drawPath(
+                    path = ribbonPath,
+                    color = palette.surface.copy(alpha = (0.28f * rb * b).coerceIn(0f, 1f)),
+                    style = Stroke(
+                        width = 5.2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+                // Crisp primary silk line
+                drawPath(
+                    path = ribbonPath,
+                    color = palette.surface.copy(alpha = (0.95f * rb * b).coerceIn(0f, 1f)),
+                    style = Stroke(
+                        width = 2.4.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+                // Leading luminous spark at the ribbon tip
+                val sparkR = (3.4.dp.toPx() * innerScale).coerceAtLeast(1f)
                 drawCircle(
-                    color = palette.primaryContainer.copy(alpha = 0.34f * cAlpha),
-                    radius = trackRadius,
-                    center = center,
-                    style = Stroke(width = strokePx)
+                    color = palette.surface.copy(alpha = (0.98f * b).coerceIn(0f, 1f)),
+                    radius = sparkR,
+                    center = Offset(tipX, tipY)
                 )
-                val sweep = arcSweep.value.coerceIn(0f, 360f)
-                if (sweep > 1f) {
-                    val arcTopLeft = Offset(center.x - trackRadius, center.y - trackRadius)
-                    val arcSize = Size(trackRadius * 2f, trackRadius * 2f)
-                    drawArc(
-                        color = palette.primary.copy(alpha = cAlpha),
-                        startAngle = arcStart.value,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = arcTopLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-                }
+            }
 
-                val discRadius = 32.dp.toPx() * cScale
-                if (discRadius > 1f) {
-                    drawCircle(
-                        color = palette.primaryContainer.copy(alpha = 0.88f * cAlpha),
-                        radius = discRadius,
-                        center = center
-                    )
-                }
-
-                val barW = 4.6.dp.toPx() * cScale
-                val barGap = 4.2.dp.toPx() * cScale
-                val totalW = barW * 5f + barGap * 4f
-                val startX = center.x - totalW * 0.5f
-                val maxHeights = listOf(14.dp, 24.dp, 32.dp, 22.dp, 12.dp)
-                val progresses = listOf(wave1.value, wave2.value, wave3.value, wave4.value, wave5.value)
-                val barColors = listOf(
-                    palette.primary,
-                    palette.onPrimaryContainer,
-                    palette.primary,
-                    palette.tertiary,
-                    palette.onPrimaryContainer
+            // Layer 5: 3 Tactile Material You Micro-Satellites peeling out along golden-angle arcs
+            val satColors = listOf(palette.primary, palette.tertiary, palette.onPrimaryContainer)
+            val satRadii = listOf(4.2.dp.toPx(), 3.2.dp.toPx(), 2.6.dp.toPx())
+            val satOrbitBase = 64.dp.toPx() * (0.55f + 0.45f * m)
+            for (k in 0 until 3) {
+                val goldenOffset = k * 2.094395f + m * 1.15f + d * 0.35f
+                val dist = satOrbitBase + (k * 4.dp.toPx()) * sin(m * PI.toFloat())
+                val sx = cx + dist * cos(goldenOffset)
+                val sy = cy + dist * sin(goldenOffset)
+                val sr = (satRadii[k] * b).coerceAtLeast(1f)
+                drawCircle(
+                    color = satColors[k].copy(alpha = (0.85f * b).coerceIn(0f, 1f)),
+                    radius = sr,
+                    center = Offset(sx, sy)
                 )
-                for (i in 0 until 5) {
-                    val p = progresses[i].coerceIn(0f, 1f)
-                    if (p <= 0.01f) continue
-                    val targetH = maxHeights[i].toPx() * cScale
-                    val curH = (4.dp.toPx() + (targetH - 4.dp.toPx()) * p).coerceAtLeast(barW)
-                    val bx = startX + i * (barW + barGap)
-                    val by = center.y - curH * 0.5f + (1f - p) * 4.dp.toPx()
-                    drawRoundRect(
-                        color = barColors[i].copy(alpha = p * cAlpha),
-                        topLeft = Offset(bx, by),
-                        size = Size(barW, curH),
-                        cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f)
-                    )
-                }
             }
         }
     }
