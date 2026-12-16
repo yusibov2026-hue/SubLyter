@@ -7,9 +7,9 @@
   grid-template-columns: 1.15fr 0.95fr 0.95fr 0.95fr;
   gap: 0;
   padding: 5px;
-  margin-bottom: 0;
+  margin-bottom: 12px;
   border-radius: 22px;
-  background: var(--bg-surface);
+  background: var(--bg-elevated);
   touch-action: pan-y;
   overflow: hidden;
 }
@@ -99,32 +99,21 @@
 
 .m3-hub-viewport {
   direction: ltr;
-  flex: 1 1 0;
-  min-height: 0;
   position: relative;
   overflow: hidden;
   width: 100%;
   touch-action: pan-y;
-  transition: none;
+  transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .m3-hub-panel {
   display: none;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  height: 100%;
   min-width: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 12px 14px calc(28px + env(safe-area-inset-bottom, 0px) + var(--nav-bar-inset, 0px) + var(--ime-inset, 0px));
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.m3-hub-panel::-webkit-scrollbar {
-  display: none;
+  will-change: transform, opacity;
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease;
 }
 
 .m3-hub-panel.active {
@@ -132,17 +121,17 @@
   position: relative;
   z-index: 2;
   opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
-.m3-hub-panel.is-exiting {
+.m3-hub-panel.is-leaving {
+  display: flex;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
   pointer-events: none;
-  will-change: opacity, transform;
-  transition: opacity 65ms ease-in, transform 65ms ease-in;
-}
-
-.m3-hub-panel.is-entering {
-  will-change: opacity, transform;
-  transition: opacity 85ms cubic-bezier(0.2, 0.9, 0.2, 1), transform 85ms cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
 .m3-hub-panel.dragging {
@@ -154,7 +143,7 @@ html[dir="rtl"] .m3-hub-panel {
 }
 
 #hubPanelVideo.m3-hub-panel {
-  gap: 12px;
+  gap: 7px;
 }
 
 /* Custom Material You Speech Model Trigger & Bottom Sheet */

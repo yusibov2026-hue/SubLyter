@@ -419,6 +419,9 @@
 
       if (animTimer) { clearTimeout(animTimer); animTimer = null; }
       if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }
+      if (document.body) {
+        document.body.classList.toggle('hub-non-video-tab', next !== 'video');
+      }
 
       document.querySelectorAll('#hubTabs .m3-hub-tab').forEach((btn) => {
         const on = btn.dataset.hubTab === next;
@@ -433,27 +436,17 @@
       const prevEl = panelMap[prev];
       const nextEl = panelMap[next];
 
-      const resetPanelStyles = (el) => {
-        if (!el) return;
-        el.classList.remove('is-exiting', 'is-entering', 'dragging');
-        el.style.transform = '';
-        el.style.opacity = '';
-      };
-
       if (instant || prev === next || !prevEl || !nextEl) {
         activeTab = next;
-        if (document.body) {
-          document.body.classList.toggle('hub-non-video-tab', next !== 'video');
-        }
         TABS.forEach((k) => {
           const el = panelMap[k];
           if (!el) return;
-          resetPanelStyles(el);
+          el.classList.remove('is-leaving', 'dragging');
           el.classList.toggle('active', k === next);
+          el.style.transform = '';
+          el.style.opacity = '';
         });
-        if (typeof window !== 'undefined' && window.scrollTo) {
-          try { window.scrollTo(0, 0); } catch (_) {}
-        }
+        if (hubViewport) hubViewport.style.height = '';
         renderTabIfDirty(next);
         if (window.__syncNativePlayerBounds) {
           try { window.__syncNativePlayerBounds(true); } catch (_) {}
@@ -462,66 +455,60 @@
         return;
       }
 
+      const fromH = hubViewport ? Math.round(hubViewport.getBoundingClientRect().height) : 0;
       activeTab = next;
-      const dirSign = nextIdx > prevIdx ? 1 : -1;
 
       TABS.forEach((k) => {
         const el = panelMap[k];
-        if (!el || k === prev) return;
-        el.classList.remove('active');
-        resetPanelStyles(el);
+        if (!el || k === prev || k === next) return;
+        el.classList.remove('active', 'is-leaving', 'dragging');
+        el.style.transform = '';
+        el.style.opacity = '';
       });
 
-      if (prev === 'video' && document.body) {
-        document.body.classList.add('hub-non-video-tab');
-        if (window.__syncNativePlayerBounds) {
-          try { window.__syncNativePlayerBounds(true); } catch (_) {}
-        }
-      }
+      const dirSign = nextIdx > prevIdx ? 1 : -1;
+      if (hubViewport && fromH > 0) hubViewport.style.height = `${fromH}px`;
 
-      resetPanelStyles(prevEl);
-      prevEl.classList.add('active', 'is-exiting');
-      prevEl.style.opacity = '0';
-      prevEl.style.transform = `translate3d(${-dirSign * 10}px, 0, 0)`;
+      prevEl.classList.remove('active', 'dragging');
+      prevEl.classList.add('is-leaving');
+      prevEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      prevEl.style.opacity = '1';
+
+      nextEl.classList.remove('is-leaving');
+      nextEl.classList.add('active', 'dragging');
+      nextEl.style.transform = `translate3d(${dirSign * 34}px, 0, 0) scale(0.975)`;
+      nextEl.style.opacity = '0';
+
+      renderTabIfDirty(next);
+
+      if (hubViewport) void hubViewport.offsetHeight;
+      nextEl.classList.remove('dragging');
+
+      pumpNativeBounds(380);
+
+      animRaf = requestAnimationFrame(() => {
+        animRaf = 0;
+        const toH = Math.round(nextEl.scrollHeight || nextEl.getBoundingClientRect().height || 0);
+        if (hubViewport && toH > 0) hubViewport.style.height = `${toH}px`;
+        nextEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        nextEl.style.opacity = '1';
+        prevEl.style.transform = `translate3d(${-dirSign * 34}px, 0, 0) scale(0.975)`;
+        prevEl.style.opacity = '0';
+      });
 
       animTimer = setTimeout(() => {
         animTimer = null;
-        prevEl.classList.remove('active');
-        resetPanelStyles(prevEl);
-
-        if (document.body) {
-          document.body.classList.toggle('hub-non-video-tab', next !== 'video');
+        prevEl.classList.remove('is-leaving', 'dragging');
+        prevEl.style.transform = '';
+        prevEl.style.opacity = '';
+        nextEl.style.transform = '';
+        nextEl.style.opacity = '';
+        if (hubViewport) hubViewport.style.height = '';
+        if (window.__syncNativePlayerBounds) {
+          try { window.__syncNativePlayerBounds(true); } catch (_) {}
         }
-        if (typeof window !== 'undefined' && window.scrollTo) {
-          try { window.scrollTo(0, 0); } catch (_) {}
-        }
-
-        renderTabIfDirty(next);
-        resetPanelStyles(nextEl);
-        nextEl.classList.add('active', 'dragging');
-        nextEl.style.opacity = '0';
-        nextEl.style.transform = `translate3d(${dirSign * 10}px, 0, 0)`;
-        void nextEl.offsetWidth;
-
-        animRaf = requestAnimationFrame(() => {
-          animRaf = 0;
-          nextEl.classList.remove('dragging');
-          nextEl.classList.add('is-entering');
-          nextEl.style.opacity = '1';
-          nextEl.style.transform = 'translate3d(0, 0, 0)';
-          if (next === 'video' && window.__syncNativePlayerBounds) {
-            try { window.__syncNativePlayerBounds(true); } catch (_) {}
-          }
-          animTimer = setTimeout(() => {
-            animTimer = null;
-            resetPanelStyles(nextEl);
-            if (next === 'video' && window.__syncNativePlayerBounds) {
-              try { window.__syncNativePlayerBounds(true); } catch (_) {}
-            }
-            syncBoundsSoon();
-          }, 90);
-        });
-      }, 65);
+        syncBoundsSoon();
+      }, 340);
     }
 
     document.querySelectorAll('#hubTabs .m3-hub-tab').forEach((btn) => {
