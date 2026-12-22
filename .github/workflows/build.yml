@@ -30,7 +30,9 @@ jobs:
         run: echo "version=$(sed -n 's/.*versionName = \"\([^\"]*\)\".*/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "SubLyter-${{ steps.ver.outputs.version }}.apk"
 
       - name: Create GitHub Release and Attach APK
         uses: softprops/action-gh-release@v2
@@ -38,9 +40,9 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           name: SubLyter v${{ steps.ver.outputs.version }}
           body: |
-            Автоматическая сборка гибридного Android-приложения **SubLyter** (Media3 ExoPlayer + Transparent WebView + JS Bridge).
-            Скачайте прикрепленный файл `app-debug.apk` ниже для установки на Android.
-          files: app/build/outputs/apk/debug/app-debug.apk
+            Автоматическая сборка Android-приложения **SubLyter v${{ steps.ver.outputs.version }}**.
+            Скачайте прикрепленный файл `SubLyter-${{ steps.ver.outputs.version }}.apk` ниже для установки на Android.
+          files: SubLyter-${{ steps.ver.outputs.version }}.apk
           draft: false
           prerelease: false
           generate_release_notes: true
