@@ -211,6 +211,7 @@
   "settings.light": "Light",
   "settings.auto": "Auto",
   "settings.accentColor": "Accent color",
+  "settings.dynamicColors": "System colors (Material You)",
   "settings.colorBtn": "Color",
   "settings.themeBg": "Theme background",
   "settings.accentWallpaper": "Accent wallpaper",
