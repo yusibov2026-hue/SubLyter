@@ -21,9 +21,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.annotation.OptIn
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
@@ -76,19 +74,11 @@ class ExoPlayerManager(
         Thread(r, "SubLyter-BridgeIO").apply { isDaemon = true }
     }
 
-    @Volatile
-    var onVoicePcmChunkListener: ((ByteArray, Int) -> Unit)? = null
-
-    @Volatile
-    var onCancelFromNotificationListener: (() -> Unit)? = null
-
-    @Volatile
-    var onPlaybackErrorListener: ((String) -> Unit)? = null
-
     val keyVault = SecureKeyVault(context)
     val voiceRecorder = NativeVoiceRecorder(context) { bytes, len ->
         if (!released && len > 0) {
-            onVoicePcmChunkListener?.invoke(bytes, len)
+            val b64 = Base64.encodeToString(bytes, 0, len, Base64.NO_WRAP)
+            postJs("if (window.__onNativeVoicePcmChunk) window.__onNativeVoicePcmChunk('$b64');")
         }
     }
 
@@ -155,14 +145,6 @@ class ExoPlayerManager(
     val videoBoundsState = mutableStateOf(VideoBounds())
     val hostSurfaceColorState = mutableIntStateOf(0xFF161922.toInt())
 
-    val positionMsState = mutableLongStateOf(0L)
-    val durationMsState = mutableLongStateOf(0L)
-    val isPlayingState = mutableStateOf(false)
-    val playbackSpeedState = mutableFloatStateOf(1f)
-    val videoWidthState = mutableIntStateOf(0)
-    val videoHeightState = mutableIntStateOf(0)
-    val audioTracksVersionState = mutableIntStateOf(0)
-
     @Volatile
     private var cachedPositionMs: Long = 0L
 
@@ -198,7 +180,6 @@ class ExoPlayerManager(
     init {
         SubtitleForegroundService.onCancelRequested = {
             cancelNativeAudioExtraction()
-            onCancelFromNotificationListener?.invoke()
             postJs("if (window.__cancelFromNotification) window.__cancelFromNotification();")
         }
     }
@@ -266,21 +247,16 @@ class ExoPlayerManager(
                             }
                             cachedVideoWidth = effW
                             cachedVideoHeight = effH
-                            videoWidthState.intValue = effW
-                            videoHeightState.intValue = effH
                             postJs("if (window.__onNativeVideoSizeChanged) window.__onNativeVideoSizeChanged($effW, $effH);")
                         }
                     }
 
                     override fun onTracksChanged(tracks: Tracks) {
-                        audioTracksVersionState.intValue = audioTracksVersionState.intValue + 1
                         postJs("if (window.__onNativeAudioTracksUpdated) { window.__onNativeAudioTracksUpdated(); }")
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        val rawMsg = error.message ?: "Playback error"
-                        onPlaybackErrorListener?.invoke(rawMsg)
-                        val msg = JSONObject.quote(rawMsg)
+                        val msg = JSONObject.quote(error.message ?: "Playback error")
                         postJs("if (window.__onNativePlaybackError) window.__onNativePlaybackError($msg);")
                     }
                 })
@@ -289,19 +265,19 @@ class ExoPlayerManager(
 
     private val positionPoller = object : Runnable {
         override fun run() {
-            if (released || !cachedIsPlaying) {
+            if (released || !videoBoundsState.value.isVisible || !cachedIsPlaying) {
                 pollerRunning = false
                 return
             }
             syncStateOnMainThread()
             notifyPlaybackStateToJs()
-            mainHandler.postDelayed(this, 33L)
+            mainHandler.postDelayed(this, 60L)
         }
     }
 
     private fun updatePositionPollerState() {
         mainHandler.post {
-            val shouldRun = !released && cachedIsPlaying
+            val shouldRun = !released && videoBoundsState.value.isVisible && cachedIsPlaying
             if (shouldRun && !pollerRunning) {
                 pollerRunning = true
                 mainHandler.post(positionPoller)
@@ -338,17 +314,10 @@ class ExoPlayerManager(
     private fun syncStateOnMainThread() {
         if (!playerInitialized) return
         try {
-            val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            cachedPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
             val dur = exoPlayer.duration
-            val safeDur = if (dur != C.TIME_UNSET && dur > 0L) dur else 0L
-            val playing = exoPlayer.isPlaying
-            cachedPositionMs = pos
-            cachedDurationMs = safeDur
-            cachedIsPlaying = playing
-            positionMsState.longValue = pos
-            durationMsState.longValue = safeDur
-            isPlayingState.value = playing
-            playbackSpeedState.floatValue = cachedPlaybackSpeed
+            cachedDurationMs = if (dur != C.TIME_UNSET && dur > 0L) dur else 0L
+            cachedIsPlaying = exoPlayer.isPlaying
         } catch (_: Exception) {}
     }
 
@@ -362,13 +331,6 @@ class ExoPlayerManager(
         cachedIsPlaying = false
         cachedVideoWidth = 0
         cachedVideoHeight = 0
-        mainHandler.post {
-            positionMsState.longValue = 0L
-            durationMsState.longValue = 0L
-            isPlayingState.value = false
-            videoWidthState.intValue = 0
-            videoHeightState.intValue = 0
-        }
     }
 
     fun setMediaUri(uriString: String, mimeHint: String? = null): Boolean {
@@ -789,11 +751,9 @@ class ExoPlayerManager(
     fun setSpeed(speed: Float) {
         val safeSpeed = speed.coerceIn(0.25f, 3.0f)
         cachedPlaybackSpeed = safeSpeed
+        if (!playerInitialized) return
         mainHandler.post {
-            playbackSpeedState.floatValue = safeSpeed
-            if (playerInitialized) {
-                exoPlayer.playbackParameters = PlaybackParameters(safeSpeed)
-            }
+            exoPlayer.playbackParameters = PlaybackParameters(safeSpeed)
         }
     }
 
@@ -1127,9 +1087,9 @@ class ExoPlayerManager(
 
     fun openInstagramLogin() { activity?.openInstagramLoginDialog() }
     fun performHaptic(kind: String) { activity?.performHaptic(kind) }
-    fun isDynamicColorSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     fun hasMicPermission(): Boolean = voiceRecorder.hasPermission()
+    fun requestMicPermission() { activity?.requestNativeMicPermission() }
     fun startNativeVoiceRecording(): String = voiceRecorder.start()
     fun startNativeVoiceRecordingStream(streamPcm: Boolean): String = voiceRecorder.start(streamPcm)
     fun stopNativeVoiceRecording(): String = voiceRecorder.stop()

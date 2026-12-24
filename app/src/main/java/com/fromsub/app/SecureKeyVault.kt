@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.security.KeyStore
@@ -16,10 +15,6 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class SecureKeyVault(private val context: Context) {
-
-    private companion object {
-        const val TAG = "SecureKeyVault"
-    }
 
     private val keystoreAlias = "SubLaterHardwareKey_v1"
     private val fallbackPrefsName = "sublater_keystore_vault"
@@ -57,8 +52,7 @@ class SecureKeyVault(private val context: Context) {
                         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                     )
-                } catch (e: Exception) {
-                    Log.w(TAG, "getEncryptedPrefs init failed: ${e.javaClass.simpleName}")
+                } catch (_: Exception) {
                     null
                 }
                 prefsInitialized = true
@@ -90,12 +84,10 @@ class SecureKeyVault(private val context: Context) {
                     if (existingGem.isNotBlank()) saveSecureKey("gemini_api_key", existingGem)
                     prefs.edit().putBoolean("migrated_to_esp_v18", true).apply()
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "ensureInitialized migration failed: ${e.javaClass.simpleName}")
+            } catch (_: Exception) {
             } finally {
                 migrationChecked = true
             }
-            Unit
         }
     }
 
@@ -142,8 +134,7 @@ class SecureKeyVault(private val context: Context) {
                 }
                 return true
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "saveSecureKey ESP failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
         }
         return saveSecureKeyFallback(safeAlias, cleanVal)
     }
@@ -157,8 +148,7 @@ class SecureKeyVault(private val context: Context) {
                 val v = esp.getString(safeAlias, null)
                 if (v != null) return v
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "getSecureKey ESP failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
         }
         return getSecureKeyFallback(safeAlias)
     }
@@ -180,8 +170,7 @@ class SecureKeyVault(private val context: Context) {
                 Base64.encodeToString(encrypted, Base64.NO_WRAP)
             prefs.edit().putString(safeAlias, payload).apply()
             true
-        } catch (e: Exception) {
-            Log.w(TAG, "saveSecureKeyFallback failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
             false
         }
     }
@@ -197,8 +186,7 @@ class SecureKeyVault(private val context: Context) {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
-        } catch (e: Exception) {
-            Log.w(TAG, "getSecureKeyFallback failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
             ""
         }
     }

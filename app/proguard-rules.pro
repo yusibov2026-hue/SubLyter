@@ -1,20 +1,18 @@
-# Keep JS interface for isolated YouTube IFrame player only
+# Keep WebView JS bridge methods & classes
 -keepattributes *Annotation*
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
+}
+-keep public class com.fromsub.app.NativeBridge {
+    *;
+}
+-keep public class com.fromsub.app.VideoBounds {
+    *;
 }
 
 # Media3 / ExoPlayer
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
-
-# OkHttp
--dontwarn okhttp3.**
--dontwarn okio.**
--dontwarn javax.annotation.**
--dontwarn org.conscrypt.**
--dontwarn org.bouncycastle.**
--dontwarn org.openjsse.**
 
 # AndroidX Security Crypto / Tink
 -keep class androidx.security.crypto.** { *; }

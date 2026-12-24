@@ -1,0 +1,184 @@
+/* Donation sheet: heart accent, tap-to-copy Bitcoin address, wallet deep link */
+#donateToggle { position: relative; }
+#donateToggle:active { transform: scale(0.93); }
+#donateToggle.open { transform: scale(1.06); }
+
+.m3-donate-heart {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #f43f5e;
+  background: color-mix(in srgb, #f43f5e 18%, var(--md-surface-container-highest));
+}
+.m3-donate-heart svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.m3-donate-heart.big {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+}
+.m3-donate-heart.big svg {
+  width: 30px;
+  height: 30px;
+}
+
+.m3-donate-address-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--md-surface-container);
+  align-items: center;
+  text-align: center;
+}
+body[data-m3-mode="light"] .m3-donate-address-card {
+  background: var(--md-surface-container-low);
+}
+.m3-donate-label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--md-on-surface);
+}
+.m3-donate-address {
+  display: block;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  word-break: break-all;
+  color: var(--md-on-surface);
+  background: var(--md-surface-container-low);
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: all;
+  -webkit-user-select: all;
+  transition: background 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+}
+body[data-m3-mode="light"] .m3-donate-address {
+  background: var(--md-surface-container);
+}
+.m3-donate-address:active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--md-surface-container-low));
+}
+
+.m3-donate-prompt-hero {
+  padding-top: 24px;
+}
+
+.m3-donate-networks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.m3-donate-net {
+  border: 1.5px solid color-mix(in srgb, var(--md-outline-variant) 45%, transparent);
+  border-radius: 14px;
+  padding: 9px 6px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.14s ease;
+}
+body[data-m3-mode="light"] .m3-donate-net {
+  background: var(--md-surface-container-low);
+}
+.m3-donate-net.is-active {
+  background: color-mix(in srgb, var(--accent) 18%, var(--md-surface-container));
+  color: var(--md-on-surface);
+  border-color: var(--accent);
+}
+.m3-donate-net:active {
+  transform: scale(0.96);
+}
+
+.m3-donate-qr-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+.m3-donate-qr-wrap[hidden] {
+  display: none;
+}
+.m3-donate-qr {
+  width: 212px;
+  height: 212px;
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 12px;
+  object-fit: contain;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+/* Responsive: small phones */
+@media (max-width: 360px) {
+  .m3-donate-networks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .m3-donate-net {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+  .m3-donate-address {
+    font-size: 11.5px;
+    padding: 8px 10px;
+  }
+  .m3-donate-qr {
+    width: 172px;
+    height: 172px;
+    padding: 9px;
+  }
+  .m3-donate-heart.big {
+    width: 46px;
+    height: 46px;
+  }
+  .m3-donate-heart.big svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* Responsive: tablets / large screens */
+@media (min-width: 600px) {
+  #m3DonateModal {
+    max-width: 480px;
+  }
+  .m3-donate-qr {
+    width: 232px;
+    height: 232px;
+  }
+  .m3-donate-net {
+    font-size: 13px;
+    padding: 10px 8px;
+  }
+}
+
+/* Landscape / short height */
+@media (max-height: 520px) {
+  #m3DonateModal {
+    max-height: 92vh;
+  }
+  .m3-donate-qr {
+    width: 150px;
+    height: 150px;
+    padding: 8px;
+  }
+  .m3-donate-prompt-hero {
+    padding-top: 12px;
+  }
+}

@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#161922" id="themeColorMeta">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SubLyter">
+  <title>SubLyter</title>
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230E172A'/><polygon points='22,26 52,50 22,74' fill='none' stroke='%2338BDF8' stroke-width='9' stroke-linejoin='round'/><rect x='56' y='32' width='24' height='8' rx='4' fill='%23FFFFFF'/><rect x='58' y='46' width='24' height='8' rx='4' fill='%2338BDF8'/><rect x='56' y='60' width='22' height='8' rx='4' fill='%23FFFFFF'/></svg>">
+  <link rel="manifest" href='data:application/manifest+json,{"name":"SubLyter","short_name":"SubLyter","start_url":".","display":"standalone","background_color":"#0E172A","theme_color":"#38BDF8","icons":[{"src":"data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" rx=\"24\" fill=\"%230E172A\"/><polygon points=\"22,26 52,50 22,74\" fill=\"none\" stroke=\"%2338BDF8\" stroke-width=\"9\" stroke-linejoin=\"round\"/><rect x=\"56\" y=\"32\" width=\"24\" height=\"8\" rx=\"4\" fill=\"%23FFFFFF\"/><rect x=\"58\" y=\"46\" width=\"24\" height=\"8\" rx=\"4\" fill=\"%2338BDF8\"/><rect x=\"56\" y=\"60\" width=\"22\" height=\"8\" rx=\"4\" fill=\"%23FFFFFF\"/></svg>","sizes":"192x192","type":"image/svg+xml"}]}'>
+
+  <link rel="stylesheet" href="styles/fonts.css">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/wallpapers.css">
+  <link rel="stylesheet" href="styles/player.css">
+  <link rel="stylesheet" href="styles/settings.css">
+  <link rel="stylesheet" href="styles/studio.css">
+  <link rel="stylesheet" href="styles/home.css">
+  <link rel="stylesheet" href="styles/review.css">
+  <link rel="stylesheet" href="styles/donate.css">
+</head>
+<body>
+  <div id="appWallpaper" aria-hidden="true" data-wallpaper="snow"></div>
+  <div id="appTopSection">
+  <header class="app-header">
+    <h2>SubLyter</h2>
+    <div class="app-header-actions">
+      <button type="button" id="donateToggle" aria-label="Support SubLyter" data-i18n-aria="donate.title" data-i18n-title="donate.title" title="Support SubLyter">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.6 5.2 6 4.5c2-.4 4 .5 6 2.8 2-2.3 4-3.2 6-2.8 3.4.7 5.1 4.1 3.6 7.4C19.5 16.4 12 21 12 21z"/>
+        </svg>
+      </button>
+      <button type="button" id="reviewToggle" aria-label="Add review" data-i18n-aria="review.btnAria" data-i18n-title="review.title" title="Add review">
+        <svg class="review-star-ic" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/>
+        </svg>
+        <svg class="review-check-ic" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9.55 17.6l-5.1-5.1 1.9-1.9 3.2 3.2 8.1-8.1 1.9 1.9z"/>
+        </svg>
+      </button>
+      <button id="settingsToggle" aria-label="Settings">
+        <svg viewBox="0 0 24 24">
+          <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="m3-hub-bar" id="hubTabs" role="tablist" aria-label="Workspace modes">
+    <div class="m3-hub-indicator" id="hubIndicator" aria-hidden="true"></div>
+    <button type="button" class="m3-hub-tab active" data-hub-tab="video" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M7 13h4"/><path d="M14 13h3"/><path d="M7 16h10"/></svg>
+      <span data-i18n="tab.subtitle">Subtitle</span>
+    </button>
+    <button type="button" class="m3-hub-tab" data-hub-tab="learn" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+      <span data-i18n="tab.learn">Learn</span>
+      <span class="m3-tab-badge" id="learnDueCount"></span>
+    </button>
+    <button type="button" class="m3-hub-tab" data-hub-tab="history" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      <span data-i18n="tab.history">History</span>
+    </button>
+    <button type="button" class="m3-hub-tab" data-hub-tab="voice" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <span data-i18n="tab.voice">Voice</span>
+      <span class="m3-tab-badge" id="voiceCount"></span>
+    </button>
+  </nav>
+
+  <div class="m3-hub-viewport" id="hubViewport">
+  <div id="hubPanelVideo" class="m3-hub-panel active">
+  <select id="model" style="display:none" aria-hidden="true">
+    <option value="auto" selected>Choose model (Auto)</option>
+    <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
+    <option value="whisper-large-v3">whisper-large-v3</option>
+    <option value="deepgram-nova-3">Deepgram Nova-3</option>
+    <option value="deepgram-nova-2">Deepgram Nova-2</option>
+    <option value="local-whisper-base">Whisper Base (Offline)</option>
+    <option value="local-whisper-small">Whisper Small (Offline)</option>
+  </select>
+  <button type="button" id="modelPickerBtn" class="m3-model-trigger" aria-haspopup="dialog" aria-expanded="false">
+    <div class="m3-model-trigger-main">
+      <span class="m3-model-trigger-title" id="modelPickerLabel" data-i18n="model.auto.title">Choose model (Auto)</span>
+    </div>
+    <span class="m3-model-trigger-badge" id="modelPickerBadge" data-i18n="model.auto.badge">Auto</span>
+    <svg class="m3-model-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
+
+  <select id="translateLang">
+    <option value="" data-i18n="lang.none">No translation</option>
+    <option value="Russian">Translate to Russian</option>
+    <option value="English">Translate to English</option>
+    <option value="Turkish">Translate to Turkish</option>
+    <option value="Azerbaijani">Translate to Azerbaijani</option>
+    <option value="Arabic">Translate to Arabic</option>
+    <option value="Armenian">Translate to Armenian</option>
+    <option value="Belarusian">Translate to Belarusian</option>
+    <option value="Bengali">Translate to Bengali</option>
+    <option value="Bulgarian">Translate to Bulgarian</option>
+    <option value="Catalan">Translate to Catalan</option>
+    <option value="Chinese (Simplified)">Translate to Chinese (Simplified)</option>
+    <option value="Chinese (Traditional)">Translate to Chinese (Traditional)</option>
+    <option value="Croatian">Translate to Croatian</option>
+    <option value="Czech">Translate to Czech</option>
+    <option value="Danish">Translate to Danish</option>
+    <option value="Dutch">Translate to Dutch</option>
+    <option value="Estonian">Translate to Estonian</option>
+    <option value="Filipino">Translate to Filipino</option>
+    <option value="Finnish">Translate to Finnish</option>
+    <option value="French">Translate to French</option>
+    <option value="Georgian">Translate to Georgian</option>
+    <option value="German">Translate to German</option>
+    <option value="Greek">Translate to Greek</option>
+    <option value="Hebrew">Translate to Hebrew</option>
+    <option value="Hindi">Translate to Hindi</option>
+    <option value="Hungarian">Translate to Hungarian</option>
+    <option value="Indonesian">Translate to Indonesian</option>
+    <option value="Italian">Translate to Italian</option>
+    <option value="Japanese">Translate to Japanese</option>
+    <option value="Kazakh">Translate to Kazakh</option>
+    <option value="Korean">Translate to Korean</option>
+    <option value="Kyrgyz">Translate to Kyrgyz</option>
+    <option value="Latvian">Translate to Latvian</option>
+    <option value="Lithuanian">Translate to Lithuanian</option>
+    <option value="Malay">Translate to Malay</option>
+    <option value="Norwegian">Translate to Norwegian</option>
+    <option value="Persian">Translate to Persian</option>
+    <option value="Polish">Translate to Polish</option>
+    <option value="Portuguese">Translate to Portuguese</option>
+    <option value="Romanian">Translate to Romanian</option>
+    <option value="Serbian">Translate to Serbian</option>
+    <option value="Slovak">Translate to Slovak</option>
+    <option value="Slovenian">Translate to Slovenian</option>
+    <option value="Spanish">Translate to Spanish</option>
+    <option value="Swahili">Translate to Swahili</option>
+    <option value="Swedish">Translate to Swedish</option>
+    <option value="Tajik">Translate to Tajik</option>
+    <option value="Tamil">Translate to Tamil</option>
+    <option value="Thai">Translate to Thai</option>
+    <option value="Turkmen">Translate to Turkmen</option>
+    <option value="Ukrainian">Translate to Ukrainian</option>
+    <option value="Urdu">Translate to Urdu</option>
+    <option value="Uzbek">Translate to Uzbek</option>
+    <option value="Vietnamese">Translate to Vietnamese</option>
+  </select>
+
+  <div class="file-box home-drop" id="mediaSourceTrigger" role="button" tabindex="0">
+    <span class="home-drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6c-1.15-.68-2.5.15-2.5 1.48v9.84c0 1.33 1.35 2.16 2.5 1.48l8.48-4.92c1.14-.66 1.14-2.3 0-2.96L8.5 5.6z"/></svg></span>
+    <span class="home-drop-text">
+      <span class="home-drop-title" id="homeDropTitle">Choose a video</span>
+      <span id="fileName" data-i18n="file.notSelected">Not selected</span>
+    </span>
+    <span class="file-pill" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+  </div>
+  <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv" style="display:none" />
+
+  <button id="btn" data-i18n="btn.generate">Generate subtitles</button>
+  <div id="progressWrap"><div id="progressBar"></div></div>
+
+  <div class="action-row" id="actionRow">
+    <button type="button" id="retryBtn">
+      <svg class="btn-icon-refresh" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+      </svg>
+      <span data-i18n="btn.retry">Retry</span>
+    </button>
+    <div class="dl-wrap" id="dlWrap">
+      <button type="button" id="dlBtn">
+        <span data-i18n="btn.download">Download</span>
+        <svg class="btn-icon-caret" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 10l5 5 5-5H7z"/>
+        </svg>
+      </button>
+      <div id="dlFormatMenu">
+        <button type="button" class="dl-fmt-item" data-fmt="vtt"><span data-i18n="dl.standard">Standard</span><span class="fmt-ext">.VTT</span></button>
+        <button type="button" class="dl-fmt-item" data-fmt="ass"><span data-i18n="dl.karaoke">Karaoke</span><span class="fmt-ext">.ASS</span></button>
+        <button type="button" class="dl-fmt-item" data-fmt="srt"><span data-i18n="dl.universal">Universal</span><span class="fmt-ext">.SRT</span></button>
+        <button type="button" class="dl-fmt-item" data-fmt="txt"><span data-i18n="dl.plain">Plain text</span><span class="fmt-ext">.TXT</span></button>
+        <div class="dl-sep"></div>
+        <button type="button" class="dl-fmt-item" id="shareFmtItem">
+          <span data-i18n="dl.share">Share</span><span class="fmt-ext" id="shareFmtExt">.VTT</span>
+        </button>
+      </div>
+    </div>
+    <select id="exportFormat" style="display:none;">
+      <option value="vtt">.VTT</option>
+      <option value="ass">.ASS</option>
+      <option value="srt">.SRT</option>
+      <option value="txt">.TXT</option>
+    </select>
+    <button id="openBtn" data-i18n="btn.text">Text</button>
+  </div>
+
+  <p id="status"></p>
+
+  <!-- Панель ИИ-видео в стиле YouTube (Вопросы по видео через Gemini) -->
+  <div id="aiSummaryBox">
+    <div class="ai-title">
+      <div class="ai-title-left">
+        <span class="ai-sparkle-badge" data-i18n="ai.badge">✨ AI Video</span>
+        <span class="ai-model-pill" id="aiActiveModelBadge">Gemini 4 Hydrogen</span>
+      </div>
+      <div class="ai-header-actions">
+        <button type="button" class="ai-clear-btn" id="clearAiChatBtn" data-i18n="ai.clear">Clear</button>
+        <button type="button" class="close-btn" id="closeAiBox" aria-label="Close AI panel" style="width:26px;height:26px;">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6L18 18M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="ai-Prompts-row" id="aiQuickPrompts">
+      <button type="button" class="ai-prompt-chip" data-i18n="ai.chip.summary" data-i18n-q="ai.chip.summaryQ" data-q="What is this video about? Give a short, clear summary.">📝 What is this video about?</button>
+      <button type="button" class="ai-prompt-chip" data-i18n="ai.chip.timestamps" data-i18n-q="ai.chip.timestampsQ" data-q="List key moments in the video with exact timestamps in [MM:SS] format.">⏱ Key timestamps</button>
+      <button type="button" class="ai-prompt-chip" data-i18n="ai.chip.takeaways" data-i18n-q="ai.chip.takeawaysQ" data-q="What are the main takeaways and useful insights from this video?">💡 Main takeaways</button>
+      <button type="button" class="ai-prompt-chip" data-visual="1" data-i18n="ai.chip.frame" data-i18n-q="ai.chip.frameQ" data-q="What is happening in the video right now and what is being said at this moment?">👁 What is in frame now?</button>
+    </div>
+
+    <div id="aiChatList">
+      <div class="ai-msg bot" id="aiSummaryText" data-i18n="ai.greeting">Hi! I am your AI video assistant (like YouTube). Ask any question about the video below or pick a quick prompt above. Tap timestamps in replies to jump to that moment.</div>
+    </div>
+    <div id="aiChaptersList" class="hidden"></div>
+
+    <form class="ai-input-row" id="aiChatForm" autocomplete="off">
+      <input type="text" id="aiQuestionInput" enterkeyhint="send" inputmode="text" data-i18n-placeholder="ai.placeholder" placeholder="Ask anything about the video..." autocomplete="off" />
+      <button type="submit" id="aiSendBtn" aria-label="Send question">
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </form>
+  </div>
+
+  <div id="vttPanelWrapper">
+    <pre id="vttPanel" class="hidden" data-i18n-title="ai.vttTitle" title="Tap to copy text"></pre>
+  </div>
+  </div><!-- /#hubPanelVideo -->
+
+  <!-- Feature 1: Language Studio -->
+  <div id="hubPanelLearn" class="m3-hub-panel">
+    <div class="m3-studio-card">
+      <div class="m3-studio-card-head">
+        <h3 class="m3-studio-title" data-i18n="learn.kicker">Language Studio</h3>
+      </div>
+      <div class="m3-studio-row">
+        <div class="m3-studio-row-text">
+          <span class="m3-studio-row-title" data-i18n="learn.dualTitle">Dual Subtitles</span>
+          <span class="m3-studio-row-desc" data-i18n="learn.dualDesc">Show original line underneath translation</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="dualSubToggle" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="m3-studio-field">
+        <label class="m3-studio-row-desc" for="learnDualLangSelect" data-i18n="learn.dualLangLabel">Second subtitle language</label>
+        <select id="learnDualLangSelect" class="m3-studio-select"></select>
+      </div>
+      <div class="m3-status-line" id="learnStatus"></div>
+    </div>
+
+    <div class="m3-studio-card">
+      <div class="m3-studio-card-head">
+        <span class="m3-studio-title" data-i18n="learn.flashTitle">Flashcard Review</span>
+        <span class="m3-studio-row-desc" id="flashcardProgress" data-i18n="learn.dueZero">0 due</span>
+      </div>
+      <div id="flashcardEmpty" class="m3-empty-state" data-i18n="learn.empty">Tap any word on a playing subtitle to look it up and save flashcards.</div>
+      <div id="flashcardDeckBox" style="display:none;flex-direction:column;gap:10px;">
+        <div class="m3-flashcard" id="flashcardCard">
+          <span class="m3-flashcard-pos" id="flashcardPosPill">Word</span>
+          <div class="m3-flashcard-word" id="flashcardFrontWord">Word</div>
+          <div class="m3-flashcard-hint" data-i18n="learn.cardHint">Tap card to reveal meaning &amp; context</div>
+          <div class="m3-flashcard-answer">
+            <div class="m3-flashcard-trans" id="flashcardBackTrans"></div>
+            <div class="m3-flashcard-meaning" id="flashcardBackMeaning"></div>
+            <div class="m3-flashcard-ctx" id="flashcardBackCtx"></div>
+          </div>
+        </div>
+        <div class="m3-flashcard-rating-row" id="flashcardRatingRow">
+          <button type="button" class="m3-rate-btn again" data-rate="again" data-i18n="learn.rateAgain">Again · 10m</button>
+          <button type="button" class="m3-rate-btn good" data-rate="good" data-i18n="learn.rateGood">Good · 1d+</button>
+          <button type="button" class="m3-rate-btn easy" data-rate="easy" data-i18n="learn.rateEasy">Easy · 4d+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-studio-card" id="savedWordsCard">
+      <div class="m3-studio-card-head">
+        <span class="m3-studio-title" data-i18n="learn.savedWords">Saved Words</span>
+        <button type="button" class="m3-icon-mini" id="clearVocabBtn" data-i18n="learn.clear">Clear</button>
+      </div>
+      <div class="m3-vocab-list" id="vocabList"></div>
+    </div>
+  </div><!-- /#hubPanelLearn -->
+
+  <!-- Feature 2: Subtitle History -->
+  <div id="hubPanelHistory" class="m3-hub-panel">
+    <div class="m3-studio-card">
+      <div class="m3-studio-card-head">
+        <h3 class="m3-studio-title" data-i18n="history.title">Subtitle History</h3>
+        <button type="button" class="m3-icon-mini" id="clearHistoryBtn" data-i18n="history.clear" style="display:none">Clear</button>
+      </div>
+      <input type="search" id="historySearchInput" class="m3-search-input" data-i18n-placeholder="history.searchPlaceholder" placeholder="Search files, languages, subtitle text..." autocomplete="off" style="display:none" />
+      <div class="m3-chips-scroll" id="historyFilterBar" style="display:none"></div>
+      <div class="m3-status-line" id="historyStatus"></div>
+    </div>
+
+    <div id="historyEmpty" class="m3-empty-state" data-i18n="history.empty">Your generated subtitles are saved here automatically for instant one-tap reopening.</div>
+    <div class="m3-cards-list" id="historyList"></div>
+  </div><!-- /#hubPanelHistory -->
+
+  <!-- Feature 3: AI Voice Recorder & Notes -->
+  <div id="hubPanelVoice" class="m3-hub-panel">
+    <div class="m3-studio-card">
+      <div class="m3-studio-card-head">
+        <h3 class="m3-studio-title" data-i18n="voice.title">AI Voice Recorder &amp; Notes</h3>
+      </div>
+      <div class="m3-voice-stage">
+        <button type="button" class="m3-mic-btn" id="voiceRecordBtn" aria-label="Record voice note">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <div class="m3-voice-timer" id="voiceTimer">0:00</div>
+        <div class="m3-studio-row-desc" id="voiceRecordLabel" data-i18n="voice.tapToRecord">Tap to record</div>
+        <div class="m3-voice-live-badge" id="voiceLiveBadge" style="display:none">
+          <span class="m3-live-dot" aria-hidden="true"></span>
+          <span id="voiceLiveBadgeText" data-i18n="voice.liveBadge">Live Streaming</span>
+        </div>
+        <div class="m3-voice-live-box" id="voiceLiveBox" style="display:none">
+          <span id="voiceLiveFinal"></span>
+          <span id="voiceLiveInterim" class="m3-voice-interim"></span>
+        </div>
+      </div>
+      <div class="m3-voice-controls">
+        <button type="button" id="voiceModelPickerBtn" class="m3-model-trigger m3-voice-model-trigger" aria-haspopup="dialog" aria-expanded="false">
+          <div class="m3-model-trigger-main">
+            <span class="m3-model-trigger-title" id="voiceModelPickerLabel" data-i18n="model.auto.title">Choose model (Auto)</span>
+          </div>
+          <span class="m3-model-trigger-badge" id="voiceModelPickerBadge" data-i18n="model.auto.badge">Auto</span>
+          <svg class="m3-model-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <select id="voiceTranslateLang" aria-label="Voice translation language"></select>
+      </div>
+      <div class="m3-status-line" id="voiceStatus"></div>
+      <input type="search" id="voiceSearchInput" class="m3-search-input" data-i18n-placeholder="voice.searchPlaceholder" placeholder="Search transcripts &amp; action items..." autocomplete="off" />
+    </div>
+
+    <label class="file-box m3-voice-file-box" for="voiceImportInput">
+      <span class="file-pill" data-i18n="file.pill">File</span>
+      <span id="voiceFileName" data-i18n="file.notSelected">Not selected</span>
+      <input type="file" id="voiceImportInput" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav" style="display:none" />
+    </label>
+    <div id="voiceEmpty" class="m3-empty-state" style="display:none"></div>
+    <div class="m3-cards-list" id="voiceList"></div>
+  </div><!-- /#hubPanelVoice -->
+  </div><!-- /#hubViewport -->
+  </div><!-- /#appTopSection -->
+
+  <div id="playerContainer">
+    <video id="videoPlayer" playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+    <div id="webEmbedHost" aria-hidden="true"></div>
+    <div id="embedTouchShield" aria-hidden="true"></div>
+
+    <div id="subtitleOverlay">
+      <div id="subtitleText" class="bg-on"></div>
+      <div id="subtitleSecondaryText" class="bg-on"></div>
+    </div>
+
+    <div id="playerControls">
+      <span id="timeText">0:00 / 0:00</span>
+      <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1">
+
+      <button type="button" class="ctrl-btn" id="subMenuBtn" data-i18n-aria="subMenu.title" aria-label="Subtitles">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 13h4M14 13h3M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+
+      <button class="ctrl-btn" id="settingsBtn">
+        <svg viewBox="0 0 24 24">
+          <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+        </svg>
+      </button>
+
+      <button class="ctrl-btn" id="fsBtn">
+        <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="settingsMenu">
+    <div class="m3-player-menu-head">
+      <span class="m3-player-menu-title"><span class="m3-player-menu-dot"></span><span data-i18n="player.menuTitle">Player Settings</span></span>
+      <span class="m3-player-menu-badge">M3</span>
+    </div>
+    <div class="yt-acc-item">
+      <button type="button" class="yt-acc-header">
+        <span class="yt-acc-label" data-i18n="player.size">Size</span>
+        <span class="yt-acc-val" id="subSizeVal">18px</span>
+      </button>
+      <div class="yt-acc-body">
+        <input type="range" id="subSize" min="12" max="48" step="1" value="18">
+      </div>
+    </div>
+
+    <div class="yt-acc-item">
+      <button type="button" class="yt-acc-header">
+        <span class="yt-acc-label" data-i18n="player.width">Width</span>
+        <span class="yt-acc-val" id="subWidthVal">85%</span>
+      </button>
+      <div class="yt-acc-body">
+        <input type="range" id="subWidth" min="30" max="100" step="1" value="85">
+      </div>
+    </div>
+
+    <div class="yt-acc-item">
+      <button type="button" class="yt-acc-header">
+        <span class="yt-acc-label" data-i18n="player.height">Height</span>
+        <span class="yt-acc-val" id="subBottomVal">5%</span>
+      </button>
+      <div class="yt-acc-body">
+        <input type="range" id="subBottom" min="0" max="35" step="1" value="5">
+      </div>
+    </div>
+
+    <div class="yt-acc-item">
+      <button type="button" class="yt-acc-header">
+        <span class="yt-acc-label" data-i18n="player.wordMode">Word mode</span>
+        <span class="yt-acc-val" id="wordModeVal">Full line</span>
+      </button>
+      <div class="yt-acc-body">
+        <select id="wordModeSelect">
+          <option value="hidden" data-i18n="player.wordMode.hidden">By word</option>
+          <option value="karaoke" data-i18n="player.wordMode.karaoke">Karaoke</option>
+          <option value="full" data-i18n="player.wordMode.full" selected>Full line</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="yt-acc-item">
+      <button type="button" class="yt-acc-header">
+        <span class="yt-acc-label" data-i18n="player.boost">Volume boost</span>
+        <span class="yt-acc-val" id="boostVal">100%</span>
+      </button>
+      <div class="yt-acc-body">
+        <input type="range" id="boostSlider" min="100" max="200" step="5" value="100">
+      </div>
+    </div>
+
+    <div class="yt-acc-item" id="audioTrackAccItem" style="display:none;">
+      <button type="button" class="yt-acc-header">
+        <span class="yt-acc-label" data-i18n="player.audioTrack">Audio track</span>
+        <span class="yt-acc-val" id="audioTrackVal">Track 1</span>
+      </button>
+      <div class="yt-acc-body">
+        <select id="audioTrackSelect">
+          <option value="0">Track 1</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="yt-inline-row">
+      <span class="yt-acc-label" data-i18n="player.background">Background</span>
+      <label class="switch">
+        <input type="checkbox" id="bgToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="yt-adv-group" id="playerAdvancedGroup">
+      <button type="button" class="yt-adv-trigger" id="playerAdvancedBtn" aria-expanded="false" aria-controls="playerAdvancedPanel">
+        <span class="yt-acc-label" data-i18n="settings.tabAdvanced">Advanced</span>
+        <span class="yt-adv-chev" aria-hidden="true"></span>
+      </button>
+      <div class="yt-adv-panel" id="playerAdvancedPanel">
+        <div class="yt-acc-item">
+          <button type="button" class="yt-acc-header">
+            <span class="yt-acc-label" data-i18n="player.offset">Offset (appear)</span>
+            <span class="yt-acc-val" id="subOffsetVal">100 ms</span>
+          </button>
+          <div class="yt-acc-body">
+            <input type="range" id="subOffset" min="-1000" max="1000" step="50" value="100">
+          </div>
+        </div>
+        <div class="yt-acc-item">
+          <button type="button" class="yt-acc-header">
+            <span class="yt-acc-label" data-i18n="player.hold">Hold (disappear)</span>
+            <span class="yt-acc-val" id="subHoldVal">150 ms</span>
+          </button>
+          <div class="yt-acc-body">
+            <input type="range" id="subHold" min="0" max="1500" step="50" value="150">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Скрытые контролы для совместимости аудио/скорости/экрана -->
+    <div style="display:none !important;" aria-hidden="true">
+      <span id="volVal">100%</span>
+      <input type="range" id="volSlider" min="0" max="200" value="100">
+      <span id="speedVal">1.0x</span>
+      <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.25" value="1">
+      <span id="fitModeVal">Fit</span>
+      <select id="fitModeSelect">
+        <option value="contain">Fit</option>
+        <option value="cover">Fill</option>
+        <option value="fill">Stretch</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Player Subtitles Menu (2 Modes + Dual Language Picker) -->
+  <div id="subMenu" role="dialog" aria-label="Subtitles">
+    <div class="m3-player-menu-head">
+      <span class="m3-player-menu-title"><span class="m3-player-menu-dot"></span><span data-i18n="subMenu.title">Subtitles</span></span>
+      <span class="m3-player-menu-badge">CC</span>
+    </div>
+    <div class="m3-submode-list">
+      <button type="button" class="m3-submode-opt m3-submode-style-btn" id="playerStyleBtn">
+        <span class="m3-submode-opt-row">
+          <span class="m3-submode-opt-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3.5 5.5h10M8.5 5.5V19M14.5 11.5h6M17.5 11.5V19"/></svg>
+          </span>
+          <span class="m3-submode-opt-copy">
+            <span class="m3-submode-opt-title" data-i18n="settings.tabStyle">Style</span>
+            <span class="m3-submode-opt-desc" data-i18n="subMenu.styleDesc">Font, colors, position &amp; presets</span>
+          </span>
+          <svg class="m3-submode-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+        </span>
+      </button>
+      <button type="button" class="m3-submode-opt active" id="subModeDualBtn" data-sub-mode="dual" aria-pressed="true">
+        <span class="m3-submode-opt-row">
+          <span class="m3-submode-opt-copy">
+            <span class="m3-submode-opt-title" data-i18n="subMenu.dualTitle">Dual subtitles</span>
+            <span class="m3-submode-opt-desc" data-i18n="subMenu.dualDesc">Translated + second language</span>
+          </span>
+          <span class="m3-submode-toggle-dot" aria-hidden="true"></span>
+        </span>
+      </button>
+    </div>
+    <div class="m3-submode-lang-box" id="subMenuDualLangWrap">
+      <label class="m3-studio-row-desc" for="dualSubLangSelect" data-i18n="subMenu.dualLang">Second language</label>
+      <select id="dualSubLangSelect" class="m3-studio-select"></select>
+      <div class="m3-status-line" id="dualSubStatus"></div>
+    </div>
+  </div>
+
+  <div id="settingsBackdrop"></div>
+
+  <div id="globalSettings">
+    <div class="m3-sheet-handle" aria-hidden="true"></div>
+    <div class="settings-header">
+      <div class="m3-header-main">
+        <span class="m3-header-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </span>
+        <span class="m3-header-text">
+          <span class="m3-header-title" data-i18n="settings.title">Settings</span>
+          <span class="m3-header-sub" data-i18n="settings.subtitle">Material You • Theme &amp; AI</span>
+        </span>
+      </div>
+      <button class="close-btn" id="closeSettingsBtn" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <nav class="m3-settings-tabs" id="settingsTabs" role="tablist" aria-label="Settings sections">
+      <div class="m3-settings-tab-indicator" id="settingsTabIndicator" aria-hidden="true"></div>
+      <button type="button" class="m3-settings-tab active" data-settings-tab="design" role="tab" aria-selected="true" aria-controls="settingsPanelDesign">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        <span data-i18n="settings.tabDesign">Design</span>
+      </button>
+      <button type="button" class="m3-settings-tab" data-settings-tab="subtitles" role="tab" aria-selected="false" aria-controls="settingsPanelSubtitles">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M7 13h4"/><path d="M14 13h3"/><path d="M7 16h10"/></svg>
+        <span data-i18n="settings.tabSubtitles">Subtitles</span>
+      </button>
+      <button type="button" class="m3-settings-tab" data-settings-tab="style" role="tab" aria-selected="false" aria-controls="settingsPanelStyle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h10M8.5 5.5V19M14.5 11.5h6M17.5 11.5V19"/></svg>
+        <span data-i18n="settings.tabStyle">Style</span>
+      </button>
+      <button type="button" class="m3-settings-tab" data-settings-tab="advanced" role="tab" aria-selected="false" aria-controls="settingsPanelAdvanced">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5Q13.4 10.6 21.5 12Q13.4 13.4 12 21.5Q10.6 13.4 2.5 12Q10.6 10.6 12 2.5Z"/></svg>
+        <span data-i18n="settings.tabAdvanced">Advanced</span>
+      </button>
+    </nav>
+
+    <input type="hidden" id="subTextColor" value="#ffffff">
+
+    <div class="m3-settings-viewport" id="settingsViewport">
+      <div class="m3-settings-track" id="settingsTrack">
+        <!-- Tab 1: Design -->
+        <div class="m3-settings-panel active" id="settingsPanelDesign" data-settings-panel="design" role="tabpanel">
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="settings.cardTheme">Material You &amp; Theme</div>
+
+            <div class="global-row">
+              <span data-i18n="settings.language">Language</span>
+              <select id="appLangSelect" aria-label="App language"></select>
+            </div>
+
+            <div class="global-row">
+              <span data-i18n="settings.appearance">Appearance</span>
+              <div class="m3-seg-group" id="m3ThemeModeGroup" role="group" aria-label="Appearance mode">
+                <button type="button" class="m3-seg-btn" data-theme-mode="dark" data-i18n="settings.dark">Dark</button>
+                <button type="button" class="m3-seg-btn" data-theme-mode="light" data-i18n="settings.light">Light</button>
+                <button type="button" class="m3-seg-btn active" data-theme-mode="system" data-i18n="settings.auto">Auto</button>
+              </div>
+              <input type="hidden" id="m3ThemeMode" value="system">
+            </div>
+
+            <div class="global-row">
+              <span data-i18n="settings.accentColor">Accent color</span>
+              <button type="button" class="cp-toggle" data-cp-target="accentPicker" aria-expanded="false">
+                <span class="cp-toggle-dot"></span>
+                <span data-i18n="settings.colorBtn">Color</span>
+                <span class="cp-toggle-chevron">▾</span>
+              </button>
+              <div class="m3-seed-row" id="m3SeedSwatches" aria-label="Material You seed presets"></div>
+              <div class="color-picker" id="accentPicker" data-picker="accent">
+                <input type="color" id="accentColor" class="cp-native" value="#1b8ef2">
+                <div class="cp-head">
+                  <span class="cp-swatch"></span>
+                  <input type="text" class="cp-hex" value="#1b8ef2" maxlength="7" spellcheck="false" autocomplete="off">
+                </div>
+                <div class="cp-row"><span class="cp-lbl">H</span><input type="range" class="cp-h" min="0" max="360" step="1"><b class="cp-val cp-h-val">0</b></div>
+                <div class="cp-row"><span class="cp-lbl">S</span><input type="range" class="cp-s" min="0" max="100" step="1"><b class="cp-val cp-s-val">0</b></div>
+                <div class="cp-row"><span class="cp-lbl">L</span><input type="range" class="cp-l" min="0" max="100" step="1"><b class="cp-val cp-l-val">0</b></div>
+                <div class="cp-presets"></div>
+              </div>
+            </div>
+
+            <div class="global-row">
+              <span data-i18n="settings.themeBg">Theme background</span>
+              <select id="appThemeBg">
+                <option value="dark-gray" selected>Dark Gray</option>
+                <option value="gray">Gray</option>
+                <option value="light-slate">Light Slate</option>
+                <option value="warm-gray">Warm Gray</option>
+              </select>
+            </div>
+
+            <div class="m3-divider"></div>
+
+            <div class="global-row">
+              <span data-i18n="settings.accentWallpaper">Accent wallpaper</span>
+              <select id="accentWallpaper">
+                <option value="snow">Snowfall</option>
+                <option value="none">No Wallpaper (Solid)</option>
+              </select>
+            </div>
+
+            <div class="global-row" id="wallpaperColorRow">
+              <span data-i18n="settings.wallpaperColor">Wallpaper color</span>
+              <label class="m3-check-pill">
+                <input type="checkbox" id="wallpaperFollowAccent" checked> <span data-i18n="settings.matchAccent">Match accent</span>
+              </label>
+              <button type="button" class="cp-toggle" data-cp-target="wallpaperPicker" aria-expanded="false">
+                <span class="cp-toggle-dot"></span>
+                <span data-i18n="settings.colorBtn">Color</span>
+                <span class="cp-toggle-chevron">▾</span>
+              </button>
+              <div class="color-picker" id="wallpaperPicker" data-picker="wallpaper">
+                <input type="color" id="wallpaperColor" class="cp-native" value="#1b8ef2">
+                <div class="cp-head">
+                  <span class="cp-swatch"></span>
+                  <input type="text" class="cp-hex" value="#1b8ef2" maxlength="7" spellcheck="false" autocomplete="off">
+                </div>
+                <div class="cp-row"><span class="cp-lbl">H</span><input type="range" class="cp-h" min="0" max="360" step="1"><b class="cp-val cp-h-val">0</b></div>
+                <div class="cp-row"><span class="cp-lbl">S</span><input type="range" class="cp-s" min="0" max="100" step="1"><b class="cp-val cp-s-val">0</b></div>
+                <div class="cp-row"><span class="cp-lbl">L</span><input type="range" class="cp-l" min="0" max="100" step="1"><b class="cp-val cp-l-val">0</b></div>
+                <div class="cp-presets"></div>
+              </div>
+            </div>
+
+            <div class="global-row" id="wallpaperOpacityRow">
+              <span data-i18n="settings.wallpaperOpacity">Wallpaper opacity</span>
+              <input type="range" id="wallpaperOpacity" min="10" max="100" value="45" style="width: 120px;">
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="settings.titleFont">Title font</div>
+
+            <div class="global-row">
+              <span data-i18n="settings.titleFont">Title font</span>
+              <select id="titleFontFamily">
+                <option value="'Plus Jakarta Sans', 'Inter', sans-serif">Plus Jakarta Sans</option>
+                <option value="'Inter', sans-serif">Inter</option>
+                <option value="'Outfit', 'Inter', sans-serif" selected>Outfit</option>
+                <option value="'DM Sans', 'Inter', sans-serif">DM Sans</option>
+                <option value="'Sora', 'Inter', sans-serif">Sora</option>
+                <option value="'Space Grotesk', 'Inter', sans-serif">Space Grotesk</option>
+                <option value="'Poppins', 'Inter', sans-serif">Poppins</option>
+                <option value="'Montserrat', 'Inter', sans-serif">Montserrat</option>
+                <option value="'Raleway', 'Inter', sans-serif">Raleway</option>
+                <option value="'Manrope', 'Inter', sans-serif">Manrope</option>
+                <option value="'Urbanist', 'Inter', sans-serif">Urbanist</option>
+                <option value="'Quicksand', 'Inter', sans-serif">Quicksand</option>
+                <option value="'Comfortaa', 'Inter', sans-serif">Comfortaa</option>
+                <option value="'Syne', 'Inter', sans-serif">Syne</option>
+                <option value="'Unbounded', 'Inter', sans-serif">Unbounded</option>
+                <option value="'Orbitron', 'Inter', sans-serif">Orbitron</option>
+                <option value="'Audiowide', 'Inter', sans-serif">Audiowide</option>
+                <option value="'Bebas Neue', 'Inter', sans-serif">Bebas Neue</option>
+                <option value="'Oswald', 'Inter', sans-serif">Oswald</option>
+                <option value="'Playfair Display', 'Inter', serif">Playfair Display</option>
+                <option value="'Cinzel', 'Inter', serif">Cinzel</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+                <option value="'Pacifico', cursive">Pacifico</option>
+                <option value="'Righteous', 'Inter', sans-serif">Righteous</option>
+              </select>
+            </div>
+
+            <div class="global-row">
+              <span><span data-i18n="settings.titleSize">Title size</span> <small id="titleFontSizeVal" style="color:var(--md-primary);font-weight:700;margin-left:4px;">34px</small></span>
+              <input type="range" id="titleFontSize" min="18" max="38" step="1" value="34" style="width: 120px;">
+            </div>
+            <div class="title-font-preview-row">
+              <span style="font-size:11px;color:var(--md-on-surface-variant);flex-shrink:0;" data-i18n="settings.preview">Preview</span>
+              <span id="titleFontPreview">SubLyter</span>
+            </div>
+          </div>
+        </div><!-- /#settingsPanelDesign -->
+
+        <!-- Tab 2: Subtitles -->
+        <div class="m3-settings-panel" id="settingsPanelSubtitles" data-settings-panel="subtitles" role="tabpanel">
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="settings.cardGeneration">Generation &amp; Subtitles</div>
+
+            <div class="global-row">
+              <span data-i18n="settings.hallucination">Hallucination filter</span>
+              <label class="switch">
+                <input type="checkbox" id="hallucinationFilter" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="global-row">
+              <span data-i18n="settings.smartSplit">Auto-split long phrases</span>
+              <label class="switch">
+                <input type="checkbox" id="smartSplitToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="global-row">
+              <span data-i18n="settings.fastAudio">Fast audio compression (16 kHz)</span>
+              <label class="switch">
+                <input type="checkbox" id="fastAudioCompress" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="global-row">
+              <span data-i18n="settings.genMode">Generation mode</span>
+              <div class="gen-mode-group" role="group" aria-label="Generation mode">
+                <button type="button" class="gen-mode-btn" id="genModeAllBtn" data-mode="all" data-i18n="settings.genAll">All at once</button>
+                <button type="button" class="gen-mode-btn active" id="genModeProgressiveBtn" data-mode="progressive" data-i18n="settings.genProgressive">Progressive</button>
+              </div>
+              <input type="hidden" id="genMode" value="progressive">
+            </div>
+            <div class="global-row">
+              <span data-i18n="settings.autoplay">Autoplay</span>
+              <label class="switch">
+                <input type="checkbox" id="autoPlayToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <input type="text" id="whisperPrompt" data-i18n-placeholder="settings.glossaryPlaceholder" placeholder="Glossary / custom names (optional)" style="margin:0; padding:10px 12px; font-size:12px; border-radius:14px;" />
+            <div class="global-row">
+              <span data-i18n="settings.loadSub">Load existing (.vtt / .srt)</span>
+              <label for="subFile" class="file-pill" style="padding: 7px 16px; font-size: 12px;" data-i18n="settings.choose">Choose</label>
+              <input type="file" id="subFile" accept=".vtt,.srt" style="display:none" />
+            </div>
+          </div>
+        </div><!-- /#settingsPanelSubtitles -->
+
+        <!-- Tab 3: Style -->
+        <div class="m3-settings-panel" id="settingsPanelStyle" data-settings-panel="style" role="tabpanel">
+          <div class="m3-card">
+            <div class="m3-studio-card-head">
+              <div class="m3-card-title" data-i18n="style.previewTitle">Live Preview</div>
+              <button type="button" class="m3-icon-mini" id="styleResetBtn" data-i18n="style.reset">Reset</button>
+            </div>
+            <div class="m3-style-preview-stage" id="stylePreviewStage">
+              <div class="m3-style-preview-bars" aria-hidden="true"></div>
+              <div class="m3-style-preview-overlay pos-bottom" id="stylePreviewOverlay">
+                <div class="m3-style-preview-text bg-on bg-style-black" id="stylePreviewText">
+                  <div class="sub-main-line">
+                    <span class="word spoken" data-i18n="style.previewMainWord1">Words</span>
+                    <span class="word spoken" data-i18n="style.previewMainWord2">appear</span>
+                    <span class="word" data-i18n="style.previewMainWord3">in</span>
+                    <span class="word" data-i18n="style.previewMainWord4">sync</span>
+                  </div>
+                  <div class="sub-dual-orig" data-i18n="style.previewDual">Original speech line underneath</div>
+                </div>
+                <div class="m3-style-preview-text m3-style-preview-secondary bg-on bg-style-black" id="stylePreviewSecondaryText">
+                  <div class="sub-dual-orig" data-i18n="style.previewDual">Original speech line underneath</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="style.presetsTitle">Presets</div>
+            <div class="m3-style-presets-grid" id="stylePresetsGrid">
+              <button type="button" class="m3-style-preset-btn active" data-style-preset="classic">
+                <span class="m3-preset-chip classic">Aa</span>
+                <span class="m3-preset-name" data-i18n="style.preset.classic">Classic</span>
+              </button>
+              <button type="button" class="m3-style-preset-btn" data-style-preset="cinema">
+                <span class="m3-preset-chip cinema">Aa</span>
+                <span class="m3-preset-name" data-i18n="style.preset.cinema">Cinema</span>
+              </button>
+              <button type="button" class="m3-style-preset-btn" data-style-preset="minimal">
+                <span class="m3-preset-chip minimal">Aa</span>
+                <span class="m3-preset-name" data-i18n="style.preset.minimal">Clean</span>
+              </button>
+              <button type="button" class="m3-style-preset-btn" data-style-preset="glass">
+                <span class="m3-preset-chip glass">Aa</span>
+                <span class="m3-preset-name" data-i18n="style.preset.glass">Glass</span>
+              </button>
+              <button type="button" class="m3-style-preset-btn" data-style-preset="karaoke">
+                <span class="m3-preset-chip karaoke">Aa</span>
+                <span class="m3-preset-name" data-i18n="style.preset.karaoke">Karaoke</span>
+              </button>
+              <button type="button" class="m3-style-preset-btn" data-style-preset="bold">
+                <span class="m3-preset-chip bold">Aa</span>
+                <span class="m3-preset-name" data-i18n="style.preset.bold">Large</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="style.layoutTitle">Size &amp; Position</div>
+
+            <div class="m3-style-slider-block">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="player.size">Size</span>
+                <span class="m3-style-val-pill" id="styleSubSizeVal">18px</span>
+              </div>
+              <input type="range" id="styleSubSize" min="12" max="48" step="1" value="18">
+            </div>
+
+            <div class="m3-style-slider-block">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="player.width">Width</span>
+                <span class="m3-style-val-pill" id="styleSubWidthVal">85%</span>
+              </div>
+              <input type="range" id="styleSubWidth" min="30" max="100" step="1" value="85">
+            </div>
+
+            <div class="m3-style-slider-block">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="player.height">Height</span>
+                <span class="m3-style-val-pill" id="styleSubBottomVal">5%</span>
+              </div>
+              <input type="range" id="styleSubBottom" min="0" max="35" step="1" value="5">
+            </div>
+
+            <div class="m3-studio-field">
+              <span class="m3-studio-row-desc" data-i18n="style.align">Alignment</span>
+              <div class="m3-style-seg-group" id="styleAlignGroup" role="group">
+                <button type="button" class="m3-style-seg-btn" data-sub-align="left" data-i18n="style.alignLeft">Left</button>
+                <button type="button" class="m3-style-seg-btn active" data-sub-align="center" data-i18n="style.alignCenter">Center</button>
+                <button type="button" class="m3-style-seg-btn" data-sub-align="right" data-i18n="style.alignRight">Right</button>
+              </div>
+            </div>
+
+            <div class="m3-studio-field">
+              <span class="m3-studio-row-desc" data-i18n="style.posTitle">Vertical position</span>
+              <div class="m3-style-seg-group" id="stylePosGroup" role="group">
+                <button type="button" class="m3-style-seg-btn active" data-sub-pos="bottom" data-i18n="style.posBottom">Bottom</button>
+                <button type="button" class="m3-style-seg-btn" data-sub-pos="middle" data-i18n="style.posMiddle">Middle</button>
+                <button type="button" class="m3-style-seg-btn" data-sub-pos="top" data-i18n="style.posTop">Top</button>
+              </div>
+            </div>
+
+            <div class="m3-studio-field">
+              <div class="m3-dual-field-head">
+                <span class="m3-studio-row-desc" data-i18n="style.dualOrderTitle">Translation &amp; original layout</span>
+                <div class="m3-dual-legend" aria-hidden="true">
+                  <span class="m3-dual-leg-item trans"><i></i><span data-i18n="style.legendTrans">Translation</span></span>
+                  <span class="m3-dual-leg-item orig"><i></i><span data-i18n="style.legendOrig">Original</span></span>
+                </div>
+              </div>
+              <div class="m3-dual-layout-grid" id="styleDualOrderGroup" role="group">
+                <button type="button" class="m3-dual-card active" data-dual-order="trans-top">
+                  <span class="m3-dual-mini-screen is-stacked" aria-hidden="true">
+                    <span class="m3-dual-bar trans"></span>
+                    <span class="m3-dual-bar orig"></span>
+                  </span>
+                  <span class="m3-dual-card-label" data-i18n="style.dualTransTop">Together: Trans top</span>
+                </button>
+                <button type="button" class="m3-dual-card" data-dual-order="orig-top">
+                  <span class="m3-dual-mini-screen is-stacked" aria-hidden="true">
+                    <span class="m3-dual-bar orig"></span>
+                    <span class="m3-dual-bar trans"></span>
+                  </span>
+                  <span class="m3-dual-card-label" data-i18n="style.dualOrigTop">Together: Orig top</span>
+                </button>
+                <button type="button" class="m3-dual-card" data-dual-order="split-orig-top">
+                  <span class="m3-dual-mini-screen is-split" aria-hidden="true">
+                    <span class="m3-dual-bar orig"></span>
+                    <span class="m3-dual-bar trans"></span>
+                  </span>
+                  <span class="m3-dual-card-label" data-i18n="style.dualSplitOrigTop">Split: Orig top</span>
+                </button>
+                <button type="button" class="m3-dual-card" data-dual-order="split-trans-top">
+                  <span class="m3-dual-mini-screen is-split" aria-hidden="true">
+                    <span class="m3-dual-bar trans"></span>
+                    <span class="m3-dual-bar orig"></span>
+                  </span>
+                  <span class="m3-dual-card-label" data-i18n="style.dualSplitTransTop">Split: Trans top</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="m3-studio-field">
+              <span class="m3-studio-row-desc" data-i18n="player.wordMode">Word mode</span>
+              <div class="m3-style-seg-group" id="styleWordModeGroup" role="group">
+                <button type="button" class="m3-style-seg-btn active" data-word-mode="hidden" data-i18n="player.wordMode.hidden">By word</button>
+                <button type="button" class="m3-style-seg-btn" data-word-mode="karaoke" data-i18n="player.wordMode.karaoke">Karaoke</button>
+                <button type="button" class="m3-style-seg-btn" data-word-mode="full" data-i18n="player.wordMode.full">Full line</button>
+              </div>
+            </div>
+
+            <div class="m3-studio-field">
+              <label class="m3-studio-row-desc" for="styleSubFont" data-i18n="style.font">Subtitle font</label>
+              <select id="styleSubFont" class="m3-studio-select">
+                <option value="'Inter', -apple-system, sans-serif">Inter</option>
+                <option value="'Outfit', 'Inter', sans-serif">Outfit</option>
+                <option value="'Plus Jakarta Sans', 'Inter', sans-serif">Plus Jakarta Sans</option>
+                <option value="'DM Sans', 'Inter', sans-serif">DM Sans</option>
+                <option value="'Sora', 'Inter', sans-serif">Sora</option>
+                <option value="'Montserrat', 'Inter', sans-serif">Montserrat</option>
+                <option value="'Poppins', 'Inter', sans-serif">Poppins</option>
+                <option value="'Playfair Display', 'Inter', serif">Playfair Display</option>
+                <option value="'Bebas Neue', 'Inter', sans-serif">Bebas Neue</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="style.colorsTitle">Colors &amp; Backdrop</div>
+
+            <div class="m3-studio-field">
+              <span class="m3-studio-row-desc" data-i18n="settings.subColor">Subtitle text color</span>
+              <div class="m3-style-swatches" id="styleColorSwatches">
+                <button type="button" class="m3-style-swatch active" data-sub-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
+                <button type="button" class="m3-style-swatch" data-sub-color="#fde047" style="background:#fde047" aria-label="Yellow"></button>
+                <button type="button" class="m3-style-swatch" data-sub-color="#38bdf8" style="background:#38bdf8" aria-label="Sky"></button>
+                <button type="button" class="m3-style-swatch" data-sub-color="#34d399" style="background:#34d399" aria-label="Mint"></button>
+                <button type="button" class="m3-style-swatch" data-sub-color="#f472b6" style="background:#f472b6" aria-label="Pink"></button>
+                <button type="button" class="m3-style-swatch" data-sub-color="#fb923c" style="background:#fb923c" aria-label="Orange"></button>
+                <button type="button" class="cp-toggle m3-style-cp-toggle" data-cp-target="styleSubTextPicker" aria-expanded="false">
+                  <span class="cp-toggle-dot"></span>
+                  <span data-i18n="settings.colorBtn">Color</span>
+                  <span class="cp-toggle-chevron">▾</span>
+                </button>
+              </div>
+              <div class="color-picker" id="styleSubTextPicker" data-picker="stylesubtext">
+                <input type="color" id="styleSubColorCustom" class="cp-native" value="#ffffff">
+                <div class="cp-head">
+                  <span class="cp-swatch"></span>
+                  <input type="text" class="cp-hex" value="#ffffff" maxlength="7" spellcheck="false" autocomplete="off">
+                </div>
+                <div class="cp-row"><span class="cp-lbl">H</span><input type="range" class="cp-h" min="0" max="360" step="1"><b class="cp-val cp-h-val">0</b></div>
+                <div class="cp-row"><span class="cp-lbl">S</span><input type="range" class="cp-s" min="0" max="100" step="1"><b class="cp-val cp-s-val">0</b></div>
+                <div class="cp-row"><span class="cp-lbl">L</span><input type="range" class="cp-l" min="0" max="100" step="1"><b class="cp-val cp-l-val">0</b></div>
+                <div class="cp-presets"></div>
+              </div>
+            </div>
+
+            <div class="m3-studio-row">
+              <div class="m3-studio-row-text">
+                <span class="m3-studio-row-title" data-i18n="player.background">Background</span>
+                <span class="m3-studio-row-desc" data-i18n="style.bgDesc">Backdrop behind subtitle text</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="styleBgToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="m3-style-slider-block" id="styleBgOpacityBlock">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="style.bgOpacity">Background opacity</span>
+                <span class="m3-style-val-pill" id="styleBgOpacityVal">62%</span>
+              </div>
+              <input type="range" id="styleBgOpacity" min="10" max="95" step="1" value="62">
+            </div>
+
+            <div class="m3-studio-field" id="styleBgStyleBlock">
+              <span class="m3-studio-row-desc" data-i18n="style.bgStyle">Backdrop style</span>
+              <div class="m3-style-seg-group" id="styleBgStyleGroup" role="group">
+                <button type="button" class="m3-style-seg-btn active" data-bg-style="black" data-i18n="style.bgBlack">Dark</button>
+                <button type="button" class="m3-style-seg-btn" data-bg-style="glass" data-i18n="style.bgGlass">Glass</button>
+                <button type="button" class="m3-style-seg-btn" data-bg-style="accent" data-i18n="style.bgAccent">Accent</button>
+              </div>
+            </div>
+
+            <div class="m3-studio-row">
+              <div class="m3-studio-row-text">
+                <span class="m3-studio-row-title" data-i18n="style.outline">Text shadow</span>
+                <span class="m3-studio-row-desc" data-i18n="style.outlineDesc">Crisp legibility over bright scenes</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="styleOutlineToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="m3-studio-row" id="styleSpeakerRow">
+              <div class="m3-studio-row-text">
+                <span class="m3-studio-row-title"><span data-i18n="style.speakers">Speaker separation</span><span class="m3-deepgram-pill">Deepgram</span></span>
+                <span class="m3-studio-row-desc" data-i18n="style.speakersDesc">Identify and color-code speakers in dialogue</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="styleSpeakerToggle">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div><!-- /#settingsPanelStyle -->
+
+        <!-- Tab 4: Advanced -->
+        <div class="m3-settings-panel" id="settingsPanelAdvanced" data-settings-panel="advanced" role="tabpanel">
+          <div class="m3-card">
+            <div class="m3-card-title" data-i18n="settings.cardApi">API Keys &amp; AI Models</div>
+
+            <div class="global-row api-key-row">
+              <span data-i18n="settings.groqKeys">Groq API Keys</span>
+              <div class="api-row-actions">
+                <span id="keysCountBadge" class="m3-count-pill">0 keys</span>
+                <a class="api-get-link" href="https://console.groq.com/keys" target="_blank" rel="noopener">
+                  <span data-i18n="settings.getApi">Get API</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+              </div>
+            </div>
+            <textarea id="apiKeysList" rows="3" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.groqPlaceholder" placeholder="Paste one or more Groq keys (one per line or comma-separated — gsk_...)" style="margin:0; width:100%; border-radius:14px; font-family:monospace; font-size:12px; padding:10px 12px; resize:vertical;"></textarea>
+            <input type="hidden" id="apiKey" />
+            <input type="hidden" id="apiKey2" />
+
+            <div class="m3-or-divider" role="separator" aria-hidden="true">
+              <span class="m3-or-line"></span>
+              <span class="m3-or-text" data-i18n="settings.or">OR</span>
+              <span class="m3-or-line"></span>
+            </div>
+
+            <div class="global-row api-key-row">
+              <span data-i18n="settings.deepgramKey">Deepgram API Keys</span>
+              <div class="api-row-actions">
+                <span id="dgKeysCountBadge" class="m3-count-pill">0 keys</span>
+                <a class="api-get-link" href="https://console.deepgram.com" target="_blank" rel="noopener">
+                  <span data-i18n="settings.getApi">Get API</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+              </div>
+            </div>
+            <textarea id="deepgramApiKey" rows="3" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.deepgramPlaceholder" placeholder="Paste one or more Deepgram keys (one per line or comma-separated)" style="margin:0; width:100%; border-radius:14px; font-family:monospace; font-size:12px; padding:10px 12px; resize:vertical;"></textarea>
+
+            <div class="m3-divider"></div>
+
+            <div class="global-row api-key-row">
+              <span data-i18n="settings.geminiKey">Gemini API Key</span>
+              <div class="api-row-actions">
+                <a class="api-get-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
+                  <span data-i18n="settings.getApi">Get API</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+              </div>
+            </div>
+            <input type="password" id="geminiApiKey" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.geminiPlaceholder" placeholder="Enter Gemini key" style="margin:0; border-radius:14px; padding:10px 12px;" />
+
+            <div class="global-row">
+              <span data-i18n="settings.geminiModel">Gemini model</span>
+              <select id="geminiModel">
+                <option value="gemini-4-hydrogen" selected>Gemini 4 Hydrogen</option>
+                <option value="gemini-4-argon">Gemini 4 Argon</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+              </select>
+            </div>
+
+            <div class="global-row global-row-stack">
+              <span data-i18n="settings.translationModel">Translation model</span>
+              <select id="llmModel">
+                <option value="openai/gpt-oss-120b">GPT-OSS 120B (Accurate)</option>
+                <option value="openai/gpt-oss-20b">GPT-OSS 20B (Fast)</option>
+                <option value="qwen/qwen3.6-27b">Qwen 3.6 27B (Fallback)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <div class="global-row">
+              <span data-i18n="settings.diagLog">Diagnostics log</span>
+              <button type="button" class="file-pill" id="copyDiagLogBtn" style="padding: 7px 16px; font-size: 12px; border: none; cursor: pointer;" data-i18n="settings.copyLog">Copy log</button>
+            </div>
+            <div class="global-row">
+              <span data-i18n="settings.welcomeTour">Welcome feature tour</span>
+              <button type="button" class="file-pill" id="openWelcomeGuideBtn" style="padding: 7px 16px; font-size: 12px; border: none; cursor: pointer;" data-i18n="settings.show">Show</button>
+            </div>
+          </div>
+        </div><!-- /#settingsPanelAdvanced -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Landscape-optimized In-Player Subtitle Style Sheet -->
+  <div id="playerStyleBackdrop"></div>
+  <div id="playerStyleSheet" role="dialog" aria-modal="true" aria-labelledby="playerStyleTitle">
+    <div class="m3-ps-head">
+      <div class="m3-ps-head-left">
+        <span class="m3-ps-dot" aria-hidden="true"></span>
+        <h3 class="m3-ps-title" id="playerStyleTitle" data-i18n="playerStyle.title">Subtitle Style</h3>
+      </div>
+      <div class="m3-ps-tabs" id="playerStyleTabs" role="tablist">
+        <button type="button" class="m3-ps-tab active" data-ps-tab="look" role="tab" aria-selected="true" data-i18n="playerStyle.tabLook">Look</button>
+        <button type="button" class="m3-ps-tab" data-ps-tab="layout" role="tab" aria-selected="false" data-i18n="playerStyle.tabLayout">Position</button>
+        <button type="button" class="m3-ps-tab" data-ps-tab="dual" role="tab" aria-selected="false" data-i18n="playerStyle.tabDual">Words &amp; Dual</button>
+      </div>
+      <div class="m3-ps-head-actions">
+        <button type="button" class="m3-icon-mini" id="psResetBtn" data-i18n="style.reset">Reset</button>
+        <button type="button" class="close-btn m3-ps-close" id="closePlayerStyleBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="m3-ps-body">
+      <div class="m3-ps-preview-col">
+        <div class="m3-style-preview-stage m3-ps-preview-stage" id="psPreviewStage">
+          <div class="m3-style-preview-bars" aria-hidden="true"></div>
+          <div class="m3-style-preview-overlay pos-bottom" id="psPreviewOverlay">
+            <div class="m3-style-preview-text bg-on bg-style-black" id="psPreviewText">
+              <div class="sub-main-line">
+                <span class="word spoken" data-i18n="style.previewMainWord1">Words</span>
+                <span class="word spoken" data-i18n="style.previewMainWord2">appear</span>
+                <span class="word" data-i18n="style.previewMainWord3">in</span>
+                <span class="word" data-i18n="style.previewMainWord4">sync</span>
+              </div>
+              <div class="sub-dual-orig" data-i18n="style.previewDual">Original speech line underneath</div>
+            </div>
+            <div class="m3-style-preview-text m3-style-preview-secondary bg-on bg-style-black" id="psPreviewSecondaryText">
+              <div class="sub-dual-orig" data-i18n="style.previewDual">Original speech line underneath</div>
+            </div>
+          </div>
+        </div>
+        <div class="m3-ps-quickbar">
+          <div class="m3-ps-size-step">
+            <button type="button" class="m3-ps-step-btn" id="psSizeMinus" aria-label="Decrease size">−</button>
+            <span class="m3-style-val-pill" id="psQuickSizeVal">18px</span>
+            <button type="button" class="m3-ps-step-btn" id="psSizePlus" aria-label="Increase size">+</button>
+          </div>
+          <button type="button" class="m3-ps-bg-chip active" id="psQuickBgBtn" data-i18n="player.background">Background</button>
+        </div>
+      </div>
+
+      <div class="m3-ps-controls-col">
+        <div class="m3-ps-pane active" data-ps-pane="look">
+          <div class="m3-style-presets-grid m3-ps-presets-grid" id="psPresetsGrid">
+            <button type="button" class="m3-style-preset-btn active" data-style-preset="classic">
+              <span class="m3-preset-chip classic">Aa</span>
+              <span class="m3-preset-name" data-i18n="style.preset.classic">Classic</span>
+            </button>
+            <button type="button" class="m3-style-preset-btn" data-style-preset="cinema">
+              <span class="m3-preset-chip cinema">Aa</span>
+              <span class="m3-preset-name" data-i18n="style.preset.cinema">Cinema</span>
+            </button>
+            <button type="button" class="m3-style-preset-btn" data-style-preset="minimal">
+              <span class="m3-preset-chip minimal">Aa</span>
+              <span class="m3-preset-name" data-i18n="style.preset.minimal">Clean</span>
+            </button>
+            <button type="button" class="m3-style-preset-btn" data-style-preset="glass">
+              <span class="m3-preset-chip glass">Aa</span>
+              <span class="m3-preset-name" data-i18n="style.preset.glass">Glass</span>
+            </button>
+            <button type="button" class="m3-style-preset-btn" data-style-preset="karaoke">
+              <span class="m3-preset-chip karaoke">Aa</span>
+              <span class="m3-preset-name" data-i18n="style.preset.karaoke">Karaoke</span>
+            </button>
+            <button type="button" class="m3-style-preset-btn" data-style-preset="bold">
+              <span class="m3-preset-chip bold">Aa</span>
+              <span class="m3-preset-name" data-i18n="style.preset.bold">Large</span>
+            </button>
+          </div>
+
+          <div class="m3-studio-field m3-ps-card">
+            <span class="m3-studio-row-desc" data-i18n="settings.subColor">Subtitle text color</span>
+            <div class="m3-style-swatches" id="psColorSwatches">
+              <button type="button" class="m3-style-swatch active" data-sub-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
+              <button type="button" class="m3-style-swatch" data-sub-color="#fde047" style="background:#fde047" aria-label="Yellow"></button>
+              <button type="button" class="m3-style-swatch" data-sub-color="#38bdf8" style="background:#38bdf8" aria-label="Sky"></button>
+              <button type="button" class="m3-style-swatch" data-sub-color="#34d399" style="background:#34d399" aria-label="Mint"></button>
+              <button type="button" class="m3-style-swatch" data-sub-color="#f472b6" style="background:#f472b6" aria-label="Pink"></button>
+              <button type="button" class="m3-style-swatch" data-sub-color="#fb923c" style="background:#fb923c" aria-label="Orange"></button>
+              <label class="m3-ps-custom-color" title="Color">
+                <input type="color" id="psSubColorCustom" value="#ffffff" aria-label="Custom subtitle color">
+                <span data-i18n="settings.colorBtn">Color</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="m3-ps-grid-2">
+            <div class="m3-studio-row m3-ps-card">
+              <div class="m3-studio-row-text">
+                <span class="m3-studio-row-title" data-i18n="player.background">Background</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="psBgToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="m3-studio-row m3-ps-card">
+              <div class="m3-studio-row-text">
+                <span class="m3-studio-row-title" data-i18n="style.outline">Text shadow</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="psOutlineToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="m3-ps-grid-2" id="psBgControlsWrap">
+            <div class="m3-studio-field m3-ps-card" id="psBgStyleBlock">
+              <span class="m3-studio-row-desc" data-i18n="style.bgStyle">Backdrop style</span>
+              <div class="m3-style-seg-group" id="psBgStyleGroup" role="group">
+                <button type="button" class="m3-style-seg-btn active" data-bg-style="black" data-i18n="style.bgBlack">Dark</button>
+                <button type="button" class="m3-style-seg-btn" data-bg-style="glass" data-i18n="style.bgGlass">Glass</button>
+                <button type="button" class="m3-style-seg-btn" data-bg-style="accent" data-i18n="style.bgAccent">Accent</button>
+              </div>
+            </div>
+            <div class="m3-style-slider-block m3-ps-card" id="psBgOpacityBlock">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="style.bgOpacity">Background opacity</span>
+                <span class="m3-style-val-pill" id="psBgOpacityVal">62%</span>
+              </div>
+              <input type="range" id="psBgOpacity" min="10" max="95" step="1" value="62">
+            </div>
+          </div>
+
+          <div class="m3-studio-row m3-ps-card">
+            <div class="m3-studio-row-text">
+              <span class="m3-studio-row-title"><span data-i18n="style.speakers">Speaker separation</span><span class="m3-deepgram-pill">Deepgram</span></span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="psSpeakerToggle">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="m3-ps-pane" data-ps-pane="layout">
+          <div class="m3-ps-grid-2">
+            <div class="m3-style-slider-block m3-ps-card">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="player.size">Size</span>
+                <span class="m3-style-val-pill" id="psSubSizeVal">18px</span>
+              </div>
+              <input type="range" id="psSubSize" min="12" max="48" step="1" value="18">
+            </div>
+            <div class="m3-style-slider-block m3-ps-card">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="player.width">Width</span>
+                <span class="m3-style-val-pill" id="psSubWidthVal">85%</span>
+              </div>
+              <input type="range" id="psSubWidth" min="30" max="100" step="1" value="85">
+            </div>
+          </div>
+
+          <div class="m3-ps-grid-2">
+            <div class="m3-style-slider-block m3-ps-card">
+              <div class="m3-style-slider-head">
+                <span class="m3-studio-row-title" data-i18n="player.height">Height</span>
+                <span class="m3-style-val-pill" id="psSubBottomVal">5%</span>
+              </div>
+              <input type="range" id="psSubBottom" min="0" max="35" step="1" value="5">
+            </div>
+            <div class="m3-studio-field m3-ps-card">
+              <label class="m3-studio-row-desc" for="psSubFont" data-i18n="style.font">Subtitle font</label>
+              <select id="psSubFont" class="m3-studio-select">
+                <option value="'Inter', -apple-system, sans-serif">Inter</option>
+                <option value="'Outfit', 'Inter', sans-serif">Outfit</option>
+                <option value="'Plus Jakarta Sans', 'Inter', sans-serif">Plus Jakarta Sans</option>
+                <option value="'DM Sans', 'Inter', sans-serif">DM Sans</option>
+                <option value="'Sora', 'Inter', sans-serif">Sora</option>
+                <option value="'Montserrat', 'Inter', sans-serif">Montserrat</option>
+                <option value="'Poppins', 'Inter', sans-serif">Poppins</option>
+                <option value="'Playfair Display', 'Inter', serif">Playfair Display</option>
+                <option value="'Bebas Neue', 'Inter', sans-serif">Bebas Neue</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="m3-ps-grid-2">
+            <div class="m3-studio-field m3-ps-card">
+              <span class="m3-studio-row-desc" data-i18n="style.align">Alignment</span>
+              <div class="m3-style-seg-group" id="psAlignGroup" role="group">
+                <button type="button" class="m3-style-seg-btn" data-sub-align="left" data-i18n="style.alignLeft">Left</button>
+                <button type="button" class="m3-style-seg-btn active" data-sub-align="center" data-i18n="style.alignCenter">Center</button>
+                <button type="button" class="m3-style-seg-btn" data-sub-align="right" data-i18n="style.alignRight">Right</button>
+              </div>
+            </div>
+            <div class="m3-studio-field m3-ps-card">
+              <span class="m3-studio-row-desc" data-i18n="style.posTitle">Vertical position</span>
+              <div class="m3-style-seg-group" id="psPosGroup" role="group">
+                <button type="button" class="m3-style-seg-btn active" data-sub-pos="bottom" data-i18n="style.posBottom">Bottom</button>
+                <button type="button" class="m3-style-seg-btn" data-sub-pos="middle" data-i18n="style.posMiddle">Middle</button>
+                <button type="button" class="m3-style-seg-btn" data-sub-pos="top" data-i18n="style.posTop">Top</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="m3-ps-pane" data-ps-pane="dual">
+          <div class="m3-studio-field m3-ps-card">
+            <span class="m3-studio-row-desc" data-i18n="player.wordMode">Word mode</span>
+            <div class="m3-style-seg-group" id="psWordModeGroup" role="group">
+              <button type="button" class="m3-style-seg-btn active" data-word-mode="hidden" data-i18n="player.wordMode.hidden">By word</button>
+              <button type="button" class="m3-style-seg-btn" data-word-mode="karaoke" data-i18n="player.wordMode.karaoke">Karaoke</button>
+              <button type="button" class="m3-style-seg-btn" data-word-mode="full" data-i18n="player.wordMode.full">Full line</button>
+            </div>
+          </div>
+
+          <div class="m3-studio-field m3-ps-card">
+            <div class="m3-dual-field-head">
+              <span class="m3-studio-row-desc" data-i18n="style.dualOrderTitle">Translation &amp; original layout</span>
+              <div class="m3-dual-legend" aria-hidden="true">
+                <span class="m3-dual-leg-item trans"><i></i><span data-i18n="style.legendTrans">Translation</span></span>
+                <span class="m3-dual-leg-item orig"><i></i><span data-i18n="style.legendOrig">Original</span></span>
+              </div>
+            </div>
+            <div class="m3-dual-layout-grid m3-ps-dual-grid" id="psDualOrderGroup" role="group">
+              <button type="button" class="m3-dual-card active" data-dual-order="trans-top">
+                <span class="m3-dual-mini-screen is-stacked" aria-hidden="true">
+                  <span class="m3-dual-bar trans"></span>
+                  <span class="m3-dual-bar orig"></span>
+                </span>
+                <span class="m3-dual-card-label" data-i18n="style.dualTransTop">Together: Trans top</span>
+              </button>
+              <button type="button" class="m3-dual-card" data-dual-order="orig-top">
+                <span class="m3-dual-mini-screen is-stacked" aria-hidden="true">
+                  <span class="m3-dual-bar orig"></span>
+                  <span class="m3-dual-bar trans"></span>
+                </span>
+                <span class="m3-dual-card-label" data-i18n="style.dualOrigTop">Together: Orig top</span>
+              </button>
+              <button type="button" class="m3-dual-card" data-dual-order="split-orig-top">
+                <span class="m3-dual-mini-screen is-split" aria-hidden="true">
+                  <span class="m3-dual-bar orig"></span>
+                  <span class="m3-dual-bar trans"></span>
+                </span>
+                <span class="m3-dual-card-label" data-i18n="style.dualSplitOrigTop">Split: Orig top</span>
+              </button>
+              <button type="button" class="m3-dual-card" data-dual-order="split-trans-top">
+                <span class="m3-dual-mini-screen is-split" aria-hidden="true">
+                  <span class="m3-dual-bar trans"></span>
+                  <span class="m3-dual-bar orig"></span>
+                </span>
+                <span class="m3-dual-card-label" data-i18n="style.dualSplitTransTop">Split: Trans top</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Media Source Compact Bottom Sheet (File or Link) -->
+  <div id="mediaSourceBackdrop"></div>
+  <div id="mediaSourceSheet" role="dialog" aria-modal="true" aria-labelledby="mediaSourceSheetTitle">
+    <div class="m3-sheet-handle" aria-hidden="true"></div>
+    <div class="m3-lookup-head">
+      <h3 class="m3-studio-title" id="mediaSourceSheetTitle" data-i18n="source.sheetTitle" style="font-size:18px;">Add video or audio</h3>
+      <button type="button" class="close-btn" id="closeMediaSourceBtn" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="m3-source-options">
+      <button type="button" class="m3-source-option" id="sourcePickFileBtn">
+        <span class="m3-source-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-4.5L7 20"/></svg>
+        </span>
+        <span class="m3-source-copy">
+          <span class="m3-source-title" data-i18n="source.pickFile">Choose from gallery / files</span>
+          <span class="m3-source-desc" data-i18n="source.pickFileDesc">MP4, MKV, MOV, audio from phone</span>
+        </span>
+        <svg class="m3-source-arrow" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <div class="m3-source-link-card" id="sourceLinkCard">
+        <button type="button" class="m3-source-option m3-source-option-link" id="sourcePasteLinkBtn" aria-expanded="false">
+          <span class="m3-source-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </span>
+          <span class="m3-source-copy">
+            <span class="m3-source-title" data-i18n="source.pasteLink">Paste link</span>
+            <span class="m3-source-desc" data-i18n="source.linkHint">YouTube, TikTok, Instagram, Vimeo, MP4...</span>
+          </span>
+          <svg class="m3-source-arrow" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="m3-source-link-panel" id="sourceLinkPanel">
+          <form class="m3-source-link-form" id="mediaUrlForm" autocomplete="off">
+            <input type="url" id="mediaUrlInput" inputmode="url" enterkeyhint="go" data-i18n-placeholder="source.urlPlaceholder" placeholder="https://youtu.be/... or video link" />
+            <div class="m3-source-link-actions">
+              <button type="button" class="m3-source-paste-btn" id="mediaUrlPasteBtn" data-i18n="source.pasteBtn">Paste</button>
+              <button type="submit" class="m3-source-go-btn" id="mediaUrlSubmitBtn" data-i18n="source.openBtn">Open</button>
+            </div>
+          </form>
+          <div class="m3-source-link-status" id="mediaUrlStatus" aria-live="polite"></div>
+          <button type="button" class="m3-source-ig-login-btn" id="mediaIgLoginBtn" data-i18n="source.instagramLoginBtn" style="display:none">Sign in to Instagram</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Material You Speech Model Sheet -->
+  <div id="modelPickerBackdrop"></div>
+  <div id="modelPickerSheet" role="dialog" aria-modal="true" aria-labelledby="modelPickerSheetTitle">
+    <div class="m3-lookup-head">
+      <h3 class="m3-studio-title" id="modelPickerSheetTitle" data-i18n="model.sheet.title" style="font-size:18px;">Speech Model</h3>
+      <button type="button" class="close-btn" id="closeModelPickerBtn" aria-label="Close model picker">
+        <svg viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="m3-model-list" id="modelPickerList">
+      <button type="button" class="m3-model-option active" data-model="auto">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.auto.title">Choose model (Auto)</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.auto.badge">Auto</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.auto.desc">Automatically picks the fastest Whisper v3 Turbo pipeline on Groq LPU™ with seamless failover between keys.</div>
+      </button>
+      <button type="button" class="m3-model-option" data-model="whisper-large-v3-turbo">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.turbo.title">whisper-large-v3-turbo</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.turbo.badge">Fastest</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.turbo.desc">Near-instant transcription with top accuracy-to-speed ratio. Recommended for 95% of videos, lectures, and voice notes.</div>
+      </button>
+      <button type="button" class="m3-model-option" data-model="whisper-large-v3">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.v3.title">whisper-large-v3</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.v3.badge">Pro</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.v3.desc">Full-size multilingual model for tricky accents, background music, quiet speech, or rare terminology.</div>
+      </button>
+      <button type="button" class="m3-model-option" data-model="deepgram-nova-3">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.dgNova3.title">Deepgram Nova-3</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.dgNova3.badge">Speakers</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.dgNova3.desc">Flagship Deepgram speech model with no 25 MB limit, speaker separation, word-level sync, and live voice streaming.</div>
+      </button>
+      <button type="button" class="m3-model-option" data-model="deepgram-nova-2">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.dgNova2.title">Deepgram Nova-2</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" data-i18n="model.dgNova2.badge">Fast</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.dgNova2.desc">Fast and economical Deepgram model with direct large-file upload, speaker diarization, and live voice streaming.</div>
+      </button>
+      <div class="m3-model-option m3-model-local" data-model="local-whisper-base" role="button" tabindex="0">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.base.title">Whisper Base (Offline)</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" id="localModelBadge_base" data-i18n="model.base.badge">~76 MB · Offline</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.base.desc">Compact on-device Whisper v3 ONNX model. Fast offline speech recognition without internet or API keys.</div>
+        <div class="m3-model-dl-row">
+          <button type="button" class="m3-model-dl-btn" data-local-dl="local-whisper-base" data-i18n="model.download">Download</button>
+          <button type="button" class="m3-model-del-btn" data-local-del="local-whisper-base" data-i18n="model.delete" style="display:none">Delete</button>
+          <div class="m3-model-dl-bar" style="display:none"><div class="m3-model-dl-fill"></div></div>
+        </div>
+      </div>
+      <div class="m3-model-option m3-model-local" data-model="local-whisper-small" role="button" tabindex="0">
+        <div class="m3-model-opt-head">
+          <span class="m3-model-opt-title" data-i18n="model.small.title">Whisper Small (Offline)</span>
+          <span class="m3-model-opt-right">
+            <span class="m3-model-opt-badge" id="localModelBadge_small" data-i18n="model.small.badge">~245 MB · Offline</span>
+          </span>
+        </div>
+        <div class="m3-model-opt-desc" data-i18n="model.small.desc">Balanced multilingual on-device Whisper model. Higher offline accuracy for accents and clear phrasing without API keys.</div>
+        <div class="m3-model-dl-row">
+          <button type="button" class="m3-model-dl-btn" data-local-dl="local-whisper-small" data-i18n="model.download">Download</button>
+          <button type="button" class="m3-model-del-btn" data-local-del="local-whisper-small" data-i18n="model.delete" style="display:none">Delete</button>
+          <div class="m3-model-dl-bar" style="display:none"><div class="m3-model-dl-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contextual Word Lookup Sheet (Feature 1) -->
+  <div id="wordLookupBackdrop"></div>
+  <div id="wordLookupSheet" role="dialog" aria-modal="true" aria-labelledby="wordLookupTitle">
+    <div class="m3-lookup-head">
+      <div class="m3-lookup-word-row">
+        <h3 class="m3-lookup-word" id="wordLookupTitle">Word</h3>
+        <span class="m3-flashcard-pos" id="wordLookupPos">...</span>
+      </div>
+      <button type="button" class="close-btn" id="closeWordLookupBtn" aria-label="Close lookup">
+        <svg viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="m3-lookup-box">
+      <div class="m3-lookup-trans" id="wordLookupTranslation">...</div>
+      <div class="m3-lookup-text" id="wordLookupMeaning"></div>
+      <div class="m3-lookup-muted" id="wordLookupNuance"></div>
+      <div class="m3-lookup-muted" id="wordLookupExample"></div>
+    </div>
+    <div class="m3-lookup-muted" id="wordLookupContextLine"></div>
+    <div class="m3-status-line" id="wordLookupStatus"></div>
+    <div class="m3-full-row-actions">
+      <button type="button" class="m3-pill-btn" id="saveWordCardBtn" data-i18n="lookup.saveCard">Save Flashcard</button>
+      <button type="button" class="m3-tonal-btn" id="resumeFromLookupBtn" data-i18n="lookup.resume">Resume Video</button>
+    </div>
+  </div>
+
+  <div id="welcomeBackdrop"></div>
+  <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
+    <div class="m3-welcome-hero">
+      <span class="m3-welcome-eyebrow">SubLyter · 1.3.7</span>
+      <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
+      <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
+    </div>
+
+    <div class="m3-welcome-list">
+      <div class="m3-welcome-row m3-step-1">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M7 13h4"/><path d="M14 13h3"/><path d="M7 16h10"/></svg>
+        </span>
+        <div class="m3-welcome-step-body">
+          <span class="m3-welcome-step-title" data-i18n="welcome.step1.title">Deepgram, Groq &amp; Offline AI</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step1.desc">Word-by-word sync, speaker separation and direct upload with no 25 MB limit.</span>
+        </div>
+      </div>
+
+      <div class="m3-welcome-row m3-step-2">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </span>
+        <div class="m3-welcome-step-body">
+          <span class="m3-welcome-step-title" data-i18n="welcome.step2.title">Live Streaming Voice</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step2.desc">Real-time Deepgram dictation, model picker, audio import &amp; AI notes.</span>
+        </div>
+      </div>
+
+      <div class="m3-welcome-row m3-step-3">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </span>
+        <div class="m3-welcome-step-body">
+          <span class="m3-welcome-step-title" data-i18n="welcome.step3.title">Dual Subtitles &amp; Learn</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step3.desc">Synced two-language lines, tap any word to translate, shadowing &amp; flashcards.</span>
+        </div>
+      </div>
+
+      <div class="m3-welcome-row m3-step-4">
+        <span class="m3-welcome-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+        </span>
+        <div class="m3-welcome-step-body">
+          <span class="m3-welcome-step-title" data-i18n="welcome.step4.title">History, Style &amp; AI Video</span>
+          <span class="m3-welcome-step-desc" data-i18n="welcome.step4.desc">Auto-saved projects, subtitle style studio with speaker badges &amp; Gemini Q&amp;A.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-welcome-actions">
+      <button type="button" class="m3-welcome-btn-primary" id="welcomeOpenSettingsBtn" data-i18n="welcome.addKeyBtn">Add API Key in Settings</button>
+      <button type="button" class="m3-welcome-btn-tonal" id="welcomeStartBtn" data-i18n="welcome.startBtn">Get Started</button>
+    </div>
+  </div>
+
+  <div id="reviewPromptBackdrop"></div>
+  <div id="m3ReviewPromptModal" role="dialog" aria-modal="true" aria-labelledby="reviewPromptTitle">
+    <div class="m3-review-prompt-hero">
+      <div class="m3-review-star-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg>
+      </div>
+      <h3 class="m3-review-title" id="reviewPromptTitle" data-i18n="review.title">Add review</h3>
+      <p class="m3-review-sub" data-i18n="review.promptDesc">Enjoying SubLyter? Share what works well, what needs fixing, or features you would love to see.</p>
+    </div>
+    <div class="m3-review-actions">
+      <button type="button" class="m3-review-btn-primary" id="reviewPromptOpenBtn" data-i18n="review.title">Add review</button>
+      <button type="button" class="m3-review-btn-tonal" id="reviewPromptLaterBtn" data-i18n="review.laterBtn">Maybe later</button>
+    </div>
+  </div>
+
+  <div id="reviewBackdrop"></div>
+  <div id="m3ReviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="m3-review-head">
+      <div class="m3-review-head-left">
+        <div class="m3-review-star-badge small" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg>
+        </div>
+        <h3 class="m3-review-title" id="reviewModalTitle" data-i18n="review.title">Add review</h3>
+      </div>
+      <button type="button" class="m3-review-close" id="reviewCloseBtn" aria-label="Close" data-i18n-aria="review.close">✕</button>
+    </div>
+    <p class="m3-review-sub m3-review-modal-sub" data-i18n="review.subtitle">Your feedback helps improve SubLyter. Share pros, cons, and new ideas.</p>
+
+    <div class="m3-review-rating-card">
+      <div class="m3-review-rating-top">
+        <span class="m3-review-label" data-i18n="review.ratingLabel">Rating</span>
+        <span class="m3-review-rating-val" id="reviewRatingValue">0 / 5</span>
+      </div>
+      <div class="m3-review-stars" id="reviewStarsGroup" role="radiogroup" aria-label="Rating" data-i18n-aria="review.ratingLabel">
+        <button type="button" class="m3-review-star-btn" data-star="1" role="radio" aria-checked="false" aria-label="1 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="2" role="radio" aria-checked="false" aria-label="2 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="3" role="radio" aria-checked="false" aria-label="3 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="4" role="radio" aria-checked="false" aria-label="4 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+        <button type="button" class="m3-review-star-btn" data-star="5" role="radio" aria-checked="false" aria-label="5 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
+      </div>
+    </div>
+
+    <div class="m3-review-field">
+      <label for="reviewProsInput" data-i18n="review.prosLabel">Pros</label>
+      <textarea id="reviewProsInput" rows="2" placeholder="What did you like the most?" data-i18n-placeholder="review.prosPlaceholder"></textarea>
+    </div>
+
+    <div class="m3-review-field">
+      <label for="reviewConsInput" data-i18n="review.consLabel">Cons</label>
+      <textarea id="reviewConsInput" rows="2" placeholder="What was inconvenient or didn't work well?" data-i18n-placeholder="review.consPlaceholder"></textarea>
+    </div>
+
+    <div class="m3-review-field">
+      <label for="reviewIdeasInput" data-i18n="review.ideasLabel">What to add</label>
+      <textarea id="reviewIdeasInput" rows="2" placeholder="Features or improvements you'd like to see" data-i18n-placeholder="review.ideasPlaceholder"></textarea>
+    </div>
+
+    <div id="reviewStatusMsg" class="m3-review-status" aria-live="polite"></div>
+
+    <div class="m3-review-actions">
+      <button type="button" class="m3-review-btn-primary" id="reviewSendBtn" data-i18n="review.sendBtn">Send review</button>
+    </div>
+
+    <div id="reviewThanks" class="m3-review-thanks" aria-live="polite" hidden></div>
+  </div>
+
+  <div id="donatePromptBackdrop"></div>
+  <div id="m3DonatePromptModal" role="dialog" aria-modal="true" aria-labelledby="donatePromptTitle">
+    <div class="m3-review-prompt-hero m3-donate-prompt-hero">
+      <div class="m3-donate-heart big" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.6 5.2 6 4.5c2-.4 4 .5 6 2.8 2-2.3 4-3.2 6-2.8 3.4.7 5.1 4.1 3.6 7.4C19.5 16.4 12 21 12 21z"/></svg>
+      </div>
+      <h3 class="m3-review-title" id="donatePromptTitle" data-i18n="donate.title">Support SubLyter</h3>
+      <p class="m3-review-sub" data-i18n="donate.desc">SubLyter is free. If it helps you, you can support its development with Bitcoin — thank you!</p>
+    </div>
+    <div class="m3-review-actions">
+      <button type="button" class="m3-review-btn-primary" id="donatePromptOpenBtn" data-i18n="donate.title">Support SubLyter</button>
+      <button type="button" class="m3-review-btn-tonal" id="donatePromptLaterBtn" data-i18n="review.laterBtn">Maybe later</button>
+    </div>
+  </div>
+
+  <div id="donateBackdrop"></div>
+  <div id="m3DonateModal" role="dialog" aria-modal="true" aria-labelledby="donateModalTitle">
+    <div class="m3-review-head">
+      <div class="m3-review-head-left">
+        <div class="m3-donate-heart" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.6 5.2 6 4.5c2-.4 4 .5 6 2.8 2-2.3 4-3.2 6-2.8 3.4.7 5.1 4.1 3.6 7.4C19.5 16.4 12 21 12 21z"/></svg>
+        </div>
+        <h3 class="m3-review-title" id="donateModalTitle" data-i18n="donate.title">Support SubLyter</h3>
+      </div>
+      <button type="button" class="m3-review-close" id="donateCloseBtn" aria-label="Close" data-i18n-aria="review.close">✕</button>
+    </div>
+    <p class="m3-review-sub m3-review-modal-sub" data-i18n="donate.desc">SubLyter is free. If it helps you, you can support its development with Bitcoin — thank you!</p>
+
+    <div class="m3-donate-networks" role="tablist" aria-label="Network">
+      <button type="button" class="m3-donate-net is-active" data-net="btc" role="tab" aria-selected="true">Bitcoin</button>
+      <button type="button" class="m3-donate-net" data-net="tron" role="tab" aria-selected="false">Tron</button>
+      <button type="button" class="m3-donate-net" data-net="ton" role="tab" aria-selected="false">TON</button>
+      <button type="button" class="m3-donate-net" data-net="sol" role="tab" aria-selected="false">Solana</button>
+      <button type="button" class="m3-donate-net" data-net="bnb" role="tab" aria-selected="false">BNB</button>
+      <button type="button" class="m3-donate-net" data-net="ltc" role="tab" aria-selected="false">Litecoin</button>
+    </div>
+
+    <div class="m3-donate-address-card">
+      <span class="m3-donate-label" id="donateNetLabel">Bitcoin (BTC)</span>
+      <code class="m3-donate-address" id="donateAddress" tabindex="0">bc1q0m69grlhvyz68h4hcykpgkkyl443xvfets0exx</code>
+    </div>
+
+    <div class="m3-donate-qr-wrap" id="donateQrWrap">
+      <img class="m3-donate-qr" id="donateQr" src="img/btc-qr.png" alt="Bitcoin QR" />
+    </div>
+
+    <div id="donateStatus" class="m3-review-status" aria-live="polite"></div>
+
+    <div class="m3-review-actions">
+      <button type="button" class="m3-review-btn-primary" id="donateCopyBtn" data-i18n="donate.copyBtn">Copy address</button>
+      <button type="button" class="m3-review-btn-tonal" id="donateOpenBtn" data-i18n="donate.openBtn">Open in wallet</button>
+    </div>
+  </div>
+
+  <script defer src="js/diagnostics.js"></script>
+  <script defer src="js/bridge.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/subtitles.js"></script>
+  <script defer src="js/link-media.js"></script>
+  <script defer src="js/groq-api.js"></script>
+  <script defer src="js/deepgram-api.js"></script>
+  <script defer src="js/gemini-qa.js"></script>
+  <script defer src="js/theme.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/studio.js"></script>
+  <script defer src="js/local-whisper.js"></script>
+  <script defer src="js/audio-pipeline.js"></script>
+  <script defer src="js/app.js"></script>
+  <script defer src="js/review.js"></script>
+  <script defer src="js/donate.js"></script>
+  <script defer src="js/home.js"></script>
+</body>
+</html>

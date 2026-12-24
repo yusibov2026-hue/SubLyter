@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.util.Base64
-import android.util.Log
 import android.webkit.WebResourceResponse
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -73,44 +72,6 @@ class AudioChunkExtractor(
 
     @Volatile
     private var extractionRunning = false
-
-    @Volatile
-    var onChunkReadyListener: ((JSONObject, Boolean) -> Unit)? = null
-
-    @Volatile
-    var onChunkDoneListener: ((Int) -> Unit)? = null
-
-    @Volatile
-    var onChunkErrorListener: ((String) -> Unit)? = null
-
-    private fun emitChunkReady(chunkObj: JSONObject, isLast: Boolean) {
-        val listener = onChunkReadyListener
-        if (listener != null) {
-            listener.invoke(chunkObj, isLast)
-        } else {
-            val json = chunkObj.toString()
-            postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($json, $isLast); }")
-        }
-    }
-
-    private fun emitChunkDone(count: Int) {
-        val listener = onChunkDoneListener
-        if (listener != null) {
-            listener.invoke(count)
-        } else {
-            postJs("if (window.__onNativeChunkDone) { window.__onNativeChunkDone($count); }")
-        }
-    }
-
-    private fun emitChunkError(message: String) {
-        val listener = onChunkErrorListener
-        if (listener != null) {
-            listener.invoke(message)
-        } else {
-            val quoted = JSONObject.quote(message)
-            postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
-        }
-    }
 
     fun isActive(): Boolean = extractionRunning || activeExecutor != null || capturePlayer != null
 
@@ -196,7 +157,8 @@ class AudioChunkExtractor(
                 )
             } catch (e: Exception) {
                 if (isSessionActive(sessionId)) {
-                    emitChunkError(e.message ?: "Audio extraction error")
+                    val errorMsg = JSONObject.quote(e.message ?: "Audio extraction error")
+                    postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($errorMsg); }")
                 }
             } finally {
                 if (activeSessionId.get() == sessionId) {
@@ -231,8 +193,7 @@ class AudioChunkExtractor(
             }
             chunkPermits?.release(64)
             true
-        } catch (e: Exception) {
-            Log.w("AudioChunkExtractor", "clearAudioCache failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
             false
         }
     }
@@ -255,8 +216,7 @@ class AudioChunkExtractor(
                 chunkPermits?.release()
             }
             deleted
-        } catch (e: Exception) {
-            Log.w("AudioChunkExtractor", "deleteChunkFile failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
             false
         }
     }
@@ -273,8 +233,7 @@ class AudioChunkExtractor(
             if (!file.exists() || !file.canRead()) return null
 
             val headers = HashMap<String, String>()
-            headers["Access-Control-Allow-Origin"] = "https://appassets.androidplatform.net"
-            headers["Vary"] = "Origin"
+            headers["Access-Control-Allow-Origin"] = "*"
             headers["Cache-Control"] = "no-store"
             headers["Content-Type"] = "audio/wav"
             headers["Content-Length"] = file.length().toString()
@@ -287,8 +246,7 @@ class AudioChunkExtractor(
                 headers,
                 FileInputStream(file)
             )
-        } catch (e: Exception) {
-            Log.w("AudioChunkExtractor", "buildChunkStreamResponse failed: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
             null
         }
     }
@@ -399,7 +357,8 @@ class AudioChunkExtractor(
                 )
             } catch (e: Exception) {
                 if (isSessionActive(sessionId)) {
-                    emitChunkError(e.message ?: "Stream audio extraction error")
+                    val quoted = JSONObject.quote(e.message ?: "Stream audio extraction error")
+                    postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
                 }
             } finally {
                 try { tmpFile.delete() } catch (_: Exception) {}
@@ -435,7 +394,8 @@ class AudioChunkExtractor(
                     onChunk = { chunkObj, isLast ->
                         if (isSessionActive(sessionId)) {
                             emittedAnyChunk.set(true)
-                            emitChunkReady(chunkObj, isLast)
+                            val json = chunkObj.toString()
+                            postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($json, $isLast); }")
                         }
                     },
                     onDone = { count ->
@@ -443,7 +403,7 @@ class AudioChunkExtractor(
                             extractionRunning = false
                         }
                         if (isSessionActive(sessionId)) {
-                            emitChunkDone(count)
+                            postJs("if (window.__onNativeChunkDone) { window.__onNativeChunkDone($count); }")
                         }
                         mainHandler.post { releaseCapturePlayer() }
                     },
@@ -459,7 +419,8 @@ class AudioChunkExtractor(
                             extractionRunning = false
                         }
                         if (isSessionActive(sessionId)) {
-                            emitChunkError(message)
+                            val quoted = JSONObject.quote(message)
+                            postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
                         }
                         mainHandler.post { releaseCapturePlayer() }
                     },
@@ -500,7 +461,8 @@ class AudioChunkExtractor(
                             return
                         }
                         if (isSessionActive(sessionId)) {
-                            emitChunkError(error.message ?: "Stream read error")
+                            val quoted = JSONObject.quote(error.message ?: "Stream read error")
+                            postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
                         }
                         mainHandler.post { releaseCapturePlayer() }
                     }
@@ -535,7 +497,8 @@ class AudioChunkExtractor(
                     extractionRunning = false
                 }
                 if (isSessionActive(sessionId)) {
-                    emitChunkError(e.message ?: "Failed to open stream")
+                    val quoted = JSONObject.quote(e.message ?: "Failed to open stream")
+                    postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($quoted); }")
                 }
                 releaseCapturePlayer()
             }
@@ -669,7 +632,8 @@ class AudioChunkExtractor(
                         )
                         if (chunkJson != null && isSessionActive(sessionId)) {
                             emittedCount.incrementAndGet()
-                            emitChunkReady(chunkJson, false)
+                            val jsonStr = chunkJson.toString()
+                            postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($jsonStr, false); }")
                         } else if (!isLastWin && isSessionActive(sessionId)) {
                             fatalError.compareAndSet(null, "Missing decoded audio window #$winIdx")
                         }
@@ -699,10 +663,11 @@ class AudioChunkExtractor(
                 extractFixedWavChunksAsync(sessionId, uri, startSec, targetSampleRate, fallbackChunkDur, overlapSec)
                 return
             }
-            emitChunkError(fatalError.get() ?: "Parallel audio decode incomplete")
+            val err = JSONObject.quote(fatalError.get() ?: "Parallel audio decode incomplete")
+            postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($err); }")
             return
         }
-        emitChunkDone(totalEmitted)
+        postJs("if (window.__onNativeChunkDone) { window.__onNativeChunkDone($totalEmitted); }")
     }
 
     private fun decodeSingleWindowToWav(
@@ -976,10 +941,11 @@ class AudioChunkExtractor(
         extractWavChunksInternal(sessionId, uri, startSec, targetSampleRate, chunkDurationSec, overlapSec) { chunkJson, isLast ->
             if (!isSessionActive(sessionId)) return@extractWavChunksInternal
             count++
-            emitChunkReady(chunkJson, isLast)
+            val jsonStr = chunkJson.toString()
+            postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($jsonStr, $isLast); }")
         }
         if (isSessionActive(sessionId)) {
-            emitChunkDone(count)
+            postJs("if (window.__onNativeChunkDone) { window.__onNativeChunkDone($count); }")
         }
     }
 
@@ -1027,7 +993,8 @@ class AudioChunkExtractor(
         if (audioTrackIndex < 0 || audioFormat == null) {
             extractor.release()
             if (isSessionActive(sessionId)) {
-                emitChunkError("No audio track found in file")
+                val err = JSONObject.quote("No audio track found in file")
+                postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($err); }")
             }
             return
         }
@@ -1143,7 +1110,8 @@ class AudioChunkExtractor(
                     chunkPermits?.release()
                 }
                 if (isLast && chunkIndex == 0 && isSessionActive(sessionId)) {
-                    emitChunkError("Failed to decode audio data")
+                    val err = JSONObject.quote("Failed to decode audio data")
+                    postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($err); }")
                 }
             }
         }
