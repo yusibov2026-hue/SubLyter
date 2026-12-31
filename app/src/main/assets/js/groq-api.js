@@ -320,9 +320,13 @@
   }
 
   async function sendToGroq(blob, filename, model, promptHint, signal, ctx = {}) {
+    const isCompressedAudio = Boolean(
+      (blob && typeof blob.type === 'string' && blob.type && !blob.type.includes('wav')) ||
+      /\.(m4a|mp3|ogg|opus|webm|flac|mp4)$/i.test(String(filename || ''))
+    );
     const peak = typeof ctx.chunkPeak === 'number' ? ctx.chunkPeak : null;
     const peakAlreadyGood = peak !== null && (peak >= 3500 || (peak > 0 && peak < 8));
-    if (!ctx.skipNormalize && !peakAlreadyGood) {
+    if (!isCompressedAudio && !ctx.skipNormalize && !peakAlreadyGood) {
       blob = await normalizeWavBlob(blob);
     }
     const res = await fetchGroqWithRotation(
@@ -344,7 +348,7 @@
       },
       signal,
       5,
-      Object.assign({ timeoutMs: 90000 }, ctx)
+      Object.assign({ timeoutMs: isCompressedAudio ? 180000 : 90000 }, ctx)
     );
 
     if (!res.ok) {

@@ -1085,6 +1085,8 @@ class ExoPlayerManager(
     fun buildChunkStreamResponse(url: String): WebResourceResponse? = audioChunkExtractor.buildChunkStreamResponse(url)
     fun startNativeAudioExtractionMode(startSec: Double, batchMode: Boolean): Boolean =
         audioChunkExtractor.startExtraction("", startSec, batchMode)
+    fun startNativeAudioExtractionCompressed(startSec: Double, batchMode: Boolean, compressAac: Boolean): Boolean =
+        audioChunkExtractor.startExtraction("", startSec, batchMode, compressAac)
 
     fun openInstagramLogin() { activity?.openInstagramLoginDialog() }
     fun performHaptic(kind: String) { activity?.performHaptic(kind) }

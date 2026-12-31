@@ -346,3 +346,50 @@ test('sendToGroq falls back to words/text when segments empty and filters words 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('sendToGroq skips normalizeWavBlob for compressed .m4a audio and raises default timeout', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSetTimeout = globalThis.setTimeout;
+  const seenTimeouts = [];
+  let arrayBufferCalls = 0;
+
+  const baseBlob = new Blob([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70])], { type: 'audio/mp4' });
+  const origArrayBuffer = baseBlob.arrayBuffer.bind(baseBlob);
+  baseBlob.arrayBuffer = async () => {
+    arrayBufferCalls++;
+    return origArrayBuffer();
+  };
+
+  globalThis.setTimeout = (fn, ms, ...args) => {
+    seenTimeouts.push(ms);
+    return originalSetTimeout(fn, ms, ...args);
+  };
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async json() {
+      return {
+        language: 'russian',
+        segments: [{ start: 0.0, end: 1.2, text: 'Привет мир' }],
+        words: [
+          { word: 'Привет', start: 0.0, end: 0.5 },
+          { word: 'мир', start: 0.6, end: 1.2 }
+        ]
+      };
+    }
+  });
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const res = await sendToGroq(baseBlob, 'chunk_s1_0.m4a', 'whisper-large-v3-turbo', '', null, {
+      keyPool: pool
+    });
+    assert.equal(arrayBufferCalls, 0, 'normalizeWavBlob must be skipped for compressed .m4a audio');
+    assert.ok(seenTimeouts.some((ms) => ms >= 180000), `expected >= 180000ms timeout for .m4a, got ${seenTimeouts}`);
+    assert.equal(res.language, 'russian');
+    assert.equal(res.segments.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});

@@ -10,7 +10,7 @@
   const storageMod = root.storage;
   const localWhisperMod = root.tinyasr || root.localWhisper;
 
-  const PARALLEL_CHUNK_CONCURRENCY = 10;
+  const PARALLEL_CHUNK_CONCURRENCY = 4;
   const BATCH_1024_CONCURRENCY = 4;
 
   function extractMonoChannelData(audioBuffer) {
@@ -82,47 +82,31 @@
     const completedChunkMap = new Map();
     const liveChunkCuesMap = new Map();
     const liveOriginalChunkMap = new Map();
-    const liveCues = [];
-    const liveOriginalCues = [];
     const streamTranslationPromises = [];
-    let nextChunkToStream = 0;
-    let nextLiveChunk = 0;
-    let nextLiveOrigChunk = 0;
     let highestChunkIdx = -1;
+    let highestTranslatedIdx = -1;
     let streamContextLines = [];
     let livePlayerStarted = false;
-    let lastLivePublishedCount = 0;
+    let lastLiveSig = '';
+    let lastLiveOrigSig = '';
 
     function flushLiveOriginalCues(drainAll = false) {
+      void drainAll;
       if (isBatchMode || signal.aborted || typeof onLiveOriginalCues !== 'function') return;
-      let changed = false;
-      while (liveOriginalChunkMap.has(nextLiveOrigChunk)) {
-        const arr = liveOriginalChunkMap.get(nextLiveOrigChunk);
-        liveOriginalChunkMap.delete(nextLiveOrigChunk);
-        nextLiveOrigChunk++;
-        if (arr && arr.length) {
-          liveOriginalCues.push(...arr);
-          changed = true;
-        }
+      if (liveOriginalChunkMap.size === 0) return;
+      const sortedKeys = Array.from(liveOriginalChunkMap.keys()).sort((a, b) => a - b);
+      const assembled = [];
+      for (const k of sortedKeys) {
+        const arr = liveOriginalChunkMap.get(k);
+        if (arr && arr.length) assembled.push(...arr);
       }
-      if (drainAll && liveOriginalChunkMap.size > 0) {
-        const remKeys = Array.from(liveOriginalChunkMap.keys()).sort((a, b) => a - b);
-        for (const k of remKeys) {
-          const arr = liveOriginalChunkMap.get(k);
-          liveOriginalChunkMap.delete(k);
-          if (arr && arr.length) {
-            liveOriginalCues.push(...arr);
-            changed = true;
-          }
-        }
-        nextLiveOrigChunk = Math.max(nextLiveOrigChunk, highestChunkIdx + 1);
-      }
-      if (changed) {
-        const normalizedOrig = typeof subtitlesMod.normalizeCueSequence === 'function'
-          ? subtitlesMod.normalizeCueSequence(subtitlesMod.cloneCues(liveOriginalCues))
-          : liveOriginalCues.slice();
-        onLiveOriginalCues(normalizedOrig);
-      }
+      const sig = `${assembled.length}:${sortedKeys.join(',')}`;
+      if (sig === lastLiveOrigSig || assembled.length === 0) return;
+      lastLiveOrigSig = sig;
+      const normalizedOrig = typeof subtitlesMod.normalizeCueSequence === 'function'
+        ? subtitlesMod.normalizeCueSequence(subtitlesMod.cloneCues(assembled))
+        : assembled.slice();
+      onLiveOriginalCues(normalizedOrig);
     }
 
     function sliceChunkToCues(chunkItem) {
@@ -172,28 +156,22 @@
     }
 
     function flushLiveCues(drainAll = false) {
+      void drainAll;
       if (isBatchMode || signal.aborted) return;
       if (targetLang && !streamingTranslate) return;
-      while (liveChunkCuesMap.has(nextLiveChunk)) {
-        const arr = liveChunkCuesMap.get(nextLiveChunk);
-        liveChunkCuesMap.delete(nextLiveChunk);
-        nextLiveChunk++;
-        if (arr && arr.length) liveCues.push(...arr);
+      if (liveChunkCuesMap.size === 0) return;
+      const sortedKeys = Array.from(liveChunkCuesMap.keys()).sort((a, b) => a - b);
+      const assembled = [];
+      for (const k of sortedKeys) {
+        const arr = liveChunkCuesMap.get(k);
+        if (arr && arr.length) assembled.push(...arr);
       }
-      if (drainAll && liveChunkCuesMap.size > 0) {
-        const remKeys = Array.from(liveChunkCuesMap.keys()).sort((a, b) => a - b);
-        for (const k of remKeys) {
-          const arr = liveChunkCuesMap.get(k);
-          liveChunkCuesMap.delete(k);
-          if (arr && arr.length) liveCues.push(...arr);
-        }
-        nextLiveChunk = Math.max(nextLiveChunk, highestChunkIdx + 1);
-      }
-      if (liveCues.length === lastLivePublishedCount) return;
-      lastLivePublishedCount = liveCues.length;
+      const sig = `${assembled.length}:${sortedKeys.join(',')}`;
+      if (sig === lastLiveSig || assembled.length === 0) return;
+      lastLiveSig = sig;
       const published = typeof subtitlesMod.normalizeCueSequence === 'function'
-        ? subtitlesMod.normalizeCueSequence(subtitlesMod.cloneCues(liveCues))
-        : liveCues.slice();
+        ? subtitlesMod.normalizeCueSequence(subtitlesMod.cloneCues(assembled))
+        : assembled.slice();
       setCues(published);
       const isFirstStart = !livePlayerStarted;
       livePlayerStarted = true;
@@ -208,7 +186,10 @@
       }
       if (chunkCues.length > 0) {
         const prevCtx = streamContextLines.slice(-2);
-        streamContextLines = chunkCues.map((c) => c.text);
+        if (cIdx >= highestTranslatedIdx) {
+          highestTranslatedIdx = cIdx;
+          streamContextLines = chunkCues.map((c) => c.text);
+        }
         const p = groqMod.translateCuesDirect(chunkCues, prevCtx, targetLang, signal, groqCtx).then((failedCount) => {
           if (signal.aborted) return failedCount;
           if (!isBatchMode) {
@@ -239,11 +220,10 @@
 
     function checkAndTriggerStreamTranslations() {
       if (!streamingTranslate) return;
-      while (completedChunkMap.has(nextChunkToStream)) {
-        const cIdx = nextChunkToStream;
+      const pendingKeys = Array.from(completedChunkMap.keys()).sort((a, b) => a - b);
+      for (const cIdx of pendingKeys) {
         const chunkItem = completedChunkMap.get(cIdx);
         completedChunkMap.delete(cIdx);
-        nextChunkToStream++;
         translateChunkCues(cIdx, chunkItem);
       }
     }
@@ -251,9 +231,10 @@
     function handleCompletedChunk(chunkIdx, chunkItem) {
       if (chunkIdx > highestChunkIdx) highestChunkIdx = chunkIdx;
       if (isBatchMode && !streamingTranslate) return;
-      completedChunkMap.set(chunkIdx, chunkItem);
-      checkAndTriggerStreamTranslations();
-      if (!isBatchMode && !streamingTranslate) {
+      if (streamingTranslate) {
+        completedChunkMap.set(chunkIdx, chunkItem);
+        checkAndTriggerStreamTranslations();
+      } else if (!isBatchMode) {
         liveChunkCuesMap.set(chunkIdx, sliceChunkToCues(chunkItem));
         flushLiveCues();
       }
@@ -261,15 +242,6 @@
 
     async function awaitPendingTranslations(statusEl) {
       checkAndTriggerStreamTranslations();
-      if (streamingTranslate && completedChunkMap.size > 0) {
-        const skippedKeys = Array.from(completedChunkMap.keys()).sort((a, b) => a - b);
-        for (const cIdx of skippedKeys) {
-          const chunkItem = completedChunkMap.get(cIdx);
-          completedChunkMap.delete(cIdx);
-          translateChunkCues(cIdx, chunkItem);
-        }
-        nextChunkToStream = Math.max(nextChunkToStream, highestChunkIdx + 1);
-      }
       if (streamingTranslate && streamTranslationPromises.length > 0) {
         const msg = typeof t === 'function' ? t('status.streamTranslating') : '⚡ Streaming translation of final chunks...';
         if (typeof setStatus === 'function') setStatus(msg);
@@ -357,6 +329,11 @@
       const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
       return Math.min(10, Math.max(BATCH_1024_CONCURRENCY, keyCount * 3));
+    };
+    const getProgressiveConcurrency = () => {
+      const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
+      const keyCount = Math.max(1, getApiKeys().length, dgLen);
+      return Math.min(8, Math.max(3, keyCount * 3));
     };
     const getTranslateConcurrency = () => Math.min(10, Math.max(3, Math.max(1, getApiKeys().length) * 3));
 
@@ -833,9 +810,16 @@
               (typeof bridge.readChunkBase64 === 'function' || typeof fetch === 'function') &&
               bridge.hasNativeVideo()
             );
-            // В точном режиме 1.0.24 (All at once) для локальных файлов сначала идёт WebAudio 12 кГц (или прямой upload),
-            // а нативный MediaExtractor подключается при внешних URI/потоках, в Progressive, для TinyASR или при откате кодека.
-            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode);
+            const useNativeAacForGroq = Boolean(
+              !isLocalModel &&
+              !isDeepgramModel &&
+              !file.isStream &&
+              canUseNativeExtractor &&
+              typeof bridge.startNativeAudioExtractionCompressed === 'function'
+            );
+            // В точном режиме 1.0.24 (All at once) для локальных файлов при наличии нативного AAC-сжатия
+            // отправляем крупные 60-минутные .m4a (<= 22-24 МБ), иначе WebAudio 12 кГц.
+            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode || useNativeAacForGroq);
             const dgCtx = {
               keyPool: dgKeyPool,
               apiKey: deepgramKey,
@@ -959,11 +943,13 @@
               }
 
               const nativeBatchFlag = !isLocalModel && isBatchMode;
-              const startedOk = (typeof bridge.startNativeAudioExtractionMode === 'function')
-                ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
-                : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
-                  ? bridge.startNativeAudioExtractionFrom(startFromSec)
-                  : bridge.startNativeAudioExtraction());
+              const startedOk = (typeof bridge.startNativeAudioExtractionCompressed === 'function')
+                ? bridge.startNativeAudioExtractionCompressed(startFromSec, nativeBatchFlag, useNativeAacForGroq)
+                : ((typeof bridge.startNativeAudioExtractionMode === 'function')
+                  ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
+                  : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
+                    ? bridge.startNativeAudioExtractionFrom(startFromSec)
+                    : bridge.startNativeAudioExtraction()));
               if (!startedOk) {
                 throw new Error('Failed to start native audio extractor');
               }
@@ -996,8 +982,23 @@
                       session: tinyasrSession
                     });
                   } else {
+                    const isM4aChunk = Boolean(
+                      chunkObj && (
+                        chunkObj.mime === 'audio/mp4' ||
+                        /\.m4a$/i.test(String(chunkObj.fileName || chunkObj.path || ''))
+                      )
+                    );
+                    const chunkDurSec = Math.max(
+                      0,
+                      (Number(chunkObj && (chunkObj.endSec ?? chunkObj.chunkEnd)) || 0) -
+                      (Number(chunkObj && (chunkObj.startSec ?? chunkObj.pos)) || 0)
+                    );
+                    const allowTinySyncForChunk = Boolean(
+                      useTinyAsrWordSync && (!isM4aChunk || chunkDurSec <= 420)
+                    );
                     const canNativeTinySync = Boolean(
-                      useTinyAsrWordSync &&
+                      allowTinySyncForChunk &&
+                      !isM4aChunk &&
                       !isLocalModel &&
                       !isDeepgramModel &&
                       chunkObj &&
@@ -1029,15 +1030,16 @@
                       );
                     } else {
                       const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
+                      const groqFileName = chunkObj.fileName || `chunk_${chunkObj.index}.${isM4aChunk ? 'm4a' : 'wav'}`;
                       const groqPromise = groqMod.sendToGroq(
                         wavBlob,
-                        chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
+                        groqFileName,
                         model,
                         customPrompt,
                         signal,
                         chunkPeak !== undefined ? Object.assign({}, groqCtx, { chunkPeak }) : groqCtx
                       );
-                      if (useTinyAsrWordSync) {
+                      if (allowTinySyncForChunk) {
                         const syncGlossary = buildTinyAsrGlossary();
                         let skippedByTimeout = false;
                         const tinyPromise = enqueueTinyAsrSync(async () => {
@@ -1134,7 +1136,9 @@
               try {
                 const workerCount = isLocalModel
                   ? 1
-                  : (isBatchMode ? getBatchConcurrency() : Math.min(PARALLEL_CHUNK_CONCURRENCY, 10));
+                  : (useNativeAacForGroq
+                    ? Math.min(3, Math.max(1, getApiKeys().length))
+                    : (isBatchMode ? getBatchConcurrency() : getProgressiveConcurrency()));
                 const staggerMs = (isBatchMode || isLocalModel) ? 0 : 25;
                 const workers = Array.from({ length: workerCount }, async (_, workerSlot) => {
                   if (staggerMs > 0 && workerSlot > 0) await groqMod.abortableDelay(workerSlot * staggerMs, signal);
@@ -1272,7 +1276,7 @@
 
                 totalChunks = chunkTasks.length;
                 let completedChunks = 0;
-                const webConcurrency = isBatchMode ? getBatchConcurrency() : PARALLEL_CHUNK_CONCURRENCY;
+                const webConcurrency = isBatchMode ? getBatchConcurrency() : getProgressiveConcurrency();
                 setStatus(
                   t('status.parallelUpload', {
                     streams: Math.min(webConcurrency, Math.max(1, totalChunks)),

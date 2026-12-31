@@ -63,6 +63,9 @@
 
   async function loadChunkBlob(bridge, chunkObj, opts) {
     const keepFile = Boolean(opts && opts.keepFile);
+    const mime = (chunkObj && chunkObj.mime)
+      ? String(chunkObj.mime)
+      : (/\.m4a$/i.test(String((chunkObj && (chunkObj.fileName || chunkObj.path)) || '')) ? 'audio/mp4' : 'audio/wav');
     const streamUrl = `https://sublater-chunks.local/chunk?path=${encodeURIComponent(chunkObj.path)}`;
     try {
       const resp = await fetch(streamUrl);
@@ -72,7 +75,7 @@
           if (!keepFile && bridge && typeof bridge.deleteChunkFile === 'function') {
             try { bridge.deleteChunkFile(chunkObj.path); } catch (e) { diag.logWarn('bridge.deleteChunk', e); }
           }
-          return blob;
+          return blob.type ? blob : new Blob([blob], { type: mime });
         }
       }
     } catch (e) {
@@ -84,7 +87,7 @@
     if (!keepFile && typeof bridge.deleteChunkFile === 'function') {
       try { bridge.deleteChunkFile(chunkObj.path); } catch (e) { diag.logWarn('bridge.deleteChunk', e); }
     }
-    return b64ToBlob(b64, 'audio/wav');
+    return b64ToBlob(b64, mime);
   }
 
   function deactivateNativeExoFallback(videoEl) {

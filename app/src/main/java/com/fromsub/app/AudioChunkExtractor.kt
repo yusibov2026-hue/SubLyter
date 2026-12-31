@@ -116,7 +116,12 @@ class AudioChunkExtractor(
         sem?.release(64)
     }
 
-    fun startExtraction(uriString: String, startSec: Double = 0.0, batchMode: Boolean = false): Boolean {
+    fun startExtraction(
+        uriString: String,
+        startSec: Double = 0.0,
+        batchMode: Boolean = false,
+        compressAac: Boolean = false
+    ): Boolean {
         val targetUri = if (uriString.isNotBlank() && !uriString.startsWith("blob:")) {
             Uri.parse(uriString)
         } else {
@@ -126,7 +131,7 @@ class AudioChunkExtractor(
         val sessionId = activeSessionId.incrementAndGet()
         cancelRequested.set(false)
         stopActiveWorkersOnly()
-        chunkPermits = Semaphore(if (batchMode) 10 else 14)
+        chunkPermits = Semaphore(if (compressAac) 4 else if (batchMode) 10 else 14)
         extractionRunning = true
 
         // Механизм 1.0.24 ("All at once"): 12 кГц моно, нарезка по 5 минут (300 с) с перекрытием 6 с
@@ -148,13 +153,21 @@ class AudioChunkExtractor(
         Thread({
             try {
                 if (!isSessionActive(sessionId)) return@Thread
-                extractParallelOrSequentialWavChunksAsync(
-                    sessionId = sessionId,
-                    uri = targetUri,
-                    startSec = startSec,
-                    targetSampleRate = targetSampleRate,
-                    batchMode = batchMode
-                )
+                if (compressAac) {
+                    extractCompressedAacChunksAsync(
+                        sessionId = sessionId,
+                        uri = targetUri,
+                        startSec = startSec
+                    )
+                } else {
+                    extractParallelOrSequentialWavChunksAsync(
+                        sessionId = sessionId,
+                        uri = targetUri,
+                        startSec = startSec,
+                        targetSampleRate = targetSampleRate,
+                        batchMode = batchMode
+                    )
+                }
             } catch (e: Exception) {
                 if (isSessionActive(sessionId)) {
                     val errorMsg = JSONObject.quote(e.message ?: "Audio extraction error")
@@ -232,15 +245,18 @@ class AudioChunkExtractor(
             val file = ChunkCachePaths.resolveSafeChunkFile(context, encodedPath) ?: return null
             if (!file.exists() || !file.canRead()) return null
 
+            val isM4a = file.name.endsWith(".m4a", ignoreCase = true)
+            val mimeType = if (isM4a) "audio/mp4" else "audio/wav"
+
             val headers = HashMap<String, String>()
             headers["Access-Control-Allow-Origin"] = "*"
             headers["Cross-Origin-Resource-Policy"] = "cross-origin"
             headers["Cache-Control"] = "no-store"
-            headers["Content-Type"] = "audio/wav"
+            headers["Content-Type"] = mimeType
             headers["Content-Length"] = file.length().toString()
 
             WebResourceResponse(
-                "audio/wav",
+                mimeType,
                 null,
                 200,
                 "OK",
@@ -562,6 +578,705 @@ class AudioChunkExtractor(
         } catch (_: Exception) {
             0.0
         } finally {
+            try { extractor.release() } catch (_: Exception) {}
+        }
+    }
+
+    private fun extractCompressedAacChunksAsync(
+        sessionId: Long,
+        uri: Uri,
+        startSec: Double
+    ) {
+        val chunkDurationSec = 3600
+        val overlapSec = 5
+        val targetSampleRate = 16000
+        val targetBitRate = 32000
+        val maxEncodedBytes = 22L * 1024L * 1024L
+
+        val safeStartSec = if (startSec >= 30.0) startSec else 0.0
+        val totalDurSec = probeAudioDurationSec(uri)
+        val remainingSec = (totalDurSec - safeStartSec).coerceAtLeast(0.0)
+
+        if (totalDurSec <= 0.0 || remainingSec <= 3630.0) {
+            var emitted = 0
+            try {
+                emitted = extractCompressedAacLinearAsync(
+                    sessionId = sessionId,
+                    uri = uri,
+                    requestedStartSec = startSec,
+                    preferredSampleRate = targetSampleRate,
+                    bitRate = targetBitRate,
+                    chunkDurationSec = chunkDurationSec,
+                    overlapSec = overlapSec,
+                    maxEncodedBytes = maxEncodedBytes
+                )
+            } catch (_: Throwable) {
+                emitted = 0
+            }
+            if (!isSessionActive(sessionId)) return
+            if (emitted > 0) {
+                postJs("if (window.__onNativeChunkDone) { window.__onNativeChunkDone($emitted); }")
+            } else {
+                extractParallelOrSequentialWavChunksAsync(sessionId, uri, startSec, 12000, batchMode = true)
+            }
+            return
+        }
+
+        val windows = mutableListOf<Triple<Int, Double, Double>>()
+        var curStart = safeStartSec
+        var wIdx = 0
+        while (curStart < totalDurSec - 0.25) {
+            val nominalEnd = (curStart + chunkDurationSec).coerceAtMost(totalDurSec)
+            windows.add(Triple(wIdx, curStart, nominalEnd))
+            curStart = nominalEnd
+            wIdx++
+        }
+
+        val chunkDir = ChunkCachePaths.chunkDir(context)
+        if (!chunkDir.exists()) chunkDir.mkdirs()
+        chunkDir.listFiles()?.forEach {
+            if (!it.name.startsWith("chunk_s${sessionId}_")) it.delete()
+        }
+
+        val threadCount = windows.size.coerceIn(1, 2)
+        val executor = Executors.newFixedThreadPool(threadCount)
+        activeExecutor = executor
+        val emittedCount = AtomicInteger(0)
+        val fatalError = AtomicReference<String?>(null)
+
+        try {
+            windows.forEachIndexed { idx, (winIdx, winNomStart, winNomEnd) ->
+                val isLastWin = idx == windows.lastIndex
+                executor.execute {
+                    if (!isSessionActive(sessionId)) return@execute
+                    try {
+                        val chunkJson = decodeSingleWindowToM4a(
+                            sessionId = sessionId,
+                            uri = uri,
+                            chunkDir = chunkDir,
+                            winIndex = winIdx,
+                            winNomStartSec = winNomStart,
+                            winNomEndSec = winNomEnd,
+                            isLastWindow = isLastWin,
+                            baseStartFloorSec = safeStartSec,
+                            preferredSampleRate = targetSampleRate,
+                            bitRate = targetBitRate,
+                            overlapSec = overlapSec
+                        )
+                        if (chunkJson != null && isSessionActive(sessionId)) {
+                            emittedCount.incrementAndGet()
+                            val jsonStr = chunkJson.toString()
+                            postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($jsonStr, false); }")
+                        } else if (!isLastWin && isSessionActive(sessionId)) {
+                            fatalError.compareAndSet(null, "Missing compressed audio window #$winIdx")
+                        }
+                    } catch (t: Throwable) {
+                        fatalError.compareAndSet(null, t.message ?: "AAC audio compression failed")
+                    }
+                }
+            }
+            executor.shutdown()
+            while (!executor.awaitTermination(500, TimeUnit.MILLISECONDS)) {
+                if (!isSessionActive(sessionId)) {
+                    executor.shutdownNow()
+                    break
+                }
+            }
+        } finally {
+            if (!executor.isTerminated) executor.shutdownNow()
+            if (activeExecutor === executor) activeExecutor = null
+        }
+
+        if (!isSessionActive(sessionId)) return
+
+        val totalEmitted = emittedCount.get()
+        if (fatalError.get() != null || totalEmitted == 0) {
+            if (totalEmitted == 0) {
+                extractParallelOrSequentialWavChunksAsync(sessionId, uri, startSec, 12000, batchMode = true)
+                return
+            }
+            val err = JSONObject.quote(fatalError.get() ?: "AAC audio compression incomplete")
+            postJs("if (window.__onNativeChunkError) { window.__onNativeChunkError($err); }")
+            return
+        }
+        postJs("if (window.__onNativeChunkDone) { window.__onNativeChunkDone($totalEmitted); }")
+    }
+
+    private fun decodeSingleWindowToM4a(
+        sessionId: Long,
+        uri: Uri,
+        chunkDir: File,
+        winIndex: Int,
+        winNomStartSec: Double,
+        winNomEndSec: Double,
+        isLastWindow: Boolean,
+        baseStartFloorSec: Double,
+        preferredSampleRate: Int,
+        bitRate: Int,
+        overlapSec: Int
+    ): JSONObject? {
+        val extractor = MediaExtractor()
+        var codec: MediaCodec? = null
+        var encoder: AacM4aChunkEncoder? = null
+        val outFile = File(chunkDir, "chunk_s${sessionId}_${winIndex}.m4a")
+        val selectedAudioIdx = selectedAudioIndexProvider()
+        var permitAcquired = false
+
+        try {
+            setExtractorDataSource(extractor, uri)
+            val audioCandidates = mutableListOf<Triple<Int, MediaFormat, String>>()
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("audio/")) {
+                    audioCandidates.add(Triple(i, format, mime))
+                }
+            }
+            if (audioCandidates.isEmpty()) return null
+
+            val chosen = audioCandidates.getOrElse(selectedAudioIdx.coerceIn(0, audioCandidates.lastIndex)) {
+                audioCandidates.first()
+            }
+            val audioTrackIndex = chosen.first
+            val audioFormat = chosen.second
+            val mimeType = chosen.third
+
+            extractor.selectTrack(audioTrackIndex)
+            val skipUntilSec = if (winIndex == 0) winNomStartSec else (winNomStartSec - overlapSec).coerceAtLeast(baseStartFloorSec)
+            if (skipUntilSec > 0.0) {
+                extractor.seekTo((skipUntilSec * 1_000_000.0).toLong(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val landedUs = extractor.sampleTime
+                if (landedUs < 0L || (landedUs.toDouble() / 1_000_000.0) > winNomStartSec) {
+                    extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    val targetUs = ((skipUntilSec - 0.5).coerceAtLeast(0.0) * 1_000_000.0).toLong()
+                    while (isSessionActive(sessionId)) {
+                        val sUs = extractor.sampleTime
+                        if (sUs < 0L || sUs >= targetUs) break
+                        if (!extractor.advance()) break
+                    }
+                }
+            }
+            val firstSampleUs = extractor.sampleTime
+            if (firstSampleUs < 0L && winIndex > 0) return null
+            val seekLandedSec = if (firstSampleUs >= 0L) firstSampleUs.toDouble() / 1_000_000.0 else skipUntilSec
+            val stopAtSec = if (isLastWindow) Double.MAX_VALUE else (winNomEndSec + overlapSec.toDouble() * 0.5 + 0.5)
+            val extractorStopUs = if (isLastWindow) Long.MAX_VALUE else ((stopAtSec + 1.0) * 1_000_000.0).toLong()
+
+            if (!acquireChunkPermit(sessionId)) return null
+            permitAcquired = true
+
+            val localEncoder = AacM4aChunkEncoder.open(outFile, preferredSampleRate, bitRate)
+            encoder = localEncoder
+            val targetSampleRate = localEncoder.sampleRate
+
+            val localCodec = MediaCodec.createDecoderByType(mimeType)
+            codec = localCodec
+            localCodec.configure(audioFormat, null, null, 0)
+            localCodec.start()
+
+            var actualChunkStartSec = seekLandedSec
+            var chunkPeak = 0
+            var writtenSamples = 0L
+            var droppedPreSamples = 0L
+            var reachedWindowEnd = false
+            var currentBufStartSec = -1.0
+            var currentBufOutIdx = 0
+            var lastValidPtsSec = -1.0
+
+            fun pushWindowSample(sample: Short) {
+                if (reachedWindowEnd) return
+                val clockSec = seekLandedSec + (droppedPreSamples + writtenSamples).toDouble() / targetSampleRate.toDouble()
+                val sampleTimeSec = if (currentBufStartSec >= 0.0) {
+                    val ptsSample = currentBufStartSec + currentBufOutIdx.toDouble() / targetSampleRate.toDouble()
+                    lastValidPtsSec = ptsSample
+                    ptsSample
+                } else {
+                    clockSec
+                }
+                currentBufOutIdx++
+                if (winIndex > 0 && sampleTimeSec < skipUntilSec) {
+                    droppedPreSamples++
+                    return
+                }
+                if (writtenSamples == 0L) {
+                    actualChunkStartSec = sampleTimeSec
+                }
+                if (!isLastWindow && sampleTimeSec > stopAtSec) {
+                    reachedWindowEnd = true
+                    return
+                }
+                val absVal = if (sample < 0) -sample.toInt() else sample.toInt()
+                if (absVal > chunkPeak) chunkPeak = absVal
+                localEncoder.pushSample(sample)
+                writtenSamples++
+            }
+
+            var srcSampleRate = if (audioFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                audioFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+            } else 44100
+            var srcChannels = if (audioFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                audioFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+            } else 2
+            var channelWeights = FloatArray(srcChannels) { ch -> WavChunkWriter.channelWeight(ch, srcChannels) }
+            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
+            var resamplePos = 0.0
+            var resampleStep = srcSampleRate.toDouble() / targetSampleRate.toDouble()
+
+            val bufferInfo = MediaCodec.BufferInfo()
+            var inputDone = false
+            var outputDone = false
+
+            while (!outputDone && !reachedWindowEnd && isSessionActive(sessionId)) {
+                if (!inputDone) {
+                    val inIndex = localCodec.dequeueInputBuffer(2000L)
+                    if (inIndex >= 0) {
+                        val inBuf = localCodec.getInputBuffer(inIndex)
+                        if (inBuf != null) {
+                            val sampleSize = extractor.readSampleData(inBuf, 0)
+                            val sampleTimeUs = extractor.sampleTime
+                            if (sampleSize < 0 || (!isLastWindow && sampleTimeUs >= 0L && sampleTimeUs > extractorStopUs)) {
+                                localCodec.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                localCodec.queueInputBuffer(inIndex, 0, sampleSize, sampleTimeUs, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                }
+
+                var outIndex = localCodec.dequeueOutputBuffer(bufferInfo, 2000L)
+                while (outIndex >= 0 || outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val newFmt = localCodec.outputFormat
+                        if (newFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            srcSampleRate = newFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+                        }
+                        if (newFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            val nextCh = newFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                            if (nextCh != srcChannels) {
+                                srcChannels = nextCh
+                                channelWeights = FloatArray(srcChannels) { ch -> WavChunkWriter.channelWeight(ch, srcChannels) }
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && newFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                            pcmEncoding = newFmt.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                        }
+                        resampleStep = srcSampleRate.toDouble() / targetSampleRate.toDouble()
+                    } else if (outIndex >= 0) {
+                        val outBuf = localCodec.getOutputBuffer(outIndex)
+                        if (outBuf != null && bufferInfo.size > 0 && !reachedWindowEnd) {
+                            val clockSec = seekLandedSec + (droppedPreSamples + writtenSamples).toDouble() / targetSampleRate.toDouble()
+                            currentBufStartSec = sanitizeCodecPtsSec(
+                                ptsUs = bufferInfo.presentationTimeUs,
+                                clockSec = clockSec,
+                                lastValidPtsSec = lastValidPtsSec,
+                                rejectZeroAfterSeek = winIndex > 0,
+                                minFloorSec = skipUntilSec
+                            )
+                            currentBufOutIdx = 0
+                            outBuf.position(bufferInfo.offset)
+                            outBuf.limit(bufferInfo.offset + bufferInfo.size)
+                            outBuf.order(ByteOrder.LITTLE_ENDIAN)
+                            resamplePos = consumeDecodedPcm(
+                                outBuf = outBuf,
+                                pcmEncoding = pcmEncoding,
+                                srcChannels = srcChannels,
+                                channelWeights = channelWeights,
+                                resamplePos = resamplePos,
+                                resampleStep = resampleStep,
+                                stopCheck = { reachedWindowEnd || !isSessionActive(sessionId) },
+                                onSample = ::pushWindowSample
+                            )
+                        }
+                        localCodec.releaseOutputBuffer(outIndex, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outputDone = true
+                            break
+                        }
+                    }
+                    if (reachedWindowEnd || !isSessionActive(sessionId)) break
+                    outIndex = localCodec.dequeueOutputBuffer(bufferInfo, 0L)
+                }
+            }
+
+            if (!isSessionActive(sessionId) || writtenSamples <= 0L) {
+                localEncoder.abort()
+                encoder = null
+                return null
+            }
+
+            val fileSize = localEncoder.finish()
+            encoder = null
+            if (fileSize <= 0L) return null
+
+            if (winIndex > 0 && actualChunkStartSec < skipUntilSec - 1.0) {
+                actualChunkStartSec = skipUntilSec
+            }
+            val durationSec = writtenSamples.toDouble() / targetSampleRate.toDouble()
+            val endSec = actualChunkStartSec + durationSec
+            val cutoffSec = if (winIndex == 0) actualChunkStartSec else winNomStartSec
+            val nextCutoffSec = if (isLastWindow) (endSec + 100.0) else winNomEndSec
+
+            permitAcquired = false
+            return JSONObject().apply {
+                put("index", winIndex)
+                put("path", outFile.absolutePath)
+                put("fileUrl", "file://${outFile.absolutePath}")
+                put("fileName", outFile.name)
+                put("mime", "audio/mp4")
+                put("pos", actualChunkStartSec)
+                put("startSec", actualChunkStartSec)
+                put("chunkEnd", endSec)
+                put("endSec", endSec)
+                put("cutoff", cutoffSec)
+                put("cutoffSec", cutoffSec)
+                put("nextCutoff", nextCutoffSec)
+                put("nextCutoffSec", nextCutoffSec)
+                put("peak", chunkPeak)
+                put("isLast", false)
+            }
+        } catch (e: Throwable) {
+            try { encoder?.abort() } catch (_: Throwable) {}
+            encoder = null
+            try { outFile.delete() } catch (_: Exception) {}
+            throw e
+        } finally {
+            try { encoder?.abort() } catch (_: Throwable) {}
+            if (permitAcquired) {
+                chunkPermits?.release()
+            }
+            try { codec?.stop() } catch (_: Exception) {}
+            try { codec?.release() } catch (_: Exception) {}
+            try { extractor.release() } catch (_: Exception) {}
+        }
+    }
+
+    private fun extractCompressedAacLinearAsync(
+        sessionId: Long,
+        uri: Uri,
+        requestedStartSec: Double,
+        preferredSampleRate: Int,
+        bitRate: Int,
+        chunkDurationSec: Int,
+        overlapSec: Int,
+        maxEncodedBytes: Long
+    ): Int {
+        val chunkDir = ChunkCachePaths.chunkDir(context)
+        if (!chunkDir.exists()) chunkDir.mkdirs()
+        chunkDir.listFiles()?.forEach {
+            if (!it.name.startsWith("chunk_s${sessionId}_")) it.delete()
+        }
+
+        val extractor = MediaExtractor()
+        var codec: MediaCodec? = null
+        var currentEncoder: AacM4aChunkEncoder? = null
+        var currentPermitHeld = false
+        var emittedCount = 0
+
+        try {
+            setExtractorDataSource(extractor, uri)
+            val audioCandidates = mutableListOf<Triple<Int, MediaFormat, String>>()
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("audio/")) {
+                    audioCandidates.add(Triple(i, format, mime))
+                }
+            }
+            if (audioCandidates.isEmpty()) {
+                return 0
+            }
+            val selectedAudioIdx = selectedAudioIndexProvider()
+            val chosen = audioCandidates.getOrElse(selectedAudioIdx.coerceIn(0, audioCandidates.lastIndex)) {
+                audioCandidates.first()
+            }
+            val audioTrackIndex = chosen.first
+            val audioFormat = chosen.second
+            val mimeType = chosen.third
+
+            extractor.selectTrack(audioTrackIndex)
+            val safeStartSec = if (requestedStartSec >= 30.0) requestedStartSec else 0.0
+            var baseStartSec = 0.0
+            if (safeStartSec > 0.0) {
+                extractor.seekTo((safeStartSec * 1_000_000.0).toLong(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val firstSampleUs = extractor.sampleTime
+                baseStartSec = if (firstSampleUs >= 0L) firstSampleUs.toDouble() / 1_000_000.0 else safeStartSec
+            }
+
+            if (!acquireChunkPermit(sessionId)) return 0
+            currentPermitHeld = true
+
+            var chunkIndex = 0
+            var currentFile = File(chunkDir, "chunk_s${sessionId}_0.m4a")
+            var localEncoder = AacM4aChunkEncoder.open(currentFile, preferredSampleRate, bitRate)
+            currentEncoder = localEncoder
+            val targetSampleRate = localEncoder.sampleRate
+
+            val maxChunkSamples = chunkDurationSec.toLong() * targetSampleRate.toLong()
+            val overlapBytesCount = overlapSec * targetSampleRate * 2
+            val overlapRing = ByteArray(overlapBytesCount)
+            var overlapFilled = 0
+            var overlapWritePos = 0
+
+            var currentChunkSamples = 0L
+            var currentChunkStartSample = 0L
+            var totalWrittenMonoSamples = 0L
+            var currentChunkStartSec = baseStartSec
+            var currentChunkPtsAnchored = false
+            var lastEmittedSamplePtsSec = baseStartSec
+            var lastValidLinearPtsSec = -1.0
+            var currentBufStartSec = -1.0
+            var currentBufOutIdx = 0
+            var chunkPeak = 0
+
+            fun maxPeakInOverlapRing(): Int {
+                if (overlapFilled <= 0) return 0
+                var peak = 0
+                val start = if (overlapFilled < overlapBytesCount) 0 else overlapWritePos
+                var i = 0
+                while (i + 1 < overlapFilled) {
+                    val lo = overlapRing[(start + i) % overlapBytesCount].toInt() and 0xFF
+                    val hi = overlapRing[(start + i + 1) % overlapBytesCount].toInt()
+                    val sample = ((hi shl 8) or lo).toShort()
+                    val absVal = if (sample < 0) -sample.toInt() else sample.toInt()
+                    if (absVal > peak) peak = absVal
+                    i += 2
+                }
+                return peak
+            }
+
+            fun finalizeChunk(isLast: Boolean) {
+                val enc = currentEncoder
+                currentEncoder = null
+                val fileSize = if (enc != null && currentChunkSamples > 0L && isSessionActive(sessionId)) {
+                    enc.finish()
+                } else {
+                    enc?.abort()
+                    0L
+                }
+                if (fileSize > 0L && isSessionActive(sessionId)) {
+                    val startSec = if (currentChunkPtsAnchored) {
+                        currentChunkStartSec
+                    } else {
+                        baseStartSec + currentChunkStartSample.toDouble() / targetSampleRate.toDouble()
+                    }
+                    val durationSec = currentChunkSamples.toDouble() / targetSampleRate.toDouble()
+                    val endSec = startSec + durationSec
+                    val cutoffSec = if (chunkIndex == 0) baseStartSec else (startSec + overlapSec / 2.0)
+                    val nextCutoffSec = if (isLast) (endSec + 100.0) else (endSec - overlapSec / 2.0)
+
+                    val chunkObj = JSONObject().apply {
+                        put("index", chunkIndex)
+                        put("path", currentFile.absolutePath)
+                        put("fileUrl", "file://${currentFile.absolutePath}")
+                        put("fileName", currentFile.name)
+                        put("mime", "audio/mp4")
+                        put("pos", startSec)
+                        put("startSec", startSec)
+                        put("chunkEnd", endSec)
+                        put("endSec", endSec)
+                        put("cutoff", cutoffSec)
+                        put("cutoffSec", cutoffSec)
+                        put("nextCutoff", nextCutoffSec)
+                        put("nextCutoffSec", nextCutoffSec)
+                        put("peak", chunkPeak)
+                        put("isLast", isLast)
+                    }
+                    currentPermitHeld = false
+                    emittedCount++
+                    val jsonStr = chunkObj.toString()
+                    postJs("if (window.__onNativeChunkReady) { window.__onNativeChunkReady($jsonStr, $isLast); }")
+                } else {
+                    try { currentFile.delete() } catch (_: Exception) {}
+                    if (currentPermitHeld) {
+                        currentPermitHeld = false
+                        chunkPermits?.release()
+                    }
+                }
+            }
+
+            fun rotateNextChunk() {
+                finalizeChunk(isLast = false)
+                if (!isSessionActive(sessionId)) return
+                if (!acquireChunkPermit(sessionId)) return
+                currentPermitHeld = true
+                chunkPeak = 0
+                chunkIndex++
+                currentFile = File(chunkDir, "chunk_s${sessionId}_${chunkIndex}.m4a")
+                localEncoder = AacM4aChunkEncoder.open(currentFile, targetSampleRate, bitRate)
+                currentEncoder = localEncoder
+                currentChunkSamples = 0L
+
+                val overlapSamples = (overlapFilled / 2).toLong()
+                currentChunkStartSample = (totalWrittenMonoSamples - overlapSamples).coerceAtLeast(0L)
+                if (currentChunkPtsAnchored) {
+                    currentChunkStartSec = (lastEmittedSamplePtsSec - overlapSamples.toDouble() / targetSampleRate.toDouble()).coerceAtLeast(0.0)
+                }
+                if (overlapFilled > 0) {
+                    if (overlapFilled < overlapBytesCount) {
+                        localEncoder.feedPcmBytes(overlapRing, 0, overlapFilled)
+                    } else {
+                        val tailLen = overlapBytesCount - overlapWritePos
+                        localEncoder.feedPcmBytes(overlapRing, overlapWritePos, tailLen)
+                        if (overlapWritePos > 0) {
+                            localEncoder.feedPcmBytes(overlapRing, 0, overlapWritePos)
+                        }
+                    }
+                    currentChunkSamples += overlapSamples
+                    chunkPeak = maxPeakInOverlapRing()
+                }
+            }
+
+            fun pushMonoSample(sample: Short) {
+                val clockSec = baseStartSec + totalWrittenMonoSamples.toDouble() / targetSampleRate.toDouble()
+                val samplePts = if (currentBufStartSec >= 0.0) {
+                    val pts = currentBufStartSec + currentBufOutIdx.toDouble() / targetSampleRate.toDouble()
+                    lastValidLinearPtsSec = pts
+                    pts
+                } else {
+                    clockSec
+                }
+                currentBufOutIdx++
+                if (currentBufStartSec >= 0.0) {
+                    if (totalWrittenMonoSamples == 0L) {
+                        currentChunkStartSec = samplePts
+                    }
+                    currentChunkPtsAnchored = true
+                }
+                lastEmittedSamplePtsSec = samplePts
+
+                val absVal = if (sample < 0) -sample.toInt() else sample.toInt()
+                if (absVal > chunkPeak) chunkPeak = absVal
+
+                val lo = (sample.toInt() and 0xFF).toByte()
+                val hi = ((sample.toInt() ushr 8) and 0xFF).toByte()
+                currentEncoder?.pushSample(sample)
+                overlapRing[overlapWritePos] = lo
+                overlapRing[(overlapWritePos + 1) % overlapBytesCount] = hi
+                overlapWritePos = (overlapWritePos + 2) % overlapBytesCount
+                if (overlapFilled < overlapBytesCount) overlapFilled += 2
+                currentChunkSamples++
+                totalWrittenMonoSamples++
+
+                val encBytes = currentEncoder?.encodedBytes ?: 0L
+                if (currentChunkSamples >= maxChunkSamples || encBytes >= maxEncodedBytes) {
+                    rotateNextChunk()
+                }
+            }
+
+            val localCodec = MediaCodec.createDecoderByType(mimeType)
+            codec = localCodec
+            localCodec.configure(audioFormat, null, null, 0)
+            localCodec.start()
+
+            var srcSampleRate = if (audioFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                audioFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+            } else 44100
+            var srcChannels = if (audioFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                audioFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+            } else 2
+            var channelWeights = FloatArray(srcChannels) { ch -> WavChunkWriter.channelWeight(ch, srcChannels) }
+            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
+            var resamplePos = 0.0
+            var resampleStep = srcSampleRate.toDouble() / targetSampleRate.toDouble()
+
+            val bufferInfo = MediaCodec.BufferInfo()
+            var inputDone = false
+            var outputDone = false
+
+            while (!outputDone && isSessionActive(sessionId)) {
+                if (!inputDone) {
+                    val inIndex = localCodec.dequeueInputBuffer(2000L)
+                    if (inIndex >= 0) {
+                        val inBuf = localCodec.getInputBuffer(inIndex)
+                        if (inBuf != null) {
+                            val sampleSize = extractor.readSampleData(inBuf, 0)
+                            if (sampleSize < 0) {
+                                localCodec.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                localCodec.queueInputBuffer(inIndex, 0, sampleSize, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                }
+
+                var outIndex = localCodec.dequeueOutputBuffer(bufferInfo, 2000L)
+                while (outIndex >= 0 || outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val newFmt = localCodec.outputFormat
+                        if (newFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            srcSampleRate = newFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+                        }
+                        if (newFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            val nextCh = newFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                            if (nextCh != srcChannels) {
+                                srcChannels = nextCh
+                                channelWeights = FloatArray(srcChannels) { ch -> WavChunkWriter.channelWeight(ch, srcChannels) }
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && newFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                            pcmEncoding = newFmt.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                        }
+                        resampleStep = srcSampleRate.toDouble() / targetSampleRate.toDouble()
+                    } else if (outIndex >= 0) {
+                        val outBuf = localCodec.getOutputBuffer(outIndex)
+                        if (outBuf != null && bufferInfo.size > 0) {
+                            val clockSec = baseStartSec + totalWrittenMonoSamples.toDouble() / targetSampleRate.toDouble()
+                            currentBufStartSec = sanitizeCodecPtsSec(
+                                ptsUs = bufferInfo.presentationTimeUs,
+                                clockSec = clockSec,
+                                lastValidPtsSec = lastValidLinearPtsSec,
+                                rejectZeroAfterSeek = baseStartSec > 1.0,
+                                minFloorSec = baseStartSec
+                            )
+                            currentBufOutIdx = 0
+                            outBuf.position(bufferInfo.offset)
+                            outBuf.limit(bufferInfo.offset + bufferInfo.size)
+                            outBuf.order(ByteOrder.LITTLE_ENDIAN)
+                            resamplePos = consumeDecodedPcm(
+                                outBuf = outBuf,
+                                pcmEncoding = pcmEncoding,
+                                srcChannels = srcChannels,
+                                channelWeights = channelWeights,
+                                resamplePos = resamplePos,
+                                resampleStep = resampleStep,
+                                stopCheck = { !isSessionActive(sessionId) },
+                                onSample = ::pushMonoSample
+                            )
+                        }
+                        localCodec.releaseOutputBuffer(outIndex, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outputDone = true
+                            break
+                        }
+                    }
+                    if (!isSessionActive(sessionId)) break
+                    outIndex = localCodec.dequeueOutputBuffer(bufferInfo, 0L)
+                }
+            }
+
+            if (!isSessionActive(sessionId)) {
+                currentEncoder?.abort()
+                currentEncoder = null
+                if (currentPermitHeld) {
+                    currentPermitHeld = false
+                    chunkPermits?.release()
+                }
+            } else {
+                finalizeChunk(isLast = true)
+            }
+            return emittedCount
+        } finally {
+            try { currentEncoder?.abort() } catch (_: Throwable) {}
+            if (currentPermitHeld) {
+                currentPermitHeld = false
+                chunkPermits?.release()
+            }
+            try { codec?.stop() } catch (_: Exception) {}
+            try { codec?.release() } catch (_: Exception) {}
             try { extractor.release() } catch (_: Exception) {}
         }
     }
