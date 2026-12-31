@@ -39,7 +39,7 @@ body[data-m3-mode="light"] #settingsBackdrop {
   gap: 12px;
   background: var(--bg-main);
   color: var(--md-on-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 45%, transparent);
+  border: none;
   border-radius: 38px;
   padding: 12px 16px 16px;
   z-index: 99999;
@@ -56,7 +56,7 @@ body[data-m3-mode="light"] #settingsBackdrop {
 }
 body[data-m3-mode="light"] #globalSettings {
   background: var(--bg-main);
-  border-color: rgba(15, 23, 42, 0.08);
+  border: none;
   box-shadow: none;
 }
 #globalSettings.show {
@@ -202,7 +202,7 @@ body.ime-animating #globalSettings.show {
 }
 body[data-m3-mode="light"] .m3-settings-tabs {
   background: var(--bg-surface);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: none;
   box-shadow: none;
 }
 body[data-m3-mode="light"] .m3-settings-tab {
@@ -337,7 +337,7 @@ body[data-m3-mode="light"] #globalSettings textarea:focus {
 }
 .m3-card {
   background: var(--bg-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 32%, transparent);
+  border: none;
   border-radius: 28px;
   padding: 18px 16px;
   display: flex;
@@ -347,7 +347,7 @@ body[data-m3-mode="light"] #globalSettings textarea:focus {
 }
 body[data-m3-mode="light"] .m3-card {
   background: var(--bg-surface);
-  border-color: rgba(15, 23, 42, 0.06);
+  border: none;
   box-shadow: none;
 }
 .m3-card-title {
@@ -516,12 +516,12 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
   height: 38px;
   background: var(--bg-surface);
   color: var(--md-on-surface-variant);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 36%, transparent);
+  border: none;
   box-shadow: none;
 }
 body[data-m3-mode="light"] #globalSettings .close-btn {
   background: var(--bg-surface);
-  border-color: rgba(15, 23, 42, 0.08);
+  border: none;
   box-shadow: none;
 }
 
@@ -1129,7 +1129,7 @@ body[data-m3-mode="light"] .switch input:checked + .slider:before {
 body[data-m3-mode="light"] .gen-mode-group,
 body[data-m3-mode="light"] .m3-seg-group {
   background: var(--bg-elevated);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: none;
 }
 body[data-m3-mode="light"] .gen-mode-btn,
 body[data-m3-mode="light"] .m3-seg-btn {
@@ -1687,14 +1687,14 @@ body[data-m3-mode="light"] .m3-dual-leg-item.orig i { background: #64748b; }
 
 body[data-m3-mode="light"] .m3-style-preset-btn,
 body[data-m3-mode="light"] .m3-style-seg-group {
-  border: 1px solid rgba(15, 23, 42, 0.10);
+  border: none;
 }
 body[data-m3-mode="light"] .m3-style-swatch {
   border-color: rgba(15, 23, 42, 0.24);
 }
 body[data-m3-mode="light"] .m3-dual-card {
   background: var(--md-surface-container);
-  border: 1px solid rgba(15, 23, 42, 0.10);
+  border: none;
 }
 body[data-m3-mode="light"] .m3-dual-card.active {
   background: var(--md-primary-container);

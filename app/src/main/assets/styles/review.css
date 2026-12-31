@@ -44,7 +44,7 @@ body[data-m3-mode="light"] #donateBackdrop {
   scrollbar-width: none;
   background: var(--bg-surface);
   color: var(--md-on-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 45%, transparent);
+  border: none;
   border-radius: 34px;
   padding: 20px 18px 18px;
   z-index: 100002;
@@ -62,11 +62,14 @@ body[data-m3-mode="light"] #donateBackdrop {
     transform 0.20s cubic-bezier(0.4, 0, 1, 1),
     visibility 0s linear 0.20s;
 }
-#m3ReviewPromptModal,
-#m3ReviewModal {
-  background: var(--bg-main);
+#m3ReviewPromptModal {
+  background:
+    radial-gradient(108% 54% at 50% 0%, color-mix(in srgb, #facc15 20%, transparent), transparent 72%),
+    var(--bg-main);
 }
 #m3ReviewModal {
+  top: calc(50% + 14px);
+  background: var(--bg-main);
   padding: 12px 18px 18px;
   gap: 12px;
 }
@@ -81,10 +84,14 @@ body[data-m3-mode="light"] #m3ReviewModal,
 body[data-m3-mode="light"] #m3DonatePromptModal,
 body[data-m3-mode="light"] #m3DonateModal {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.08);
+  border: none;
   box-shadow: none;
 }
-body[data-m3-mode="light"] #m3ReviewPromptModal,
+body[data-m3-mode="light"] #m3ReviewPromptModal {
+  background:
+    radial-gradient(108% 54% at 50% 0%, color-mix(in srgb, #facc15 16%, transparent), transparent 72%),
+    var(--bg-main);
+}
 body[data-m3-mode="light"] #m3ReviewModal {
   background: var(--bg-main);
 }
@@ -103,7 +110,7 @@ body[data-m3-mode="light"] #m3ReviewModal {
 }
 #m3ReviewModal.show {
   transform: translate3d(-50%, calc(-50% - var(--ime-inset, 0px) * 0.5), 0) scale(1);
-  max-height: calc(100dvh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 20px);
+  max-height: calc(100dvh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - var(--nav-bar-inset, 12px) - 56px);
 }
 body.ime-open #m3ReviewModal.show {
   transition: opacity 0.16s ease, transform 0.06s linear;
@@ -156,6 +163,9 @@ body.ime-animating #m3ReviewModal.show {
   height: 100%;
   fill: color-mix(in srgb, #facc15 16%, var(--bg-surface));
   transition: transform 0.35s cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+#m3ReviewPromptModal .m3-review-emblem-shape {
+  filter: drop-shadow(0 6px 16px rgba(250, 204, 21, 0.28));
 }
 body[data-m3-mode="light"] .m3-review-emblem-shape {
   fill: color-mix(in srgb, #facc15 24%, #ffffff);
@@ -217,11 +227,11 @@ body[data-m3-mode="light"] .m3-review-sparkle {
   padding: 6px 10px;
   border-radius: 999px;
   background: var(--bg-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 36%, transparent);
+  border: none;
 }
 body[data-m3-mode="light"] .m3-review-quick-stars {
   background: var(--bg-surface);
-  border-color: rgba(15, 23, 42, 0.06);
+  border: none;
 }
 .m3-review-qstar {
   width: 40px;
@@ -288,7 +298,7 @@ body[data-m3-mode="light"] .m3-review-star-badge {
 
 .m3-review-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 2px 2px 0;
@@ -367,23 +377,21 @@ body[data-m3-mode="light"] .m3-review-close {
   padding: 14px;
   border-radius: 26px;
   background: var(--bg-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 34%, transparent);
+  border: none;
   display: flex;
   flex-direction: column;
   gap: 11px;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 .m3-review-rating-card.has-rating {
   background: color-mix(in srgb, #facc15 8%, var(--bg-surface));
-  border-color: color-mix(in srgb, #facc15 30%, transparent);
 }
 body[data-m3-mode="light"] .m3-review-rating-card {
   background: var(--bg-surface);
-  border-color: rgba(15, 23, 42, 0.06);
+  border: none;
 }
 body[data-m3-mode="light"] .m3-review-rating-card.has-rating {
   background: color-mix(in srgb, #facc15 12%, #ffffff);
-  border-color: color-mix(in srgb, #eab308 32%, transparent);
 }
 .m3-review-rating-top {
   display: flex;
@@ -488,15 +496,14 @@ body[data-m3-mode="light"] .m3-review-star-btn.active {
   padding: 12px 14px 10px;
   border-radius: 24px;
   background: var(--bg-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 34%, transparent);
-  transition: border-color 0.16s ease;
+  border: none;
 }
 body[data-m3-mode="light"] .m3-review-field {
   background: var(--bg-surface);
-  border-color: rgba(15, 23, 42, 0.06);
+  border: none;
 }
 .m3-review-field:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border: none;
 }
 .m3-review-field-head {
   display: flex;
