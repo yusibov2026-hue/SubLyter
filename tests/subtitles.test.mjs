@@ -657,3 +657,231 @@ test('alignGroqWithTinyAsr falls back safely when language/words do not match', 
   assert.deepEqual(out.segments, groqRes.segments);
 });
 
+test('alignGroqWithTinyAsr never produces overlapping word timestamps even with zero-gap anchors', () => {
+  const groqRes = {
+    segments: [{ start: 0.0, end: 2.0, text: 'hello brandone brandtwo world' }],
+    words: [
+      { word: 'hello', start: 0.0, end: 0.4 },
+      { word: 'brandone', start: 0.4, end: 0.8 },
+      { word: 'brandtwo', start: 0.8, end: 1.2 },
+      { word: 'world', start: 1.2, end: 1.6 }
+    ]
+  };
+  // Zero gap between "hello" (end 0.50) and "world" (start 0.50) with two unmatched words squeezed between
+  const tinyWords = [
+    { word: 'hello', start: 0.10, end: 0.50 },
+    { word: 'world', start: 0.50, end: 0.90 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  assert.equal(out.words.length, 4);
+  for (let i = 0; i < out.words.length; i++) {
+    assert.ok(out.words[i].end > out.words[i].start, `word ${i} must have positive duration`);
+    if (i > 0) {
+      assert.ok(
+        out.words[i - 1].end <= out.words[i].start + 1e-9,
+        `overlap between ${out.words[i - 1].word} (${out.words[i - 1].end}) and ${out.words[i].word} (${out.words[i].start})`
+      );
+    }
+  }
+});
+
+test('alignGroqWithTinyAsr handles 1-to-2 and 2-to-1 compound word splits', () => {
+  const groq12 = {
+    segments: [{ start: 0.0, end: 3.0, text: 'use sub-lyter and по-моему great' }],
+    words: [
+      { word: 'use', start: 0.1, end: 0.4 },
+      { word: 'sub-lyter', start: 0.4, end: 1.0 },
+      { word: 'and', start: 1.0, end: 1.2 },
+      { word: 'по-моему', start: 1.2, end: 1.8 },
+      { word: 'great', start: 1.8, end: 2.2 }
+    ]
+  };
+  const tiny12 = [
+    { word: 'use', start: 0.20, end: 0.45 },
+    { word: 'sub', start: 0.46, end: 0.72 },
+    { word: 'lyter', start: 0.73, end: 1.08 },
+    { word: 'and', start: 1.10, end: 1.30 },
+    { word: 'по', start: 1.32, end: 1.48 },
+    { word: 'моему', start: 1.50, end: 1.92 },
+    { word: 'great', start: 1.95, end: 2.35 }
+  ];
+
+  const out12 = subtitles.alignGroqWithTinyAsr(groq12, tiny12);
+  assert.equal(out12.aligned, true);
+  assert.equal(out12.matchRatio, 1);
+  assert.equal(out12.words[1].word, 'sub-lyter');
+  assert.equal(out12.words[1].start, 0.46);
+  assert.equal(out12.words[1].end, 1.08);
+  assert.equal(out12.words[3].word, 'по-моему');
+  assert.equal(out12.words[3].start, 1.32);
+  assert.equal(out12.words[3].end, 1.92);
+
+  const groq21 = {
+    segments: [{ start: 0.0, end: 2.0, text: 'open Sub Lyter now' }],
+    words: [
+      { word: 'open', start: 0.1, end: 0.4 },
+      { word: 'Sub', start: 0.4, end: 0.7 },
+      { word: 'Lyter', start: 0.7, end: 1.1 },
+      { word: 'now', start: 1.1, end: 1.4 }
+    ]
+  };
+  const tiny21 = [
+    { word: 'open', start: 0.20, end: 0.50 },
+    { word: 'SubLyter', start: 0.52, end: 1.32 },
+    { word: 'now', start: 1.35, end: 1.65 }
+  ];
+
+  const out21 = subtitles.alignGroqWithTinyAsr(groq21, tiny21);
+  assert.equal(out21.aligned, true);
+  assert.equal(out21.matchRatio, 1);
+  assert.equal(out21.words[1].word, 'Sub');
+  assert.equal(out21.words[1].start, 0.52);
+  assert.equal(out21.words[2].word, 'Lyter');
+  assert.equal(out21.words[2].end, 1.32);
+  assert.ok(out21.words[1].end <= out21.words[2].start + 1e-9);
+});
+
+test('alignGroqWithTinyAsr prefers temporally closer duplicate short word', () => {
+  const groqRes = {
+    segments: [{ start: 0.0, end: 5.0, text: 'я и ты гуляли' }],
+    words: [
+      { word: 'я', start: 1.0, end: 1.2 },
+      { word: 'и', start: 1.2, end: 1.3 },
+      { word: 'ты', start: 1.3, end: 1.5 },
+      { word: 'гуляли', start: 1.5, end: 2.0 }
+    ]
+  };
+  // Two "и" tokens exist: one close (1.22), one far (3.10)
+  const tinyWords = [
+    { word: 'я', start: 1.00, end: 1.18 },
+    { word: 'и', start: 1.22, end: 1.32 },
+    { word: 'и', start: 3.10, end: 3.20 },
+    { word: 'ты', start: 1.34, end: 1.52 },
+    { word: 'гуляли', start: 1.55, end: 2.05 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  assert.equal(out.words[1].word, 'и');
+  assert.equal(out.words[1].start, 1.22);
+});
+
+test('alignGroqWithTinyAsr rejects outlier short anchor and clamps silence-tail anchor duration', () => {
+  const groqRes = {
+    segments: [{ start: 0.0, end: 6.0, text: 'alpha beta и gamma delta' }],
+    words: [
+      { word: 'alpha', start: 0.5, end: 0.9 },
+      { word: 'beta', start: 0.9, end: 1.3 },
+      { word: 'и', start: 1.3, end: 1.45 },
+      { word: 'gamma', start: 1.5, end: 1.9 },
+      { word: 'delta', start: 2.0, end: 2.4 }
+    ]
+  };
+  const tinyWords = [
+    { word: 'alpha', start: 0.70, end: 1.10 },
+    // silence-tail stretched to 3.5s on a short 0.4s word
+    { word: 'beta', start: 1.12, end: 4.62 },
+    // short anchor jumped far relative to neighboring +0.2s drift
+    { word: 'и', start: 3.60, end: 3.70 },
+    { word: 'gamma', start: 1.70, end: 2.10 },
+    { word: 'delta', start: 2.20, end: 2.60 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  // beta silence-tail clamped from 3.5s down to ~0.8s max
+  assert.ok(out.words[1].end - out.words[1].start <= 0.85, `expected clamped duration, got ${out.words[1].end - out.words[1].start}`);
+  // outlier "и" must not sit at 3.60s; it must stay between beta and gamma
+  assert.ok(out.words[2].start >= out.words[1].start && out.words[2].end <= out.words[3].start + 1e-9);
+  assert.ok(out.words[2].start < 2.0);
+});
+
+test('alignGroqWithTinyAsr preserves internal Groq pause via affine warping for multi-word unmatched span', () => {
+  const groqRes = {
+    segments: [{ start: 0.0, end: 5.0, text: 'start foo bar end' }],
+    words: [
+      { word: 'start', start: 0.0, end: 0.4 },
+      // Notice large 0.8s pause between "foo" (end 0.8) and "bar" (start 1.6)
+      { word: 'foo', start: 0.5, end: 0.8 },
+      { word: 'bar', start: 1.6, end: 1.9 },
+      { word: 'end', start: 2.0, end: 2.4 }
+    ]
+  };
+  const tinyWords = [
+    { word: 'start', start: 0.2, end: 0.6 },
+    { word: 'end', start: 2.2, end: 2.6 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  const pause = out.words[2].start - out.words[1].end;
+  assert.ok(pause > 0.5, `expected internal pause to be preserved, got ${pause}`);
+});
+
+test('alignGroqWithTinyAsr runs banded DP fast and accurately on large chunks (n*m > 250000)', () => {
+  const count = 520;
+  const groqWords = [];
+  const tinyWords = [];
+  for (let i = 0; i < count; i++) {
+    const s = i * 0.4;
+    const word = `token${i}`;
+    groqWords.push({ word, start: s, end: s + 0.3 });
+    tinyWords.push({ word, start: s + 0.25, end: s + 0.55 });
+  }
+  const groqRes = {
+    segments: [{ start: 0, end: count * 0.4, text: groqWords.map((w) => w.word).join(' ') }],
+    words: groqWords
+  };
+
+  const t0 = Date.now();
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  const elapsedMs = Date.now() - t0;
+
+  assert.equal(out.aligned, true);
+  assert.equal(out.matchRatio, 1);
+  assert.equal(out.words[0].start, 0.25);
+  assert.equal(out.words[count - 1].start, (count - 1) * 0.4 + 0.25);
+  assert.ok(elapsedMs < 2000, `banded DP took too long: ${elapsedMs}ms`);
+});
+
+test('alignGroqWithTinyAsr maps multi-segment words deterministically without dropping or stealing', () => {
+  const groqRes = {
+    segments: [
+      { start: 0.0, end: 1.5, text: 'First line ends here.' },
+      { start: 1.55, end: 3.0, text: 'Second line starts now.' }
+    ],
+    words: [
+      { word: 'First', start: 0.1, end: 0.4 },
+      { word: 'line', start: 0.45, end: 0.7 },
+      { word: 'ends', start: 0.75, end: 1.0 },
+      // slightly drifted across 1.5s boundary
+      { word: 'here.', start: 1.52, end: 1.80 },
+      { word: 'Second', start: 1.60, end: 1.90 },
+      { word: 'line', start: 1.95, end: 2.20 },
+      { word: 'starts', start: 2.25, end: 2.55 },
+      { word: 'now.', start: 2.60, end: 2.90 }
+    ]
+  };
+  const tinyWords = [
+    { word: 'First', start: 0.2, end: 0.5 },
+    { word: 'line', start: 0.52, end: 0.8 },
+    { word: 'ends', start: 0.82, end: 1.1 },
+    { word: 'here', start: 1.12, end: 1.45 },
+    { word: 'Second', start: 1.65, end: 1.95 },
+    { word: 'line', start: 1.97, end: 2.25 },
+    { word: 'starts', start: 2.27, end: 2.6 },
+    { word: 'now', start: 2.62, end: 2.95 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  assert.deepEqual(out.segments[0].words.map((w) => w.word), ['First', 'line', 'ends', 'here.']);
+  assert.deepEqual(out.segments[1].words.map((w) => w.word), ['Second', 'line', 'starts', 'now.']);
+  assert.equal(out.segments[0].start, 0.2);
+  assert.equal(out.segments[0].end, 1.45);
+  assert.equal(out.segments[1].start, 1.65);
+  assert.equal(out.segments[1].end, 2.95);
+});
+

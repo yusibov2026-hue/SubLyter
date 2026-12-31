@@ -427,6 +427,7 @@
       const isLocalModel = Boolean(lwMod && (typeof lwMod.isLocalModel === 'function' ? lwMod.isLocalModel(model) : lwMod.isLocalWhisperModel(model)));
       const tinyasrSession = { lockedLang: null, lockedPack: null };
       let useTinyAsrWordSync = false;
+      let downloadedSyncPacks = [];
       if (
         !isLocalModel &&
         !isDeepgramModel &&
@@ -437,11 +438,120 @@
       ) {
         try {
           const dlPacks = await lwMod.getDownloadedPacks();
-          useTinyAsrWordSync = Array.isArray(dlPacks) && dlPacks.length > 0;
+          downloadedSyncPacks = Array.isArray(dlPacks) ? dlPacks : [];
+          useTinyAsrWordSync = downloadedSyncPacks.length > 0;
         } catch (e) {
           diag.logWarn('pipeline.tinyAsrSyncCheck', e);
         }
       }
+      const tinySyncGlossaryTerms = new Set();
+      const baseLangCode = (code) => String(code || '').trim().toLowerCase().split(/[-_]/)[0];
+      const langCodesMapLower = {};
+      if (subtitlesMod && subtitlesMod.LANG_CODES) {
+        for (const [langName, langCode] of Object.entries(subtitlesMod.LANG_CODES)) {
+          langCodesMapLower[langName.toLowerCase()] = String(langCode || '').trim();
+        }
+      }
+      const resolveTinyAsrLangFromGroq = (groqLang) => {
+        const raw = String(groqLang || '').trim().toLowerCase();
+        if (!raw || !downloadedSyncPacks.length || !lwMod || !Array.isArray(lwMod.PACKS)) return null;
+        const mapped = langCodesMapLower[raw] || raw;
+        const targetBase = baseLangCode(mapped);
+        if (!targetBase) return null;
+        for (const packFile of downloadedSyncPacks) {
+          const pack = lwMod.PACKS.find((p) => p && p.file === packFile);
+          if (!pack || !Array.isArray(pack.langs)) continue;
+          const exact = pack.langs.find((l) => String(l).toLowerCase() === mapped);
+          if (exact) return { pack: pack.file, lang: exact };
+          const byBase = pack.langs.find((l) => baseLangCode(l) === targetBase);
+          if (byBase) return { pack: pack.file, lang: byBase };
+        }
+        return null;
+      };
+      const buildTinyAsrGlossary = () => {
+        const parts = [];
+        if (customPrompt) parts.push(customPrompt);
+        if (tinySyncGlossaryTerms.size > 0) {
+          parts.push(Array.from(tinySyncGlossaryTerms).join(', '));
+        }
+        const joined = parts.join(', ').trim();
+        return joined.length > 220 ? joined.slice(-220).replace(/^[^,\s]*,\s*/, '') : joined;
+      };
+      const syncTinyAsrSessionFromGroq = (groqRes, tinyRes, aligned) => {
+        if (!groqRes) return;
+        const resolved = resolveTinyAsrLangFromGroq(groqRes.language);
+        if (resolved) {
+          const tinyLangMismatch = Boolean(
+            tinyRes &&
+            tinyRes.language &&
+            baseLangCode(tinyRes.language) !== baseLangCode(resolved.lang)
+          );
+          if (!tinyasrSession.lockedLang || (!(aligned && aligned.aligned) && tinyLangMismatch)) {
+            tinyasrSession.lockedLang = resolved.lang;
+            tinyasrSession.lockedPack = resolved.pack;
+          }
+        }
+        if (Array.isArray(groqRes.segments)) {
+          for (const seg of groqRes.segments) {
+            const tokens = String((seg && seg.text) || '').split(/\s+/);
+            for (const rawTok of tokens) {
+              if (tinySyncGlossaryTerms.size >= 24) break;
+              const cleaned = rawTok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, '');
+              if (cleaned.length < 4 || cleaned.length > 28) continue;
+              const isCapitalized = /^\p{Lu}/u.test(cleaned);
+              const isLongTerm = cleaned.length >= 10 || /[A-Z].*[A-Z]/.test(cleaned) || /[a-z][A-Z]/.test(cleaned);
+              if (isCapitalized || isLongTerm) {
+                tinySyncGlossaryTerms.add(cleaned);
+              }
+            }
+            if (tinySyncGlossaryTerms.size >= 24) break;
+          }
+        }
+      };
+      const TINYASR_SYNC_TIMEOUT_MS = 12000;
+      const awaitGroqWithTinyTimeout = async (groqPromise, tinyPromise, onTimeout, timeoutMs = TINYASR_SYNC_TIMEOUT_MS, signal = null) => {
+        const groqRes = await groqPromise;
+        let timerId = null;
+        let abortHandler = null;
+        let timedOut = false;
+        const timeoutPromise = new Promise((resolve) => {
+          timerId = setTimeout(() => {
+            timedOut = true;
+            if (typeof onTimeout === 'function') onTimeout();
+            diag.logWarn('pipeline.tinyAsrSyncTimeout', `TinyASR sync exceeded ${timeoutMs}ms; falling back to Groq timings`);
+            resolve(null);
+          }, timeoutMs);
+          if (signal && typeof signal.addEventListener === 'function') {
+            if (signal.aborted) {
+              clearTimeout(timerId);
+              timerId = null;
+              resolve(null);
+              return;
+            }
+            abortHandler = () => {
+              if (timerId !== null) {
+                clearTimeout(timerId);
+                timerId = null;
+              }
+              resolve(null);
+            };
+            signal.addEventListener('abort', abortHandler, { once: true });
+          }
+        });
+        let tinyRes = null;
+        try {
+          tinyRes = await Promise.race([tinyPromise, timeoutPromise]);
+        } finally {
+          if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
+          if (abortHandler && signal && typeof signal.removeEventListener === 'function') {
+            signal.removeEventListener('abort', abortHandler);
+          }
+        }
+        return { groqRes, tinyRes: timedOut ? null : tinyRes, timedOut };
+      };
       let tinySyncQueue = Promise.resolve();
       const enqueueTinyAsrSync = (taskFn) => {
         const next = tinySyncQueue.then(
@@ -928,20 +1038,22 @@
                         chunkPeak !== undefined ? Object.assign({}, groqCtx, { chunkPeak }) : groqCtx
                       );
                       if (useTinyAsrWordSync) {
+                        const syncGlossary = buildTinyAsrGlossary();
+                        let skippedByTimeout = false;
                         const tinyPromise = enqueueTinyAsrSync(async () => {
-                          if (signal.aborted) return null;
+                          if (signal.aborted || skippedByTimeout) return null;
                           try {
                             if (canNativeTinySync) {
                               return await lwMod.transcribeChunk('local-tinyasr', chunkObj, {
                                 signal,
-                                glossary: customPrompt,
+                                glossary: syncGlossary,
                                 session: tinyasrSession,
                                 keepFile: true
                               });
                             }
                             return await lwMod.transcribeBlob('local-tinyasr', wavBlob, {
                               signal,
-                              glossary: customPrompt,
+                              glossary: syncGlossary,
                               session: tinyasrSession
                             });
                           } catch (syncErr) {
@@ -949,19 +1061,31 @@
                             return null;
                           }
                         });
+                        if (canNativeTinySync && bridge && typeof bridge.deleteChunkFile === 'function') {
+                          tinyPromise.finally(() => {
+                            try { bridge.deleteChunkFile(chunkObj.path); } catch (_) {}
+                          });
+                        }
                         try {
-                          const [groqRes, tinyRes] = await Promise.all([groqPromise, tinyPromise]);
+                          const { groqRes, tinyRes } = await awaitGroqWithTinyTimeout(
+                            groqPromise,
+                            tinyPromise,
+                            () => { skippedByTimeout = true; },
+                            TINYASR_SYNC_TIMEOUT_MS,
+                            signal
+                          );
                           r = groqRes;
+                          let aligned = null;
                           if (tinyRes && Array.isArray(tinyRes.words) && tinyRes.words.length) {
-                            const aligned = subtitlesMod.alignGroqWithTinyAsr(groqRes, tinyRes.words);
+                            aligned = subtitlesMod.alignGroqWithTinyAsr(groqRes, tinyRes.words);
                             if (aligned && aligned.aligned) {
-                              r = { segments: aligned.segments, words: aligned.words };
+                              r = Object.assign({}, groqRes, { segments: aligned.segments, words: aligned.words });
                             }
                           }
-                        } finally {
-                          if (canNativeTinySync && bridge && typeof bridge.deleteChunkFile === 'function') {
-                            try { bridge.deleteChunkFile(chunkObj.path); } catch (_) {}
-                          }
+                          syncTinyAsrSessionFromGroq(groqRes, tinyRes, aligned);
+                        } catch (groqErr) {
+                          skippedByTimeout = true;
+                          throw groqErr;
                         }
                       } else {
                         r = await groqPromise;
@@ -1188,13 +1312,15 @@
                       if (isDeepgramModel) {
                         r = await dgMod.sendToDeepgram(wavBlob, `chunk_${task.index}.wav`, model, signal, dgCtx);
                       } else if (useTinyAsrWordSync) {
+                        const syncGlossary = buildTinyAsrGlossary();
+                        let skippedByTimeout = false;
                         const groqPromise = groqMod.sendToGroq(wavBlob, `chunk_${task.index}.wav`, model, customPrompt, signal, groqCtx);
                         const tinyPromise = enqueueTinyAsrSync(async () => {
-                          if (signal.aborted) return null;
+                          if (signal.aborted || skippedByTimeout) return null;
                           try {
                             return await lwMod.transcribeBlob('local-tinyasr', wavBlob, {
                               signal,
-                              glossary: customPrompt,
+                              glossary: syncGlossary,
                               session: tinyasrSession
                             });
                           } catch (syncErr) {
@@ -1202,13 +1328,26 @@
                             return null;
                           }
                         });
-                        const [groqRes, tinyRes] = await Promise.all([groqPromise, tinyPromise]);
-                        r = groqRes;
-                        if (tinyRes && Array.isArray(tinyRes.words) && tinyRes.words.length) {
-                          const aligned = subtitlesMod.alignGroqWithTinyAsr(groqRes, tinyRes.words);
-                          if (aligned && aligned.aligned) {
-                            r = { segments: aligned.segments, words: aligned.words };
+                        try {
+                          const { groqRes, tinyRes } = await awaitGroqWithTinyTimeout(
+                            groqPromise,
+                            tinyPromise,
+                            () => { skippedByTimeout = true; },
+                            TINYASR_SYNC_TIMEOUT_MS,
+                            signal
+                          );
+                          r = groqRes;
+                          let aligned = null;
+                          if (tinyRes && Array.isArray(tinyRes.words) && tinyRes.words.length) {
+                            aligned = subtitlesMod.alignGroqWithTinyAsr(groqRes, tinyRes.words);
+                            if (aligned && aligned.aligned) {
+                              r = Object.assign({}, groqRes, { segments: aligned.segments, words: aligned.words });
+                            }
                           }
+                          syncTinyAsrSessionFromGroq(groqRes, tinyRes, aligned);
+                        } catch (groqErr) {
+                          skippedByTimeout = true;
+                          throw groqErr;
                         }
                       } else {
                         r = await groqMod.sendToGroq(wavBlob, `chunk_${task.index}.wav`, model, customPrompt, signal, groqCtx);

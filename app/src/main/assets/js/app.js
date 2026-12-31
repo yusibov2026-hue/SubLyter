@@ -113,6 +113,9 @@
   const hallucinationFilterEl = $('hallucinationFilter');
   const smartSplitToggleEl = $('smartSplitToggle');
   const tinyAsrSyncToggleEl = $('tinyAsrSyncToggle');
+  const tinyAsrSyncInfoEl = $('tinyAsrSyncInfo');
+  const tinyAsrSyncNeedDownloadEl = $('tinyAsrSyncNeedDownload');
+  const tinyAsrSyncOpenModelBtn = $('tinyAsrSyncOpenModelBtn');
   const fastAudioCompressEl = $('fastAudioCompress');
   const genModeEl = $('genMode');
   const genModeAllBtn = $('genModeAllBtn');
@@ -559,6 +562,10 @@
       ? initialTab
       : activeSettingsTab;
     switchSettingsTab(targetTab, { instant: true });
+    updateTinyAsrSyncInfoUI();
+    if (tinyAsrSyncToggleEl && tinyAsrSyncToggleEl.checked) {
+      refreshTinyAsrState();
+    }
     requestAnimationFrame(() => {
       cacheSettingsTabMetrics();
       positionSettingsIndicator(SETTINGS_TABS.indexOf(activeSettingsTab), true);
@@ -2126,7 +2133,21 @@
     }
   });
 
-  if (tinyAsrSyncToggleEl) tinyAsrSyncToggleEl.addEventListener('change', applySettings);
+  if (tinyAsrSyncToggleEl) {
+    tinyAsrSyncToggleEl.addEventListener('change', () => {
+      applySettings();
+      updateTinyAsrSyncInfoUI();
+      if (tinyAsrSyncToggleEl.checked) {
+        refreshTinyAsrState();
+      }
+    });
+  }
+  if (tinyAsrSyncOpenModelBtn) {
+    tinyAsrSyncOpenModelBtn.addEventListener('click', () => {
+      closeSettings();
+      openModelPicker();
+    });
+  }
 
   /* ---- Кнопка генерации и пайплайн ---- */
   function updateButtonLabel() {
@@ -3070,6 +3091,12 @@
     }
   }
 
+  function updateTinyAsrSyncInfoUI() {
+    const enabled = Boolean(tinyAsrSyncToggleEl && tinyAsrSyncToggleEl.checked);
+    if (tinyAsrSyncInfoEl) tinyAsrSyncInfoEl.hidden = !enabled;
+    if (tinyAsrSyncNeedDownloadEl) tinyAsrSyncNeedDownloadEl.hidden = !enabled || tinyasrDownloadedSet.size > 0;
+  }
+
   async function refreshTinyAsrState() {
     const mod = getTinyAsrMod();
     if (!mod) return;
@@ -3080,6 +3107,7 @@
     } catch (_) {}
     syncTinyAsrBadgesOnly();
     renderTinyAsrPackGrid();
+    updateTinyAsrSyncInfoUI();
   }
 
   function syncTinyAsrBadgesOnly() {
@@ -3163,6 +3191,7 @@
       mod.cleanupLegacyWhisperCache().catch(() => {});
     }
     refreshTinyAsrState();
+    updateTinyAsrSyncInfoUI();
   }
   if (modelPickerBtn) modelPickerBtn.addEventListener('click', openModelPicker);
   if (voiceModelPickerBtn) voiceModelPickerBtn.addEventListener('click', openModelPicker);

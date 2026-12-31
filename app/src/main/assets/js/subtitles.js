@@ -761,7 +761,13 @@
 
   function scoreAlignPair(a, b) {
     if (!a || !b) return -1.5;
-    if (a === b) return 3.0;
+    if (a === b) {
+      const len = a.length;
+      if (len <= 1) return 1.6;
+      if (len === 2) return 2.1;
+      if (len === 3) return 2.7;
+      return Math.min(3.6, 3.0 + (len - 4) * 0.15);
+    }
     const minLen = Math.min(a.length, b.length);
     const maxLen = Math.max(a.length, b.length);
     if (minLen >= 4) {
@@ -773,6 +779,31 @@
       return 1.5;
     }
     return -1.5;
+  }
+
+  function scoreAlignWithTime(giNorm, giStart, tjNorm, tjStart, maxTimeDrift) {
+    const base = scoreAlignPair(giNorm, tjNorm);
+    const isShort = giNorm.length <= 2 || tjNorm.length <= 2;
+    if (base <= 0) return { score: base, isShort, isFuzzy: false };
+    const pairMaxDrift = maxTimeDrift > 0
+      ? (isShort ? Math.min(maxTimeDrift, 2.0) : maxTimeDrift)
+      : 0;
+    const drift = Math.abs(giStart - tjStart);
+    if (pairMaxDrift > 0 && drift > pairMaxDrift) {
+      return { score: -1.5, isShort, isFuzzy: false };
+    }
+    const penaltyDrift = pairMaxDrift > 0 ? Math.min(drift, pairMaxDrift) : Math.min(drift, 5.0);
+    const score = Math.max(0.25, base - 0.22 * penaltyDrift);
+    return { score, isShort, isFuzzy: giNorm !== tjNorm };
+  }
+
+  function scoreCompoundPair(combinedA, combinedB, drift, maxTimeDrift) {
+    if (combinedA.length < 4 || combinedB.length < 4) return -Infinity;
+    if (maxTimeDrift > 0 && drift > maxTimeDrift) return -Infinity;
+    const base = scoreAlignPair(combinedA, combinedB);
+    if (base <= 0) return -Infinity;
+    const penaltyDrift = maxTimeDrift > 0 ? Math.min(drift, maxTimeDrift) : Math.min(drift, 5.0);
+    return Math.max(0.5, base + 0.4 - 0.22 * penaltyDrift);
   }
 
   function alignGroqWithTinyAsr(groqResult, tinyWords, opts = {}) {
@@ -805,13 +836,19 @@
       };
     }
 
-    // Build flat Groq word list (prefer existing words, otherwise split segments)
-    const rawGroqWords = Array.isArray(groqResult.words) && groqResult.words.length
+    // Build flat Groq word list (prefer existing words, otherwise split segments and track segIdx)
+    const hasExplicitWords = Array.isArray(groqResult.words) && groqResult.words.length > 0;
+    const rawGroqWords = hasExplicitWords
       ? groqResult.words
-      : groqResult.segments.flatMap((s) => {
+      : groqResult.segments.flatMap((s, segIdx) => {
           const tokens = String(s.text || '').trim().split(/\s+/).filter(Boolean);
           if (!tokens.length) return [];
-          return distributeWords(tokens.join(' '), Number(s.start) || 0, Math.max((Number(s.end) || 0), (Number(s.start) || 0) + 0.05));
+          const expanded = distributeWords(
+            tokens.join(' '),
+            Number(s.start) || 0,
+            Math.max((Number(s.end) || 0), (Number(s.start) || 0) + 0.05)
+          );
+          return expanded.map((w) => Object.assign({}, w, { _segIdx: segIdx }));
         });
 
     const groqItems = rawGroqWords
@@ -828,6 +865,7 @@
           norm: normalizeAlignToken(text),
           start: safeStart,
           end: safeEnd,
+          segIdx: typeof w._segIdx === 'number' ? w._segIdx : -1,
           speaker: typeof w.speaker === 'number' ? w.speaker : undefined
         };
       })
@@ -848,61 +886,179 @@
     const minMatchRatio = typeof opts.minMatchRatio === 'number' ? opts.minMatchRatio : 0.35;
     const gapPenalty = -1.0;
 
-    // Banded Needleman-Wunsch DP if very large, full DP for normal chunks (n*m <= 250000)
-    const cols = m + 1;
-    const dp = new Float32Array((n + 1) * cols);
-    const bt = new Uint8Array((n + 1) * cols); // 1=diag, 2=up(skip groq), 3=left(skip tiny)
-
-    for (let i = 1; i <= n; i++) {
-      dp[i * cols] = i * gapPenalty;
-      bt[i * cols] = 2;
+    // Backtrack codes: 1=diag(1:1), 2=up(skip groq), 3=left(skip tiny), 4=1-groq:2-tiny, 5=2-groq:1-tiny
+    // Full Needleman-Wunsch DP for normal chunks (n*m <= 250000); banded DP with compact rows for very large chunks.
+    const useBanded = n * m > 250000;
+    const band = useBanded ? Math.max(64, Math.abs(n - m) + 96) : 0;
+    const width = useBanded ? (2 * band + 1) : (m + 1);
+    const centers = useBanded ? new Int32Array(n + 1) : null;
+    if (useBanded) {
+      for (let r = 0; r <= n; r++) centers[r] = Math.round((r * m) / n);
     }
-    for (let j = 1; j <= m; j++) {
-      dp[j] = j * gapPenalty;
-      bt[j] = 3;
+
+    const dp = new Float32Array((n + 1) * width);
+    const bt = new Uint8Array((n + 1) * width);
+    if (useBanded) dp.fill(-Infinity);
+
+    const getIdx = (r, c) => {
+      if (!useBanded) return r * width + c;
+      const off = c - centers[r] + band;
+      if (off < 0 || off >= width) return -1;
+      return r * width + off;
+    };
+    const getDp = (r, c) => {
+      if (r < 0 || c < 0 || r > n || c > m) return -Infinity;
+      const pos = getIdx(r, c);
+      return pos >= 0 ? dp[pos] : -Infinity;
+    };
+
+    dp[getIdx(0, 0)] = 0;
+    const jInitEnd = useBanded ? Math.min(m, band) : m;
+    for (let j = 1; j <= jInitEnd; j++) {
+      const pos = getIdx(0, j);
+      if (pos >= 0) {
+        dp[pos] = j * gapPenalty;
+        bt[pos] = 3;
+      }
     }
 
     for (let i = 1; i <= n; i++) {
       const gi = groqItems[i - 1];
-      const rowOff = i * cols;
-      const prevOff = (i - 1) * cols;
-      for (let j = 1; j <= m; j++) {
+      const giPrev = i >= 2 ? groqItems[i - 2] : null;
+      const jStart = useBanded ? Math.max(0, centers[i] - band) : 0;
+      const jEnd = useBanded ? Math.min(m, centers[i] + band) : m;
+
+      if (jStart === 0) {
+        const zeroPos = getIdx(i, 0);
+        if (zeroPos >= 0) {
+          dp[zeroPos] = i * gapPenalty;
+          bt[zeroPos] = 2;
+        }
+      }
+
+      const loopJStart = Math.max(1, jStart);
+      for (let j = loopJStart; j <= jEnd; j++) {
         const tj = cleanTiny[j - 1];
-        let matchScore = scoreAlignPair(gi.norm, tj.norm);
-        if (matchScore > 0 && maxTimeDrift > 0 && Math.abs(gi.start - tj.start) > maxTimeDrift) {
-          matchScore = -1.5;
+        const tjPrev = j >= 2 ? cleanTiny[j - 2] : null;
+
+        const match = scoreAlignWithTime(gi.norm, gi.start, tj.norm, tj.start, maxTimeDrift);
+        let best = getDp(i - 1, j - 1) + match.score;
+        let bestDir = 1;
+
+        const up = getDp(i - 1, j) + gapPenalty;
+        if (up > best) {
+          best = up;
+          bestDir = 2;
         }
-        const diag = dp[prevOff + j - 1] + matchScore;
-        const up = dp[prevOff + j] + gapPenalty;
-        const left = dp[rowOff + j - 1] + gapPenalty;
-        if (diag >= up && diag >= left) {
-          dp[rowOff + j] = diag;
-          bt[rowOff + j] = 1;
-        } else if (up >= left) {
-          dp[rowOff + j] = up;
-          bt[rowOff + j] = 2;
-        } else {
-          dp[rowOff + j] = left;
-          bt[rowOff + j] = 3;
+
+        const left = getDp(i, j - 1) + gapPenalty;
+        if (left > best) {
+          best = left;
+          bestDir = 3;
         }
+
+        if (tjPrev && gi.norm && tjPrev.norm && tj.norm) {
+          const prevCell = getDp(i - 1, j - 2);
+          if (prevCell > -Infinity) {
+            const cScore = scoreCompoundPair(gi.norm, tjPrev.norm + tj.norm, Math.abs(gi.start - tjPrev.start), maxTimeDrift);
+            if (cScore > -Infinity) {
+              const cand = prevCell + cScore;
+              if (cand > best) {
+                best = cand;
+                bestDir = 4;
+              }
+            }
+          }
+        }
+
+        if (giPrev && giPrev.norm && gi.norm && tj.norm) {
+          const prevCell = getDp(i - 2, j - 1);
+          if (prevCell > -Infinity) {
+            const cScore = scoreCompoundPair(giPrev.norm + gi.norm, tj.norm, Math.abs(giPrev.start - tj.start), maxTimeDrift);
+            if (cScore > -Infinity) {
+              const cand = prevCell + cScore;
+              if (cand > best) {
+                best = cand;
+                bestDir = 5;
+              }
+            }
+          }
+        }
+
+        const pos = getIdx(i, j);
+        dp[pos] = best;
+        bt[pos] = bestDir;
       }
     }
 
-    // Backtrack to find confident anchors
-    const matchedTinyIdx = new Int32Array(n);
-    matchedTinyIdx.fill(-1);
+    // Backtrack to find confident anchors (supports 1:1, 1:2, and 2:1 compound matches)
+    const rawAnchors = [];
     let i = n;
     let j = m;
-    let matchedCount = 0;
     while (i > 0 || j > 0) {
-      const dir = bt[i * cols + j];
-      if (i > 0 && j > 0 && dir === 1) {
+      const pos = getIdx(i, j);
+      const dir = pos >= 0 ? bt[pos] : (i >= j ? 2 : 3);
+      if (i > 0 && j >= 2 && dir === 4) {
+        const gi = groqItems[i - 1];
+        const tjPrev = cleanTiny[j - 2];
+        const tj = cleanTiny[j - 1];
+        rawAnchors.push({
+          gIdx: i - 1,
+          tStartIdx: j - 2,
+          tEndIdx: j - 1,
+          start: tjPrev.start,
+          end: Math.max(tjPrev.start + 0.03, tj.end),
+          isShort: false,
+          isFuzzy: gi.norm !== (tjPrev.norm + tj.norm)
+        });
+        i -= 1;
+        j -= 2;
+      } else if (i >= 2 && j > 0 && dir === 5) {
+        const giPrev = groqItems[i - 2];
         const gi = groqItems[i - 1];
         const tj = cleanTiny[j - 1];
-        const sc = scoreAlignPair(gi.norm, tj.norm);
-        if (sc > 0 && (maxTimeDrift <= 0 || Math.abs(gi.start - tj.start) <= maxTimeDrift)) {
-          matchedTinyIdx[i - 1] = j - 1;
-          matchedCount++;
+        const w1 = Math.max(1, giPrev.norm.length);
+        const w2 = Math.max(1, gi.norm.length);
+        const span = Math.max(0.02, tj.end - tj.start);
+        let split = tj.start + span * (w1 / (w1 + w2));
+        if (span >= 0.06) {
+          split = Math.max(tj.start + 0.03, Math.min(tj.end - 0.03, split));
+        }
+        const isFuzzy = (giPrev.norm + gi.norm) !== tj.norm;
+        rawAnchors.push({
+          gIdx: i - 1,
+          tStartIdx: j - 1,
+          tEndIdx: j - 1,
+          start: split,
+          end: Math.max(split + 0.01, tj.end),
+          isShort: false,
+          isFuzzy
+        });
+        rawAnchors.push({
+          gIdx: i - 2,
+          tStartIdx: j - 1,
+          tEndIdx: j - 1,
+          start: tj.start,
+          end: Math.max(tj.start + 0.01, split),
+          isShort: false,
+          isFuzzy
+        });
+        i -= 2;
+        j -= 1;
+      } else if (i > 0 && j > 0 && dir === 1) {
+        const gi = groqItems[i - 1];
+        const tj = cleanTiny[j - 1];
+        const match = scoreAlignWithTime(gi.norm, gi.start, tj.norm, tj.start, maxTimeDrift);
+        if (match.score > 0) {
+          rawAnchors.push({
+            gIdx: i - 1,
+            tStartIdx: j - 1,
+            tEndIdx: j - 1,
+            start: tj.start,
+            end: tj.end,
+            isShort: match.isShort,
+            isFuzzy: match.isFuzzy
+          });
         }
         i--;
         j--;
@@ -912,10 +1068,47 @@
         j--;
       }
     }
+    rawAnchors.reverse();
+
+    // Outlier anchor rejection when surrounding anchors agree on drift
+    let anchors = rawAnchors;
+    if (rawAnchors.length >= 3) {
+      const drifts = rawAnchors.map((a) => a.start - groqItems[a.gIdx].start);
+      anchors = [];
+      for (let idx = 0; idx < rawAnchors.length; idx++) {
+        const a = rawAnchors[idx];
+        if (idx > 0 && idx < rawAnchors.length - 1) {
+          const prev = rawAnchors[idx - 1];
+          const next = rawAnchors[idx + 1];
+          const prevDrift = drifts[idx - 1];
+          const nextDrift = drifts[idx + 1];
+          if (Math.abs(prevDrift - nextDrift) <= 0.7) {
+            const gSpan = Math.max(1, next.gIdx - prev.gIdx);
+            const frac = (a.gIdx - prev.gIdx) / gSpan;
+            const expectedStart = groqItems[a.gIdx].start + prevDrift + frac * (nextDrift - prevDrift);
+            const deviation = Math.abs(a.start - expectedStart);
+            if (((a.isShort || a.isFuzzy) && deviation > 1.0) || deviation > 1.8) {
+              continue;
+            }
+          }
+        }
+        anchors.push(a);
+      }
+    }
+
+    // Silence-tail duration guard on surviving anchors
+    for (let idx = 0; idx < anchors.length; idx++) {
+      const a = anchors[idx];
+      const tinyDur = a.end - a.start;
+      const groqDur = groqItems[a.gIdx].end - groqItems[a.gIdx].start;
+      if (tinyDur > 2.2 && groqDur >= 0.05 && groqDur <= 1.2 && tinyDur > groqDur * 3.0) {
+        a.end = a.start + Math.min(tinyDur, Math.max(groqDur * 1.8, 0.8));
+      }
+    }
 
     const alignableCount = groqItems.filter((g) => g.norm.length > 0).length || n;
-    const matchRatio = matchedCount / alignableCount;
-    if (matchedCount === 0 || matchRatio < minMatchRatio) {
+    const matchRatio = anchors.length / alignableCount;
+    if (anchors.length === 0 || matchRatio < minMatchRatio) {
       return {
         segments: groqResult.segments,
         words: groqResult.words || [],
@@ -930,24 +1123,59 @@
       return out;
     });
 
-    // Apply matched anchor timestamps directly
-    const anchors = [];
-    for (let k = 0; k < n; k++) {
-      const tjIdx = matchedTinyIdx[k];
-      if (tjIdx >= 0) {
-        alignedWords[k].start = cleanTiny[tjIdx].start;
-        alignedWords[k].end = cleanTiny[tjIdx].end;
-        anchors.push({ gIdx: k, tIdx: tjIdx });
-      }
+    // Apply surviving anchor timestamps directly
+    for (let k = 0; k < anchors.length; k++) {
+      const a = anchors[k];
+      alignedWords[a.gIdx].start = a.start;
+      alignedWords[a.gIdx].end = a.end;
     }
 
-    // Interpolate unmatched spans between consecutive anchors
-    const fillSpan = (gFrom, gTo, winStart, winEnd) => {
+    // Zero-overflow span filler with affine pause preservation
+    const fillSpan = (gFrom, gTo, winStart, winEnd, hardEnd) => {
       const count = gTo - gFrom + 1;
       if (count <= 0) return;
-      const safeStart = Math.max(0, winStart);
-      const safeEnd = Math.max(safeStart + count * 0.04, winEnd);
-      const spanDur = safeEnd - safeStart;
+      let safeStart = Math.max(0, winStart);
+      let safeEnd;
+      if (Number.isFinite(hardEnd)) {
+        const limitEnd = Math.max(0, hardEnd);
+        if (limitEnd <= safeStart) {
+          safeStart = limitEnd;
+          safeEnd = limitEnd;
+        } else {
+          safeEnd = Math.min(Math.max(safeStart + count * 0.01, winEnd), limitEnd);
+        }
+      } else {
+        safeEnd = Math.max(safeStart + count * 0.04, winEnd);
+      }
+
+      const spanDur = Math.max(0, safeEnd - safeStart);
+      if (count >= 2 && spanDur > 0) {
+        const origStart = groqItems[gFrom].start;
+        const origEnd = groqItems[gTo].end;
+        const origSpan = origEnd - origStart;
+        let canAffine = origSpan >= 0.08;
+        if (canAffine) {
+          for (let k = gFrom; k <= gTo; k++) {
+            const g = groqItems[k];
+            if (!(g.start >= origStart - 0.01 && g.end <= origEnd + 0.01 && g.end > g.start)) {
+              canAffine = false;
+              break;
+            }
+          }
+        }
+        if (canAffine) {
+          const scale = spanDur / origSpan;
+          for (let k = gFrom; k <= gTo; k++) {
+            const g = groqItems[k];
+            const relS = Math.max(0, Math.min(origSpan, g.start - origStart));
+            const relE = Math.max(relS, Math.min(origSpan, g.end - origStart));
+            alignedWords[k].start = safeStart + relS * scale;
+            alignedWords[k].end = safeStart + relE * scale;
+          }
+          return;
+        }
+      }
+
       const weights = [];
       let totalW = 0;
       for (let k = gFrom; k <= gTo; k++) {
@@ -958,36 +1186,78 @@
       let cursor = safeStart;
       for (let idx = 0; idx < count; idx++) {
         const k = gFrom + idx;
-        const dur = (weights[idx] / totalW) * spanDur;
+        const dur = spanDur > 0 ? (weights[idx] / totalW) * spanDur : 0;
+        const end = Number.isFinite(hardEnd)
+          ? Math.min(safeEnd, cursor + dur)
+          : Math.max(cursor + 0.03, cursor + dur);
         alignedWords[k].start = cursor;
-        alignedWords[k].end = Math.max(cursor + 0.03, cursor + dur);
-        cursor = alignedWords[k].end;
+        alignedWords[k].end = end;
+        cursor = end;
       }
     };
 
+    // Interpolate unmatched spans between consecutive anchors without overflowing into neighbors
     for (let a = 0; a < anchors.length - 1; a++) {
       const cur = anchors[a];
       const nxt = anchors[a + 1];
-      if (nxt.gIdx - cur.gIdx <= 1) continue;
-      let winStart = cleanTiny[cur.tIdx].end;
-      let winEnd = cleanTiny[nxt.tIdx].start;
-      if (nxt.tIdx - cur.tIdx > 1) {
-        winStart = cleanTiny[cur.tIdx + 1].start;
-        winEnd = cleanTiny[nxt.tIdx - 1].end;
+      const count = nxt.gIdx - cur.gIdx - 1;
+      if (count <= 0) continue;
+
+      let curEnd = alignedWords[cur.gIdx].end;
+      let nxtStart = alignedWords[nxt.gIdx].start;
+      let winStart = curEnd;
+      let winEnd = nxtStart;
+
+      if (nxt.tStartIdx - cur.tEndIdx > 1) {
+        const rawStart = cleanTiny[cur.tEndIdx + 1].start;
+        const rawEnd = cleanTiny[nxt.tStartIdx - 1].end;
+        if (curEnd < nxtStart) {
+          const clampedStart = Math.max(curEnd, Math.min(nxtStart, rawStart));
+          const clampedEnd = Math.max(curEnd, Math.min(nxtStart, rawEnd));
+          if (clampedEnd > clampedStart) {
+            winStart = clampedStart;
+            winEnd = clampedEnd;
+          }
+        }
       }
-      fillSpan(cur.gIdx + 1, nxt.gIdx - 1, winStart, winEnd);
+
+      if (winEnd - winStart < 0.02 * count) {
+        const curDur = alignedWords[cur.gIdx].end - alignedWords[cur.gIdx].start;
+        const nxtDur = alignedWords[nxt.gIdx].end - alignedWords[nxt.gIdx].start;
+        const borrowLeft = Math.max(0, Math.min(0.05, curDur * 0.2, curDur - 0.03));
+        const borrowRight = Math.max(0, Math.min(0.05, nxtDur * 0.2, nxtDur - 0.03));
+        if (borrowLeft > 0) {
+          alignedWords[cur.gIdx].end -= borrowLeft;
+          curEnd = alignedWords[cur.gIdx].end;
+        }
+        if (borrowRight > 0) {
+          alignedWords[nxt.gIdx].start += borrowRight;
+          nxtStart = alignedWords[nxt.gIdx].start;
+        }
+        winStart = curEnd;
+        winEnd = nxtStart;
+      }
+
+      fillSpan(cur.gIdx + 1, nxt.gIdx - 1, winStart, winEnd, alignedWords[nxt.gIdx].start);
     }
 
     // Leading unmatched words before first anchor
     const first = anchors[0];
     if (first.gIdx > 0) {
-      if (first.tIdx > 0) {
-        fillSpan(0, first.gIdx - 1, cleanTiny[0].start, cleanTiny[first.tIdx - 1].end);
+      const hardEnd = alignedWords[first.gIdx].start;
+      if (first.tStartIdx > 0) {
+        let ws = Math.min(hardEnd, cleanTiny[0].start);
+        let we = Math.min(hardEnd, cleanTiny[first.tStartIdx - 1].end);
+        if (we <= ws) {
+          ws = Math.max(0, hardEnd - 0.1 * first.gIdx);
+          we = hardEnd;
+        }
+        fillSpan(0, first.gIdx - 1, ws, we, hardEnd);
       } else {
-        const shift = cleanTiny[first.tIdx].start - groqItems[first.gIdx].start;
+        const shift = hardEnd - groqItems[first.gIdx].start;
         for (let k = 0; k < first.gIdx; k++) {
-          const s = Math.max(0, Math.min(cleanTiny[first.tIdx].start - 0.03, groqItems[k].start + shift));
-          const e = Math.max(s + 0.03, Math.min(cleanTiny[first.tIdx].start, groqItems[k].end + shift));
+          const s = Math.max(0, Math.min(hardEnd, groqItems[k].start + shift));
+          const e = Math.max(s, Math.min(hardEnd, groqItems[k].end + shift));
           alignedWords[k].start = s;
           alignedWords[k].end = e;
         }
@@ -997,12 +1267,15 @@
     // Trailing unmatched words after last anchor
     const last = anchors[anchors.length - 1];
     if (last.gIdx < n - 1) {
-      if (last.tIdx < m - 1) {
-        fillSpan(last.gIdx + 1, n - 1, cleanTiny[last.tIdx + 1].start, cleanTiny[m - 1].end);
+      const lastEnd = alignedWords[last.gIdx].end;
+      if (last.tEndIdx < m - 1) {
+        const ws = Math.max(lastEnd, cleanTiny[last.tEndIdx + 1].start);
+        const we = Math.max(ws + 0.04 * (n - 1 - last.gIdx), cleanTiny[m - 1].end);
+        fillSpan(last.gIdx + 1, n - 1, ws, we, Infinity);
       } else {
-        const shift = cleanTiny[last.tIdx].end - groqItems[last.gIdx].end;
+        const shift = lastEnd - groqItems[last.gIdx].end;
         for (let k = last.gIdx + 1; k < n; k++) {
-          const s = Math.max(cleanTiny[last.tIdx].end, groqItems[k].start + shift);
+          const s = Math.max(lastEnd, groqItems[k].start + shift);
           const e = Math.max(s + 0.03, groqItems[k].end + shift);
           alignedWords[k].start = s;
           alignedWords[k].end = e;
@@ -1010,42 +1283,106 @@
       }
     }
 
-    // Enforce monotonic timestamps across alignedWords
+    // Enforce strict non-overlapping monotonic timestamps across alignedWords
     for (let k = 0; k < alignedWords.length; k++) {
       const w = alignedWords[k];
-      if (k > 0 && w.start < alignedWords[k - 1].start) {
-        w.start = alignedWords[k - 1].start;
+      if (w.start < 0) w.start = 0;
+      if (k > 0) {
+        const prev = alignedWords[k - 1];
+        if (w.start < prev.start) {
+          w.start = prev.start;
+        }
+        if (prev.end > w.start) {
+          prev.end = Math.max(prev.start + 0.01, w.start);
+          if (w.start < prev.end) {
+            w.start = prev.end;
+          }
+        }
       }
-      if (w.end < w.start + 0.03) {
-        w.end = w.start + 0.03;
+      if (w.end < w.start + 0.01) {
+        w.end = w.start + 0.01;
       }
     }
 
-    // Update segment boundaries using their matched words (by original Groq time range)
-    let wCursor = 0;
-    const alignedSegments = groqResult.segments.map((seg) => {
-      const origStart = Number(seg.start) || 0;
-      const origEnd = Math.max(Number(seg.end) || origStart + 0.05, origStart + 0.05);
-      const segWords = [];
-      const segWordCount = String(seg.text || '').trim().split(/\s+/).filter(Boolean).length;
-      while (wCursor < alignedWords.length) {
-        const origW = groqItems[wCursor];
-        const mid = (origW.start + origW.end) * 0.5;
-        if (mid < origStart - 0.25 && segWords.length === 0) {
-          wCursor++;
-          continue;
-        }
-        if (mid <= origEnd + 0.25 || (segWords.length < segWordCount && origW.start <= origEnd + 0.15)) {
-          segWords.push(alignedWords[wCursor]);
-          wCursor++;
-          if (segWords.length >= segWordCount && wCursor < alignedWords.length && groqItems[wCursor].start > origEnd + 0.05) {
-            break;
-          }
-        } else {
-          break;
+    // Deterministic segment-to-word mapping preserving every word
+    const segMeta = groqResult.segments.map((seg) => ({
+      origStart: Number(seg.start) || 0,
+      origEnd: Math.max(Number(seg.end) || (Number(seg.start) || 0) + 0.05, (Number(seg.start) || 0) + 0.05),
+      tokens: String(seg.text || '').trim().split(/\s+/).filter(Boolean).map(normalizeAlignToken),
+      nextTokIdx: 0,
+      words: []
+    }));
+
+    if (!hasExplicitWords) {
+      for (let k = 0; k < alignedWords.length; k++) {
+        const sIdx = groqItems[k].segIdx;
+        if (sIdx >= 0 && sIdx < segMeta.length) {
+          segMeta[sIdx].words.push(alignedWords[k]);
         }
       }
+    } else if (segMeta.length > 0) {
+      let curSeg = 0;
+      const distToRange = (t, s, e) => (t < s ? s - t : (t > e ? t - e : 0));
+      for (let k = 0; k < alignedWords.length; k++) {
+        const gi = groqItems[k];
+        const mid = (gi.start + gi.end) * 0.5;
+        let chosen = -1;
+        const scanEnd = Math.min(segMeta.length - 1, curSeg + 2);
+
+        if (gi.norm) {
+          for (let s = curSeg; s <= scanEnd; s++) {
+            const sm = segMeta[s];
+            const rem = sm.tokens.length - sm.nextTokIdx;
+            if (rem <= 0) continue;
+            const d = distToRange(mid, sm.origStart, sm.origEnd);
+            if (sm.tokens[sm.nextTokIdx] === gi.norm && (d <= 1.5 || s === curSeg)) {
+              chosen = s;
+              sm.nextTokIdx++;
+              break;
+            }
+          }
+          if (chosen < 0) {
+            // Check 1-token lookahead in curSeg / next segment for split punctuation differences
+            for (let s = curSeg; s <= scanEnd; s++) {
+              const sm = segMeta[s];
+              if (sm.nextTokIdx + 1 < sm.tokens.length && sm.tokens[sm.nextTokIdx + 1] === gi.norm) {
+                const d = distToRange(mid, sm.origStart, sm.origEnd);
+                if (d <= 1.5) {
+                  chosen = s;
+                  sm.nextTokIdx += 2;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        if (chosen < 0) {
+          let bestS = curSeg;
+          let bestDist = Infinity;
+          for (let s = curSeg; s < segMeta.length; s++) {
+            const sm = segMeta[s];
+            const d = distToRange(mid, sm.origStart, sm.origEnd);
+            if (d < bestDist) {
+              bestDist = d;
+              bestS = s;
+            }
+            if (d === 0) break;
+          }
+          chosen = bestS;
+          if (segMeta[chosen].nextTokIdx < segMeta[chosen].tokens.length) {
+            segMeta[chosen].nextTokIdx++;
+          }
+        }
+
+        segMeta[chosen].words.push(alignedWords[k]);
+        curSeg = chosen;
+      }
+    }
+
+    const alignedSegments = groqResult.segments.map((seg, sIdx) => {
       const nextSeg = Object.assign({}, seg);
+      const segWords = segMeta[sIdx] ? segMeta[sIdx].words : [];
       if (segWords.length) {
         nextSeg.start = segWords[0].start;
         nextSeg.end = Math.max(segWords[segWords.length - 1].end, nextSeg.start + 0.05);

@@ -456,7 +456,11 @@
       }
     }
 
-    return { segments: validSegments, words: filteredWords };
+    const result = { segments: validSegments, words: filteredWords };
+    if (typeof data.language === 'string' && data.language.trim()) {
+      result.language = data.language.trim();
+    }
+    return result;
   }
 
   async function requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, ctx = {}) {
