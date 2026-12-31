@@ -8,10 +8,7 @@
   border-radius: 22px;
   border: none;
   background: color-mix(in srgb, var(--md-primary-container) 34%, var(--bg-elevated));
-  transition: transform 0.14s ease, background-color 0.16s ease;
-}
-#hubPanelVideo .file-box.home-drop:hover {
-  background: color-mix(in srgb, var(--md-primary-container) 46%, var(--bg-elevated));
+  transition: transform 0.14s ease;
 }
 .home-drop-icon {
   flex-shrink: 0;

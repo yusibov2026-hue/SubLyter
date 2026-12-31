@@ -309,7 +309,11 @@
       resetThanks();
       if (reviewBackdrop) reviewBackdrop.classList.add('show');
       reviewModal.classList.add('show');
-      [prosEl, consEl, ideasEl].forEach(autoGrowTextarea);
+      requestAnimationFrame(() => {
+        [prosEl, consEl, ideasEl].forEach((el) => {
+          if (el && el.value) autoGrowTextarea(el);
+        });
+      });
       syncBodyModalClass();
     }
 
@@ -331,7 +335,7 @@
         cons: consEl ? consEl.value.trim() : '',
         ideas: ideasEl ? ideasEl.value.trim() : '',
         lang: appNs.i18n && typeof appNs.i18n.getLang === 'function' ? appNs.i18n.getLang() : 'en',
-        appVersion: '1.6.1'
+        appVersion: '1.6.2'
       };
     }
 

@@ -5,13 +5,12 @@
   position: fixed;
   inset: 0;
   background: rgba(8, 11, 20, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   z-index: 100000;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.24s ease, visibility 0s linear 0.24s;
+  will-change: opacity;
+  transition: opacity 0.20s ease-out, visibility 0s linear 0.20s;
 }
 body[data-m3-mode="light"] #reviewPromptBackdrop,
 body[data-m3-mode="light"] #reviewBackdrop,
@@ -26,7 +25,7 @@ body[data-m3-mode="light"] #donateBackdrop {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition: opacity 0.24s ease, visibility 0s linear 0s;
+  transition: opacity 0.22s ease-out, visibility 0s linear 0s;
 }
 
 #m3ReviewPromptModal,
@@ -36,7 +35,7 @@ body[data-m3-mode="light"] #donateBackdrop {
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate3d(-50%, calc(-50% + 28px), 0) scale(0.92);
+  transform: translate3d(-50%, calc(-50% + 22px), 0) scale(0.94);
   width: 93%;
   max-width: 424px;
   max-height: 90vh;
@@ -45,30 +44,27 @@ body[data-m3-mode="light"] #donateBackdrop {
   scrollbar-width: none;
   background: var(--bg-surface);
   color: var(--md-on-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 50%, transparent);
-  border-radius: 32px;
+  border: 1px solid color-mix(in srgb, var(--border-soft) 45%, transparent);
+  border-radius: 34px;
   padding: 20px 18px 18px;
   z-index: 100002;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  box-shadow:
-    0 28px 64px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  contain: layout style paint;
   will-change: transform, opacity;
   transition:
-    opacity 0.20s cubic-bezier(0.4, 0, 1, 1),
-    transform 0.22s cubic-bezier(0.4, 0, 1, 1),
-    visibility 0s linear 0.22s;
+    opacity 0.18s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.20s cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s linear 0.20s;
 }
 #m3ReviewPromptModal,
 #m3ReviewModal {
-  background:
-    radial-gradient(110% 42% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
-    var(--bg-main);
+  background: var(--bg-main);
 }
 #m3ReviewModal {
   padding: 12px 18px 18px;
@@ -86,15 +82,11 @@ body[data-m3-mode="light"] #m3DonatePromptModal,
 body[data-m3-mode="light"] #m3DonateModal {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.08);
-  box-shadow:
-    0 26px 56px rgba(15, 23, 42, 0.20),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  box-shadow: none;
 }
 body[data-m3-mode="light"] #m3ReviewPromptModal,
 body[data-m3-mode="light"] #m3ReviewModal {
-  background:
-    radial-gradient(110% 42% at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%),
-    var(--bg-main);
+  background: var(--bg-main);
 }
 #m3ReviewPromptModal.show,
 #m3ReviewModal.show,
@@ -105,8 +97,8 @@ body[data-m3-mode="light"] #m3ReviewModal {
   pointer-events: auto;
   transform: translate3d(-50%, -50%, 0) scale(1);
   transition:
-    opacity 0.26s cubic-bezier(0.2, 0, 0, 1),
-    transform 0.40s cubic-bezier(0.22, 1.1, 0.36, 1),
+    opacity 0.22s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.28s cubic-bezier(0.22, 1.06, 0.36, 1),
     visibility 0s linear 0s;
 }
 #m3ReviewModal.show {
@@ -114,7 +106,7 @@ body[data-m3-mode="light"] #m3ReviewModal {
   max-height: calc(100dvh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 20px);
 }
 body.ime-open #m3ReviewModal.show {
-  transition: opacity 0.18s ease, transform 0.06s linear;
+  transition: opacity 0.16s ease, transform 0.06s linear;
 }
 body.ime-animating #m3ReviewModal.show {
   transition: none !important;
@@ -141,7 +133,7 @@ body.ime-animating #m3ReviewModal.show {
   background: transparent;
 }
 
-/* Material 3 Expressive scalloped star emblem */
+/* Material 3 Expressive scalloped yellow-star emblem */
 .m3-review-emblem {
   position: relative;
   width: 78px;
@@ -162,19 +154,18 @@ body.ime-animating #m3ReviewModal.show {
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: var(--md-primary-container);
-  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent) 26%, transparent));
-  transition: transform 0.45s cubic-bezier(0.22, 1.25, 0.36, 1);
+  fill: color-mix(in srgb, #facc15 16%, var(--bg-surface));
+  transition: transform 0.35s cubic-bezier(0.22, 1.15, 0.36, 1);
 }
-.m3-review-emblem.compact .m3-review-emblem-shape {
-  filter: drop-shadow(0 5px 12px color-mix(in srgb, var(--accent) 22%, transparent));
+body[data-m3-mode="light"] .m3-review-emblem-shape {
+  fill: color-mix(in srgb, #facc15 24%, #ffffff);
 }
 #m3ReviewPromptModal.show .m3-review-emblem-shape,
 #m3ReviewModal.show .m3-review-emblem-shape {
-  animation: m3ReviewBadgeSpin 0.72s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation: m3ReviewBadgeSpin 0.55s cubic-bezier(0.22, 1.15, 0.36, 1) both;
 }
 @keyframes m3ReviewBadgeSpin {
-  0% { transform: scale(0.72) rotate(-28deg); opacity: 0.4; }
+  0% { transform: scale(0.78) rotate(-22deg); opacity: 0.5; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 .m3-review-emblem-star {
@@ -182,22 +173,25 @@ body.ime-animating #m3ReviewModal.show {
   z-index: 1;
   width: 30px;
   height: 30px;
-  fill: var(--md-on-primary-container);
-  transition: transform 0.3s cubic-bezier(0.22, 1.25, 0.36, 1);
+  fill: #facc15;
+  transition: transform 0.24s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 .m3-review-emblem.compact .m3-review-emblem-star {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
 }
 body[data-m3-mode="light"] .m3-review-emblem-star {
-  fill: var(--md-primary);
+  fill: #eab308;
 }
 .m3-review-sparkle {
   position: absolute;
   border-radius: 999px;
-  background: var(--md-primary);
+  background: #facc15;
   pointer-events: none;
   opacity: 0.85;
+}
+body[data-m3-mode="light"] .m3-review-sparkle {
+  background: #eab308;
 }
 .m3-review-sparkle.s1 {
   width: 7px;
@@ -228,7 +222,6 @@ body[data-m3-mode="light"] .m3-review-emblem-star {
 body[data-m3-mode="light"] .m3-review-quick-stars {
   background: var(--bg-surface);
   border-color: rgba(15, 23, 42, 0.06);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
 }
 .m3-review-qstar {
   width: 40px;
@@ -236,45 +229,47 @@ body[data-m3-mode="light"] .m3-review-quick-stars {
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: color-mix(in srgb, var(--md-primary) 48%, var(--md-on-surface-variant));
+  color: color-mix(in srgb, #facc15 62%, var(--md-on-surface-variant));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
+  transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
 }
 .m3-review-qstar svg {
   width: 23px;
   height: 23px;
   fill: currentColor;
 }
-.m3-review-qstar:hover,
 .m3-review-qstar.active {
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
+  background: color-mix(in srgb, #facc15 18%, transparent);
+  color: #facc15;
 }
-body[data-m3-mode="light"] .m3-review-qstar:hover,
+body[data-m3-mode="light"] .m3-review-qstar {
+  color: color-mix(in srgb, #eab308 58%, var(--md-on-surface-variant));
+}
 body[data-m3-mode="light"] .m3-review-qstar.active {
-  color: var(--md-primary);
+  background: color-mix(in srgb, #facc15 24%, transparent);
+  color: #eab308;
 }
 .m3-review-qstar:active {
-  transform: scale(0.86);
+  transform: scale(0.88);
 }
 
 .m3-review-star-badge {
   width: 52px;
   height: 52px;
   border-radius: 18px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
+  background: color-mix(in srgb, #facc15 16%, var(--bg-surface));
+  color: #facc15;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 body[data-m3-mode="light"] .m3-review-star-badge {
-  color: var(--md-primary);
+  color: #eab308;
 }
 .m3-review-star-badge svg {
   width: 26px;
@@ -348,7 +343,8 @@ body[data-m3-mode="light"] .m3-review-star-badge {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease;
+  box-shadow: none;
+  transition: transform 0.12s ease, background 0.16s ease, color 0.16s ease;
 }
 .m3-review-close svg {
   width: 17px;
@@ -361,35 +357,33 @@ body[data-m3-mode="light"] .m3-review-star-badge {
 }
 body[data-m3-mode="light"] .m3-review-close {
   background: var(--bg-surface);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
 }
 .m3-review-close:active {
-  transform: scale(0.90);
+  transform: scale(0.92);
 }
 
-/* Expressive Material You Rating Card */
+/* Expressive Material You Rating Card with Yellow Stars */
 .m3-review-rating-card {
   padding: 14px;
-  border-radius: 24px;
+  border-radius: 26px;
   background: var(--bg-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 36%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-soft) 34%, transparent);
   display: flex;
   flex-direction: column;
   gap: 11px;
-  transition: background-color 0.25s ease, border-color 0.25s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 .m3-review-rating-card.has-rating {
-  background: color-mix(in srgb, var(--md-primary-container) 24%, var(--bg-surface));
-  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, #facc15 8%, var(--bg-surface));
+  border-color: color-mix(in srgb, #facc15 30%, transparent);
 }
 body[data-m3-mode="light"] .m3-review-rating-card {
   background: var(--bg-surface);
   border-color: rgba(15, 23, 42, 0.06);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
 }
 body[data-m3-mode="light"] .m3-review-rating-card.has-rating {
-  background: color-mix(in srgb, var(--md-primary-container) 34%, #ffffff);
-  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, #facc15 12%, #ffffff);
+  border-color: color-mix(in srgb, #eab308 32%, transparent);
 }
 .m3-review-rating-top {
   display: flex;
@@ -409,21 +403,22 @@ body[data-m3-mode="light"] .m3-review-rating-card.has-rating {
   align-items: center;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
+  background: color-mix(in srgb, #facc15 18%, var(--bg-elevated));
+  color: #facc15;
   font-size: 11.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   opacity: 0;
-  transform: scale(0.84);
-  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.22, 1.3, 0.36, 1);
+  transform: scale(0.86);
+  transition: opacity 0.16s ease, transform 0.20s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 .m3-review-rating-val.visible {
   opacity: 1;
   transform: scale(1);
 }
 body[data-m3-mode="light"] .m3-review-rating-val {
-  color: var(--md-primary);
+  background: color-mix(in srgb, #facc15 22%, #ffffff);
+  color: #ca8a04;
 }
 .m3-review-stars {
   display: grid;
@@ -435,17 +430,16 @@ body[data-m3-mode="light"] .m3-review-rating-val {
   border-radius: 18px;
   border: none;
   background: var(--bg-elevated);
-  color: color-mix(in srgb, var(--md-on-surface-variant) 54%, transparent);
+  color: color-mix(in srgb, var(--md-on-surface-variant) 50%, transparent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  box-shadow: none;
   transition:
-    transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1),
-    border-radius 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
+    transform 0.15s cubic-bezier(0.22, 1.3, 0.36, 1),
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 body[data-m3-mode="light"] .m3-review-star-btn {
   background: var(--bg-elevated);
@@ -454,30 +448,31 @@ body[data-m3-mode="light"] .m3-review-star-btn {
   width: 23px;
   height: 23px;
   fill: currentColor;
-  transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transition: transform 0.20s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 .m3-review-star-btn.active {
-  border-radius: 14px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, #facc15 18%, var(--bg-elevated));
+  color: #facc15;
+  box-shadow: none;
 }
 .m3-review-star-btn.active svg {
   transform: scale(1.08);
 }
 .m3-review-star-btn.just-selected svg {
-  animation: m3StarPop 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  animation: m3StarPop 0.32s cubic-bezier(0.22, 1.35, 0.36, 1) both;
 }
 @keyframes m3StarPop {
-  0% { transform: scale(0.75) rotate(-14deg); }
-  55% { transform: scale(1.26) rotate(8deg); }
+  0% { transform: scale(0.78) rotate(-12deg); }
+  55% { transform: scale(1.22) rotate(6deg); }
   100% { transform: scale(1.08) rotate(0deg); }
 }
 body[data-m3-mode="light"] .m3-review-star-btn.active {
-  color: var(--md-primary);
+  background: color-mix(in srgb, #facc15 24%, #ffffff);
+  color: #eab308;
 }
 .m3-review-star-btn:active {
-  transform: scale(0.88);
+  transform: scale(0.90);
 }
 
 /* Expressive Material You Filled Field Cards */
@@ -491,22 +486,17 @@ body[data-m3-mode="light"] .m3-review-star-btn.active {
   flex-direction: column;
   gap: 6px;
   padding: 12px 14px 10px;
-  border-radius: 22px;
+  border-radius: 24px;
   background: var(--bg-surface);
   border: 1px solid color-mix(in srgb, var(--border-soft) 34%, transparent);
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: border-color 0.16s ease;
 }
 body[data-m3-mode="light"] .m3-review-field {
   background: var(--bg-surface);
   border-color: rgba(15, 23, 42, 0.06);
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.045);
 }
 .m3-review-field:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .m3-review-field-head {
   display: flex;
@@ -620,16 +610,17 @@ body[data-m3-mode="light"] .m3-review-field-ideas .m3-review-field-ic {
   font-weight: 700;
   letter-spacing: -0.005em;
   cursor: pointer;
+  box-shadow: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: transform 0.14s ease, opacity 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.12s ease, opacity 0.16s ease;
 }
 .m3-review-btn-primary {
   background: var(--accent);
   color: var(--on-accent, #ffffff);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: none;
 }
 .m3-review-send-ic {
   width: 17px;
@@ -647,7 +638,6 @@ body[data-m3-mode="light"] .m3-review-field-ideas .m3-review-field-ic {
 body[data-m3-mode="light"] .m3-review-btn-tonal {
   background: var(--bg-surface);
   color: var(--md-on-surface-variant);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
 .m3-review-btn-primary:active,
 .m3-review-btn-tonal:active {
@@ -659,7 +649,7 @@ body[data-m3-mode="light"] .m3-review-btn-tonal {
   position: absolute;
   inset: 0;
   z-index: 6;
-  border-radius: 32px;
+  border-radius: 34px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -668,9 +658,7 @@ body[data-m3-mode="light"] .m3-review-btn-tonal {
   gap: 0.16em;
   padding: 28px;
   text-align: center;
-  background:
-    radial-gradient(100% 60% at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
-    var(--bg-main);
+  background: var(--bg-main);
   color: var(--md-on-surface);
   font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
   font-size: 23px;
@@ -678,21 +666,19 @@ body[data-m3-mode="light"] .m3-review-btn-tonal {
   line-height: 1.3;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
 }
 .m3-review-thanks[hidden] { display: none; }
 .m3-review-thanks.show { opacity: 1; }
 body[data-m3-mode="light"] .m3-review-thanks {
-  background:
-    radial-gradient(100% 60% at 50% 40%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
-    var(--bg-main);
+  background: var(--bg-main);
 }
 .m3-review-thanks-word {
   display: inline-block;
   color: var(--accent);
   opacity: 0;
   transform: translateY(10px) scale(0.86);
-  animation: m3ThanksWord 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.2) forwards;
+  animation: m3ThanksWord 0.36s cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards;
 }
 @keyframes m3ThanksWord {
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -700,17 +686,17 @@ body[data-m3-mode="light"] .m3-review-thanks {
 
 .review-check-ic { display: none; }
 #reviewToggle.thanks {
-  transform: scale(1.08);
-  background: color-mix(in srgb, var(--accent) 24%, var(--bg-surface));
-  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 34%, transparent);
+  transform: scale(1.06);
+  background: var(--bg-elevated);
+  box-shadow: none;
 }
 #reviewToggle.thanks .review-star-ic { display: none; }
 #reviewToggle.thanks .review-check-ic {
   display: block;
-  animation: m3ThanksPop 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+  animation: m3ThanksPop 0.42s cubic-bezier(0.22, 1.25, 0.36, 1) both;
 }
 @keyframes m3ThanksPop {
-  0% { transform: scale(0.2) rotate(-18deg); opacity: 0; }
-  60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  0% { transform: scale(0.25) rotate(-16deg); opacity: 0; }
+  60% { transform: scale(1.14) rotate(4deg); opacity: 1; }
   100% { transform: none; opacity: 1; }
 }

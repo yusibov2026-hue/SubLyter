@@ -96,11 +96,11 @@ body {
   letter-spacing: -0.025em;
   line-height: 1.1;
   color: var(--accent);
-  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 26%, transparent);
+  text-shadow: none;
   margin: 0;
   flex: 1 1 auto;
   min-width: 0;
-  transition: color 0.3s, text-shadow 0.3s, font-size 0.15s ease;
+  transition: color 0.25s, font-size 0.15s ease;
 }
 
 #reviewToggle,
@@ -127,27 +127,28 @@ body {
 #settingsToggle {
   margin-right: -3px;
 }
-#reviewToggle:hover,
-#donateToggle:hover,
-#settingsToggle:hover { background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface)); }
 #reviewToggle:active,
 #donateToggle:active,
-#settingsToggle:active { background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface)); }
-#reviewToggle:active { transform: scale(0.93); }
+#settingsToggle:active {
+  background: var(--bg-elevated);
+  box-shadow: none;
+}
+#reviewToggle:active,
+#donateToggle:active { transform: scale(0.93); }
 #donateToggle.open {
-  transform: scale(1.06);
-  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
+  transform: scale(1.04);
+  background: var(--bg-elevated);
+  box-shadow: none;
 }
 #reviewToggle.open {
-  transform: scale(1.06);
-  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
+  transform: scale(1.04);
+  background: var(--bg-elevated);
+  box-shadow: none;
 }
 #settingsToggle.open {
   transform: rotate(360deg);
-  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--bg-elevated);
+  box-shadow: none;
 }
 #reviewToggle svg,
 #donateToggle svg,
@@ -207,7 +208,7 @@ select {
 select:active { transform: scale(0.985); }
 input:not([type="color"]):not([type="range"]):not([type="checkbox"]):focus,
 select:focus {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: none;
 }
 
 #model,
@@ -240,10 +241,8 @@ input[type="range"] {
   user-select: none;
   transition: transform 0.12s ease-out, background 0.12s ease-out;
 }
-.file-box:hover { background: color-mix(in srgb, var(--accent) 8%, var(--bg-elevated)); }
 .file-box:active {
   transform: scale(0.98);
-  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elevated));
 }
 
 .file-pill {
@@ -257,15 +256,10 @@ input[type="range"] {
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
-  transition: transform 0.1s ease-out, filter 0.1s ease-out, background 0.1s ease-out;
+  transition: transform 0.1s ease-out;
   flex-shrink: 0;
 }
-.file-pill:hover {
-  background: var(--accent);
-  color: var(--on-accent, #041016);
-  filter: brightness(1.08);
-}
-.file-pill:active { transform: scale(0.92); }
+.file-pill:active { transform: scale(0.94); }
 
 #fileName {
   color: #cbd5e1;
@@ -298,10 +292,9 @@ button#btn {
   color: var(--on-accent, #041016);
   border: none;
   box-shadow: none;
-  transition: transform 0.1s ease-out, filter 0.1s ease-out, background 0.1s ease-out;
+  transition: transform 0.1s ease-out, background 0.1s ease-out;
 }
-button#btn:hover:not(:disabled):not(.cancel-mode) { filter: brightness(1.06); }
-button#btn:active:not(:disabled):not(.cancel-mode) { transform: scale(0.96); }
+button#btn:active:not(:disabled):not(.cancel-mode) { transform: scale(0.97); }
 button#btn.cancel-mode,
 button#btn.cancel-mode:hover,
 button#btn.cancel-mode:active,
@@ -361,15 +354,9 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
   gap: 6px;
   transition: transform 0.1s ease-out, background 0.1s ease-out;
 }
-#retryBtn:hover,
-#dlBtn:hover {
-  background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface));
-  color: #ffffff;
-}
 #retryBtn:active,
 #dlBtn:active {
-  transform: scale(0.94);
-  background: color-mix(in srgb, var(--accent) 24%, var(--bg-surface));
+  transform: scale(0.95);
 }
 #retryBtn svg.btn-icon-refresh { width: 19px; height: 19px; fill: currentColor; flex-shrink: 0; }
 #dlBtn svg.btn-icon-caret {
@@ -486,8 +473,7 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
   border: none;
   transition: transform 0.1s ease-out, background 0.1s ease-out;
 }
-#openBtn:hover { background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface)); color: #ffffff; }
-#openBtn:active { transform: scale(0.96); background: color-mix(in srgb, var(--accent) 24%, var(--bg-surface)); }
+#openBtn:active { transform: scale(0.96); }
 
 #status {
   color: #dbe2ef;
@@ -522,8 +508,7 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
   cursor: pointer;
   transition: transform 0.1s ease-out, filter 0.1s ease-out;
 }
-.status-settings-btn:hover { filter: brightness(1.08); }
-.status-settings-btn:active { transform: scale(0.94); }
+.status-settings-btn:active { transform: scale(0.95); }
 
 .hidden { display: none !important; }
 
