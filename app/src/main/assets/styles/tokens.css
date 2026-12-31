@@ -311,102 +311,10 @@ button#btn.cancel-mode:focus {
 }
 button#btn.cancel-mode:active { transform: scale(0.97); }
 
-.m3-status-card {
-  display: none;
-  margin: 10px 0 4px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg-elevated));
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.08));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-}
-.m3-status-card.is-visible {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.m3-status-card.is-done {
-  background: color-mix(in srgb, #34d399 10%, var(--bg-elevated));
-  border-color: rgba(52, 211, 153, 0.34);
-  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.14);
-}
-.m3-status-card.is-error {
-  background: color-mix(in srgb, #f87171 10%, var(--bg-elevated));
-  border-color: rgba(248, 113, 113, 0.36);
-  box-shadow: 0 8px 22px rgba(239, 68, 68, 0.14);
-}
-.m3-status-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 22px;
-}
-.m3-status-orb {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  background: var(--accent);
-  position: relative;
-}
-.m3-status-card.is-done .m3-status-orb { background: #34d399; }
-.m3-status-card.is-error .m3-status-orb { background: #f87171; }
-.m3-status-card.is-busy .m3-status-orb::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.45;
-  animation: statusOrbPulse 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-@keyframes statusOrbPulse {
-  0% { transform: scale(0.75); opacity: 0.55; }
-  70% { transform: scale(1.75); opacity: 0; }
-  100% { transform: scale(1.75); opacity: 0; }
-}
-.m3-status-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.m3-status-meta {
-  color: color-mix(in srgb, #cbd5e1 78%, var(--accent));
-  font-size: 11.8px;
-  font-weight: 500;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.m3-status-meta:empty { display: none; }
-.m3-status-pct {
-  flex: 0 0 auto;
-  font-size: 11.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-}
-.m3-status-pct:empty { display: none; }
-.m3-status-card.is-done .m3-status-pct {
-  background: rgba(52, 211, 153, 0.16);
-  color: #6ee7b7;
-}
-.m3-status-card.is-error .m3-status-pct {
-  background: rgba(248, 113, 113, 0.16);
-  color: #fca5a5;
-}
-
 #progressWrap {
   width: 100%;
-  height: 5px;
-  margin: 0;
+  height: 6px;
+  margin: 6px auto 8px;
   background: rgba(255, 255, 255, 0.08);
   border-radius: 999px;
   overflow: hidden;
@@ -415,24 +323,9 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
 #progressBar {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #ffffff));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent);
   border-radius: 999px;
-  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  position: relative;
-  overflow: hidden;
-}
-.m3-status-card.is-busy #progressBar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
-  transform: translate3d(-100%, 0, 0);
-  animation: progressShimmer 1.35s linear infinite;
-}
-@keyframes progressShimmer {
-  0% { transform: translate3d(-100%, 0, 0); }
-  100% { transform: translate3d(100%, 0, 0); }
+  transition: width 0.25s ease;
 }
 
 .action-row {
@@ -587,12 +480,12 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
 #openBtn:active { transform: scale(0.96); }
 
 #status {
-  color: #eef2ff;
+  color: #cbd5e1;
   font-size: 13.5px;
-  line-height: 1.35;
-  font-weight: 600;
-  margin: 0;
-  text-align: left;
+  line-height: 1.4;
+  font-weight: 500;
+  margin: 8px 0 4px;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 #status:empty { display: none; }

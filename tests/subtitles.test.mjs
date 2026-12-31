@@ -1029,5 +1029,34 @@ test('findBestDualCue combines all raw original cues inside a grouped full-sente
   assert.equal(paired.words.length, 7);
 });
 
+test('groupDualCuePairs keeps translated and original sentences strictly 1-to-1 with identical boundaries', () => {
+  const orig = [
+    { start: 0.0, end: 2.0, text: 'Hello everyone,', words: [] },
+    { start: 2.1, end: 4.5, text: 'welcome back to the channel.', words: [] },
+    { start: 4.7, end: 7.0, text: 'Today we test SubLyter. It is fast.', words: [] }
+  ];
+  const trans = [
+    { start: 0.0, end: 2.0, text: 'Привет всем,', words: [] },
+    { start: 2.1, end: 4.5, text: 'добро пожаловать на канал.', words: [] },
+    { start: 4.7, end: 7.0, text: 'Сегодня тестируем SubLyter. Он быстрый.', words: [] }
+  ];
+
+  const grouped = subtitles.groupDualCuePairs(trans, orig);
+  assert.equal(grouped.main.length, 2);
+  assert.equal(grouped.orig.length, 2);
+
+  assert.equal(grouped.main[0].text, 'Привет всем, добро пожаловать на канал.');
+  assert.equal(grouped.orig[0].text, 'Hello everyone, welcome back to the channel.');
+  assert.equal(grouped.main[0].start, grouped.orig[0].start);
+  assert.equal(grouped.main[0].end, grouped.orig[0].end);
+
+  // Mid-cue period must NOT split main and orig into mismatched lengths
+  assert.equal(grouped.main[1].text, 'Сегодня тестируем SubLyter. Он быстрый.');
+  assert.equal(grouped.orig[1].text, 'Today we test SubLyter. It is fast.');
+  assert.equal(grouped.main[1].start, grouped.orig[1].start);
+  assert.equal(grouped.main[1].end, grouped.orig[1].end);
+});
+
+
 
 

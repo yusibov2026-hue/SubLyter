@@ -665,6 +665,194 @@
     return activeIdx >= 0 ? origCues[activeIdx] : null;
   }
 
+  function endsWithSentencePunct(text) {
+    const tokens = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return false;
+    return isSentenceEndToken(tokens[tokens.length - 1], null);
+  }
+
+  function mergeCueGroupList(list) {
+    if (!list.length) return null;
+    if (list.length === 1) return list[0];
+    const parts = [];
+    const words = [];
+    let speaker;
+    let minStart = Infinity;
+    let maxEnd = 0;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c) continue;
+      const cs = Number(c.start);
+      const ce = Number(c.end);
+      if (isFinite(cs) && cs < minStart) minStart = cs;
+      if (isFinite(ce) && ce > maxEnd) maxEnd = ce;
+      const txt = String(c.text || '').trim();
+      if (txt) parts.push(txt);
+      if (speaker === undefined && typeof c.speaker === 'number' && isFinite(c.speaker)) {
+        speaker = c.speaker;
+      }
+      if (Array.isArray(c.words) && c.words.length) {
+        for (let j = 0; j < c.words.length; j++) words.push(c.words[j]);
+      } else if (txt) {
+        const tmp = { start: isFinite(cs) ? cs : 0, end: Math.max((isFinite(ce) ? ce : 0), (isFinite(cs) ? cs : 0) + 0.05), text: txt, words: [] };
+        distributeWords(tmp);
+        for (let j = 0; j < tmp.words.length; j++) words.push(tmp.words[j]);
+      }
+    }
+    const start = isFinite(minStart) ? minStart : 0;
+    const end = Math.max(maxEnd, start + 0.05);
+    const out = { start, end, text: parts.join(' ').trim(), words };
+    if (speaker !== undefined) out.speaker = speaker;
+    return out;
+  }
+
+  /**
+   * 1-to-1 lockstep pairing & whole-cue sentence grouping for Dual Subtitles.
+   * Guarantees groupedMain[k] and groupedOrig[k] cover the EXACT same cue indices
+   * and sentence boundaries — never splitting mid-cue, never more, never less.
+   */
+  function groupDualCuePairs(mainCues, origCues, opts = {}) {
+    if (!Array.isArray(mainCues) || !mainCues.length) return { main: [], orig: [] };
+    if (!Array.isArray(origCues) || !origCues.length) {
+      const m = opts.noMerge ? mainCues : groupCuesIntoSentences(mainCues, opts);
+      return { main: m, orig: m.map(() => null) };
+    }
+
+    // Step 1: Assign every origCue to at most ONE mainCue (1-to-1 exact index if aligned, else max-overlap owner)
+    const exactAligned = mainCues.length === origCues.length && mainCues.every((mc, i) => {
+      const oc = origCues[i];
+      if (!mc || !oc) return false;
+      return Math.abs((Number(mc.start) || 0) - (Number(oc.start) || 0)) <= 0.5 &&
+        Math.abs((Number(mc.end) || 0) - (Number(oc.end) || 0)) <= 0.6;
+    });
+
+    const pairedOrigByMain = mainCues.map(() => []);
+    if (exactAligned) {
+      for (let i = 0; i < mainCues.length; i++) {
+        pairedOrigByMain[i].push(origCues[i]);
+      }
+    } else {
+      // Assign each origCue to the single mainCue with greatest time overlap (prevents duplicating same orig sentence)
+      let mCursor = 0;
+      for (let oi = 0; oi < origCues.length; oi++) {
+        const oc = origCues[oi];
+        if (!oc) continue;
+        const oStart = Number(oc.start) || 0;
+        const oEnd = Math.max(Number(oc.end) || oStart + 0.05, oStart + 0.05);
+        while (mCursor < mainCues.length - 1 && (Number(mainCues[mCursor].end) || 0) < oStart - 0.5) {
+          mCursor++;
+        }
+        let bestIdx = -1;
+        let bestOv = 0;
+        const scanFrom = Math.max(0, mCursor - 2);
+        for (let mi = scanFrom; mi < mainCues.length; mi++) {
+          const mc = mainCues[mi];
+          if (!mc) continue;
+          const mStart = Number(mc.start) || 0;
+          const mEnd = Math.max(Number(mc.end) || mStart + 0.05, mStart + 0.05);
+          if (mStart > oEnd + 0.5 && mi > mCursor + 2) break;
+          const ov = Math.min(mEnd, oEnd) - Math.max(mStart, oStart);
+          if (ov > bestOv) {
+            bestOv = ov;
+            bestIdx = mi;
+          }
+        }
+        if (bestIdx >= 0 && bestOv > 0) {
+          pairedOrigByMain[bestIdx].push(oc);
+        }
+      }
+    }
+
+    const basePairs = mainCues.map((mc, i) => ({
+      main: mc,
+      orig: mergeCueGroupList(pairedOrigByMain[i])
+    }));
+
+    if (opts.noMerge) {
+      return {
+        main: basePairs.map((p) => p.main),
+        orig: basePairs.map((p) => p.orig)
+      };
+    }
+
+    // Step 2: Group pairs strictly at whole-cue boundaries so top & bottom stay 100% identical in scope
+    const maxWords = Number(opts.maxWords) > 0 ? Number(opts.maxWords) : 24;
+    const maxChars = Number(opts.maxChars) > 0 ? Number(opts.maxChars) : 150;
+    const maxGapSec = Number(opts.maxGapSec) > 0 ? Number(opts.maxGapSec) : 1.2;
+    const maxDurationSec = Number(opts.maxDurationSec) > 0 ? Number(opts.maxDurationSec) : 11;
+
+    const outMain = [];
+    const outOrig = [];
+    let grpMain = [];
+    let grpOrig = [];
+    let grpMainWords = 0;
+    let grpMainChars = 0;
+    let grpOrigWords = 0;
+    let grpOrigChars = 0;
+
+    const flushGroup = () => {
+      if (!grpMain.length) return;
+      const m = mergeCueGroupList(grpMain);
+      const o = mergeCueGroupList(grpOrig);
+      if (m) {
+        if (o) {
+          // Lock start/end of paired original cue cleanly to main cue so they appear & disappear together
+          o.start = m.start;
+          o.end = m.end;
+        }
+        outMain.push(m);
+        outOrig.push(o);
+      }
+      grpMain = [];
+      grpOrig = [];
+      grpMainWords = 0;
+      grpMainChars = 0;
+      grpOrigWords = 0;
+      grpOrigChars = 0;
+    };
+
+    for (let i = 0; i < basePairs.length; i++) {
+      const p = basePairs[i];
+      if (!p || !p.main) continue;
+      const mText = String(p.main.text || '').trim();
+      const oText = p.orig ? String(p.orig.text || '').trim() : '';
+      const mWords = mText ? mText.split(/\s+/).length : 0;
+      const oWords = oText ? oText.split(/\s+/).length : 0;
+
+      if (grpMain.length > 0) {
+        const prevMain = grpMain[grpMain.length - 1];
+        const gap = (Number(p.main.start) || 0) - (Number(prevMain.end) || 0);
+        const dur = (Number(p.main.end) || 0) - (Number(grpMain[0].start) || 0);
+        const prevSpk = typeof prevMain.speaker === 'number' ? prevMain.speaker : undefined;
+        const curSpk = typeof p.main.speaker === 'number' ? p.main.speaker : undefined;
+        const spkChanged = prevSpk !== undefined && curSpk !== undefined && prevSpk !== curSpk;
+        const exceedsLimits =
+          (grpMainWords + mWords > maxWords) ||
+          (grpOrigWords + oWords > maxWords) ||
+          (grpMainChars + mText.length > maxChars) ||
+          (grpOrigChars + oText.length > maxChars) ||
+          (dur > maxDurationSec);
+        if (spkChanged || gap >= maxGapSec || exceedsLimits) {
+          flushGroup();
+        }
+      }
+
+      grpMain.push(p.main);
+      if (p.orig) grpOrig.push(p.orig);
+      grpMainWords += mWords;
+      grpMainChars += mText.length + 1;
+      grpOrigWords += oWords;
+      grpOrigChars += oText.length + 1;
+
+      if (endsWithSentencePunct(mText) || (oText && endsWithSentencePunct(oText))) {
+        flushGroup();
+      }
+    }
+    flushGroup();
+
+    return { main: outMain, orig: outOrig };
+  }
+
   function mergeChunkResults(orderedItems) {
     const allSegments = [];
     const allWords = [];
@@ -1578,6 +1766,7 @@
     normalizeCueSequence,
     findActiveCueIndex,
     findBestDualCue,
+    groupDualCuePairs,
     mergeChunkResults,
     alignGroqWithTinyAsr,
     cloneCues,

@@ -82,6 +82,12 @@
     let cachedFullOrigSrc = null;
     let cachedFullOrigLen = -1;
     let cachedFullOrigResult = null;
+    let cachedDualMainSrc = null;
+    let cachedDualMainLen = -1;
+    let cachedDualOrigSrc = null;
+    let cachedDualOrigLen = -1;
+    let cachedDualMode = '';
+    let cachedDualResult = null;
     let overlayGeoRetryScheduled = false;
     let lastVideoWidth = 0;
     let lastVideoHeight = 0;
@@ -417,8 +423,44 @@
       return rawCues;
     }
 
+    function getActiveSubtitleTracks() {
+      const rawMain = getCues();
+      const dualOn = Boolean(typeof getDualSubEnabled === 'function' && getDualSubEnabled());
+      const rawOrig = (dualOn && typeof getOriginalCues === 'function') ? getOriginalCues() : [];
+      if (
+        dualOn &&
+        Array.isArray(rawMain) && rawMain.length &&
+        Array.isArray(rawOrig) && rawOrig.length &&
+        subtitlesMod && typeof subtitlesMod.groupDualCuePairs === 'function'
+      ) {
+        const modeKey = cachedWordMode === 'full' ? 'full' : 'word';
+        if (
+          rawMain === cachedDualMainSrc &&
+          rawMain.length === cachedDualMainLen &&
+          rawOrig === cachedDualOrigSrc &&
+          rawOrig.length === cachedDualOrigLen &&
+          modeKey === cachedDualMode &&
+          cachedDualResult
+        ) {
+          return cachedDualResult;
+        }
+        cachedDualMainSrc = rawMain;
+        cachedDualMainLen = rawMain.length;
+        cachedDualOrigSrc = rawOrig;
+        cachedDualOrigLen = rawOrig.length;
+        cachedDualMode = modeKey;
+        cachedDualResult = subtitlesMod.groupDualCuePairs(rawMain, rawOrig, { noMerge: modeKey !== 'full' });
+        return cachedDualResult;
+      }
+      return {
+        main: getRenderCues(rawMain, false),
+        orig: null
+      };
+    }
+
     function updateSubtitleFrame() {
-      const cues = getRenderCues(getCues(), false);
+      const tracks = getActiveSubtitleTracks();
+      const cues = tracks.main;
       if (!playerActive || !cues.length) return;
 
       const cuesUpdated = cues !== lastCuesRef || cues.length !== lastCuesLen;
@@ -436,13 +478,17 @@
 
       let origCue = null;
       if (idx >= 0 && typeof getDualSubEnabled === 'function' && getDualSubEnabled()) {
-        const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
-        if (origCues && origCues.length) {
-          if (typeof subtitlesMod.findBestDualCue === 'function') {
-            origCue = subtitlesMod.findBestDualCue(origCues, cues[idx], t, offsetSec, holdSec, cachedWordMode === 'full' ? -1 : idx);
-          } else {
-            const origIdx = subtitlesMod.findActiveCueIndex(origCues, t, offsetSec, holdSec, -1);
-            if (origIdx >= 0 && origCues[origIdx]) origCue = origCues[origIdx];
+        if (tracks.orig && idx < tracks.orig.length) {
+          origCue = tracks.orig[idx] || null;
+        } else {
+          const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
+          if (origCues && origCues.length) {
+            if (typeof subtitlesMod.findBestDualCue === 'function') {
+              origCue = subtitlesMod.findBestDualCue(origCues, cues[idx], t, offsetSec, holdSec, cachedWordMode === 'full' ? -1 : idx);
+            } else {
+              const origIdx = subtitlesMod.findActiveCueIndex(origCues, t, offsetSec, holdSec, -1);
+              if (origIdx >= 0 && origCues[origIdx]) origCue = origCues[origIdx];
+            }
           }
         }
       }
@@ -540,17 +586,22 @@
       if (!wordEl || typeof onWordTap !== 'function') return;
       e.stopPropagation();
       e.preventDefault();
-      const cues = getRenderCues(getCues(), false);
+      const tracks = getActiveSubtitleTracks();
+      const cues = tracks.main;
       const cue = (currentCueIdx >= 0 && cues[currentCueIdx]) ? cues[currentCueIdx] : lastValidCue;
       const wasPlaying = !videoEl.paused;
       if (wasPlaying) videoEl.pause();
       const t = videoEl.currentTime || 0;
       const offsetSec = parseIntOr(subOffsetEl, 100) / 1000;
       const holdSec = parseIntOr(subHoldEl, 150) / 1000;
-      const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
-      const matchedOrig = (origCues && origCues.length && typeof subtitlesMod.findBestDualCue === 'function')
-        ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, cachedWordMode === 'full' ? -1 : currentCueIdx)
-        : null;
+      const matchedOrig = (tracks.orig && currentCueIdx >= 0 && currentCueIdx < tracks.orig.length)
+        ? tracks.orig[currentCueIdx]
+        : (() => {
+            const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
+            return (origCues && origCues.length && typeof subtitlesMod.findBestDualCue === 'function')
+              ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, cachedWordMode === 'full' ? -1 : currentCueIdx)
+              : null;
+          })();
       const tappedSecondary = fromSecondary || Boolean(wordEl.closest && wordEl.closest('.sub-dual-orig'));
       const mainText = cue ? cue.text : '';
       const origText = matchedOrig ? matchedOrig.text : '';
@@ -2124,6 +2175,12 @@
         cachedFullOrigSrc = null;
         cachedFullOrigLen = -1;
         cachedFullOrigResult = null;
+        cachedDualMainSrc = null;
+        cachedDualMainLen = -1;
+        cachedDualOrigSrc = null;
+        cachedDualOrigLen = -1;
+        cachedDualMode = '';
+        cachedDualResult = null;
         lastValidCue = null;
         currentOrigLine = '';
         currentSecondaryCue = null;

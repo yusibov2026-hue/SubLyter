@@ -1835,12 +1835,17 @@
     getCurrentFileName: () => currentFileName,
     getPlayerCtrl: () => playerCtrl,
     onDualSubToggled: (enabled, isUserAction) => {
-      if (enabled && wordModeSelect && wordModeSelect.value !== 'full') {
-        if (isUserAction || wordModeSelect.value === 'hidden') {
-          wordModeSelect.value = 'full';
-          if (playerCtrl) playerCtrl.resetCueCursor();
+      if (enabled) {
+        if (wordModeSelect && wordModeSelect.value !== 'full') {
+          if (isUserAction || wordModeSelect.value === 'hidden') {
+            wordModeSelect.value = 'full';
+          }
+        }
+        if (bottomEl && (bottomEl.value === '' || Number(bottomEl.value) === 5)) {
+          bottomEl.value = '1';
         }
       }
+      if (playerCtrl) playerCtrl.resetCueCursor();
       applySettings();
       if (enabled) syncDualSubState(true);
     },
@@ -1969,6 +1974,13 @@
         }
         if (!dualFullMigrated) {
           storageMod.safeSetStorage('sublater_dual_full_line_v1', '1');
+        }
+        const dualBottomMigrated = storageMod.safeGetStorage('sublater_dual_bottom_1_v1', '') === '1';
+        if (!dualBottomMigrated && bottomEl && (s.bottom === undefined || Number(bottomEl.value) === 5 || Number(bottomEl.value) === 12)) {
+          bottomEl.value = '1';
+        }
+        if (!dualBottomMigrated) {
+          storageMod.safeSetStorage('sublater_dual_bottom_1_v1', '1');
         }
       }
     } catch (e) {
