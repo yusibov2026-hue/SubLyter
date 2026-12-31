@@ -1171,11 +1171,18 @@ fun HybridVideoApp(
                             headers["Cross-Origin-Opener-Policy"] = "same-origin"
                             headers["Cross-Origin-Embedder-Policy"] = "credentialless"
                             headers["Cross-Origin-Resource-Policy"] = "same-origin"
+                            val safeStatusCode = if (res.statusCode in 100..299 || res.statusCode in 400..599) {
+                                res.statusCode
+                            } else {
+                                200
+                            }
+                            val safeReasonPhrase = res.reasonPhrase?.takeIf { it.isNotBlank() }
+                                ?: if (safeStatusCode == 404) "Not Found" else "OK"
                             return WebResourceResponse(
                                 mime,
-                                res.encoding ?: "utf-8",
-                                res.statusCode,
-                                res.reasonPhrase ?: "OK",
+                                res.encoding,
+                                safeStatusCode,
+                                safeReasonPhrase,
                                 headers,
                                 res.data
                             )
