@@ -939,4 +939,74 @@ test('groupCuesIntoSentences soft-breaks very long unpunctuated monologues clean
   assert.ok(out[0].text.endsWith(','), `expected clean comma break, got: ${out[0].text}`);
 });
 
+test('mergeChunkResults keeps tail words of a straddling 60s segment and rescues words for seam-rescued segments', () => {
+  const merged = subtitles.mergeChunkResults([
+    {
+      index: 0,
+      pos: 0,
+      cutoff: 0,
+      nextCutoff: 60.0,
+      segments: [
+        // Kept by chunk 0 (absMid = 59.4 < 60.0), but extends past 60.0 to 61.2
+        { start: 57.6, end: 61.2, text: 'First phrase crosses minute mark' }
+      ],
+      words: [
+        { word: 'First', start: 57.6, end: 58.2 },
+        { word: 'phrase', start: 58.3, end: 59.0 },
+        { word: 'crosses', start: 59.1, end: 59.9 },
+        { word: 'minute', start: 60.1, end: 60.6 },
+        { word: 'mark', start: 60.7, end: 61.2 }
+      ]
+    },
+    {
+      index: 1,
+      pos: 56.0,
+      cutoff: 60.0,
+      nextCutoff: 120.0,
+      segments: [
+        // Normal segment in chunk 1
+        { start: 6.0, end: 9.0, text: 'Next normal line' },
+        // Straddles 120.0s seam on the right: abs = 118.4..122.0, absMid = 120.2 >= 120.0 (dropped by chunk 1)
+        { start: 62.4, end: 66.0, text: 'Two minute seam sentence' }
+      ],
+      words: [
+        { word: 'Next', start: 6.0, end: 6.8 },
+        { word: 'normal', start: 6.9, end: 7.9 },
+        { word: 'line', start: 8.0, end: 9.0 },
+        { word: 'Two', start: 62.4, end: 63.1 },
+        { word: 'minute', start: 63.2, end: 64.0 },
+        { word: 'seam', start: 64.1, end: 64.9 },
+        { word: 'sentence', start: 65.0, end: 66.0 }
+      ]
+    },
+    {
+      index: 2,
+      pos: 116.0,
+      cutoff: 120.0,
+      nextCutoff: 200.0,
+      segments: [
+        // Dropped by chunk 2 too because abs = 118.2..121.4, absMid = 119.8 < 120.0
+        { start: 2.2, end: 5.4, text: 'Two minute seam sentence' },
+        { start: 7.0, end: 9.5, text: 'After two minutes' }
+      ],
+      words: [
+        { word: 'After', start: 7.0, end: 7.8 },
+        { word: 'two', start: 7.9, end: 8.5 },
+        { word: 'minutes', start: 8.6, end: 9.5 }
+      ]
+    }
+  ]);
+
+  const wordTexts = merged.allWords.map((w) => w.word);
+  // Tail words past 60.0s from chunk 0's kept segment must NOT be clipped
+  assert.ok(wordTexts.includes('minute'), 'expected tail word "minute" past 60s to be preserved');
+  assert.ok(wordTexts.includes('mark'), 'expected tail word "mark" past 60s to be preserved');
+
+  // Rescued 120s seam segment must exist AND bring its words with it
+  const segTexts = merged.allSegments.map((s) => s.text);
+  assert.ok(segTexts.includes('Two minute seam sentence'), 'expected 120s seam segment to be rescued');
+  assert.ok(wordTexts.includes('seam'), 'expected word "seam" of rescued segment to be preserved');
+  assert.ok(wordTexts.includes('sentence'), 'expected word "sentence" of rescued segment to be preserved');
+});
+
 

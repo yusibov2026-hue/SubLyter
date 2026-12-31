@@ -641,6 +641,8 @@
       const cPos = Number(item.pos) || 0;
       const cCutoff = Number(item.cutoff);
       const cNextCutoff = Number(item.nextCutoff);
+      const keptFlatIntervals = [];
+      const itemBoundaryCands = [];
 
       (item.segments || []).forEach((seg) => {
         const segStart = seg.start + cPos;
@@ -672,17 +674,23 @@
           const isRightSeam = idx < orderedItems.length - 1 &&
             isFinite(cNextCutoff) &&
             absMid >= cNextCutoff &&
-            segStart < cNextCutoff + 1.5 &&
-            segEnd > cNextCutoff - 1.5;
+            segStart < cNextCutoff + 3.0 &&
+            segEnd > cNextCutoff - 3.0;
           const isLeftSeam = idx > 0 &&
             isFinite(cCutoff) &&
             absMid < cCutoff &&
             segStart < cCutoff &&
             segEnd > cCutoff;
           if ((isRightSeam || isLeftSeam) && String(seg.text || '').trim()) {
-            const cand = { start: segStart, end: Math.max(segEnd, segStart + 0.1), text: seg.text };
+            const cand = {
+              start: segStart,
+              end: Math.max(segEnd, segStart + 0.1),
+              text: seg.text,
+              _candWords: []
+            };
             if (typeof seg.speaker === 'number') cand.speaker = seg.speaker;
             boundaryCandidates.push(cand);
+            itemBoundaryCands.push(cand);
           }
           return;
         }
@@ -692,19 +700,33 @@
           text: seg.text
         };
         if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
+        keptFlatIntervals.push({ start: segStart - 0.12, end: segEnd + 0.12 });
         allSegments.push(outSeg);
       });
 
       (item.words || []).forEach((w) => {
-        const absMid = (w.start + w.end) / 2 + cPos;
-        if (absMid < cCutoff || absMid >= cNextCutoff) return;
+        const wStart = w.start + cPos;
+        const wEnd = w.end + cPos;
+        const absMid = (wStart + wEnd) / 2;
+        const inCut = absMid >= cCutoff && absMid < cNextCutoff;
+        const inKeptSeg = !inCut && keptFlatIntervals.some((iv) => absMid >= iv.start && absMid <= iv.end);
         const outWord = {
           word: w.word,
-          start: w.start + cPos,
-          end: w.end + cPos
+          start: wStart,
+          end: wEnd
         };
         if (typeof w.speaker === 'number') outWord.speaker = w.speaker;
-        allWords.push(outWord);
+        if (inCut || inKeptSeg) {
+          allWords.push(outWord);
+        } else if (itemBoundaryCands.length) {
+          for (let ci = 0; ci < itemBoundaryCands.length; ci++) {
+            const cand = itemBoundaryCands[ci];
+            if (absMid >= cand.start - 0.15 && absMid <= cand.end + 0.15) {
+              cand._candWords.push(outWord);
+              break;
+            }
+          }
+        }
       });
     }
 
@@ -717,12 +739,16 @@
           return ov > minOverlap;
         });
         if (!covered) {
+          const rescuedWords = cand._candWords || [];
+          delete cand._candWords;
           allSegments.push(cand);
+          if (rescuedWords.length) allWords.push(...rescuedWords);
           rescuedAny = true;
         }
       }
       if (rescuedAny) {
         allSegments.sort((a, b) => a.start - b.start);
+        allWords.sort((a, b) => a.start - b.start);
       }
     }
 

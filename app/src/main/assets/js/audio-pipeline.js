@@ -108,11 +108,20 @@
       onLiveOriginalCues(normalizedOrig);
     }
 
+    const liveRightSeamMap = new Map();
+    const liveEmittedIntervalsMap = new Map();
+
     function sliceChunkToCues(chunkItem) {
       const cSegs = [];
       const cWords = [];
       const flatIntervals = [];
+      const rightSeamCands = [];
+      const leftSeamCands = [];
+      const cIdx = Number(chunkItem.index);
+
       (chunkItem.segments || []).forEach((seg) => {
+        const segStart = seg.start + chunkItem.pos;
+        const segEnd = seg.end + chunkItem.pos;
         const absMid = (seg.start + seg.end) / 2 + chunkItem.pos;
         const hasInline = Array.isArray(seg.words) && seg.words.length > 0;
         if (hasInline) {
@@ -136,21 +145,97 @@
           }
           return;
         }
-        if (absMid < chunkItem.cutoff || absMid >= chunkItem.nextCutoff) return;
-        const sObj = { start: seg.start + chunkItem.pos, end: seg.end + chunkItem.pos, text: seg.text };
+        if (absMid < chunkItem.cutoff || absMid >= chunkItem.nextCutoff) {
+          const isRightSeam = isFinite(chunkItem.nextCutoff) &&
+            absMid >= chunkItem.nextCutoff &&
+            segStart < chunkItem.nextCutoff + 3.0 &&
+            segEnd > chunkItem.nextCutoff - 3.0;
+          const isLeftSeam = cIdx > 0 &&
+            isFinite(chunkItem.cutoff) &&
+            absMid < chunkItem.cutoff &&
+            segStart < chunkItem.cutoff &&
+            segEnd > chunkItem.cutoff;
+          if ((isRightSeam || isLeftSeam) && String(seg.text || '').trim()) {
+            const cand = {
+              start: segStart,
+              end: Math.max(segEnd, segStart + 0.1),
+              text: seg.text,
+              _candWords: []
+            };
+            if (typeof seg.speaker === 'number') cand.speaker = seg.speaker;
+            if (isRightSeam) rightSeamCands.push(cand);
+            else leftSeamCands.push(cand);
+          }
+          return;
+        }
+        const sObj = { start: segStart, end: segEnd, text: seg.text };
         if (typeof seg.speaker === 'number') sObj.speaker = seg.speaker;
-        flatIntervals.push({ start: sObj.start - 0.1, end: sObj.end + 0.1 });
+        flatIntervals.push({ start: sObj.start - 0.12, end: sObj.end + 0.12 });
         cSegs.push(sObj);
       });
+
+      const allItemCands = rightSeamCands.concat(leftSeamCands);
       (chunkItem.words || []).forEach((w) => {
-        const absMid = (w.start + w.end) / 2 + chunkItem.pos;
+        const wStart = w.start + chunkItem.pos;
+        const wEnd = w.end + chunkItem.pos;
+        const absMid = (wStart + wEnd) / 2;
         const inCut = absMid >= chunkItem.cutoff && absMid < chunkItem.nextCutoff;
         const inKeptSeg = !inCut && flatIntervals.some((iv) => absMid >= iv.start && absMid <= iv.end);
-        if (!inCut && !inKeptSeg) return;
-        const wObj = { word: w.word, start: w.start + chunkItem.pos, end: w.end + chunkItem.pos };
+        const wObj = { word: w.word, start: wStart, end: wEnd };
         if (typeof w.speaker === 'number') wObj.speaker = w.speaker;
-        cWords.push(wObj);
+        if (inCut || inKeptSeg) {
+          cWords.push(wObj);
+        } else if (allItemCands.length) {
+          for (let ci = 0; ci < allItemCands.length; ci++) {
+            const cand = allItemCands[ci];
+            if (absMid >= cand.start - 0.15 && absMid <= cand.end + 0.15) {
+              cand._candWords.push(wObj);
+              break;
+            }
+          }
+        }
       });
+
+      if (rightSeamCands.length) {
+        liveRightSeamMap.set(cIdx, rightSeamCands);
+      }
+
+      // Rescue any phrase at the seam between chunk (cIdx - 1) and chunk cIdx dropped by both sides
+      const seamPool = [];
+      if (cIdx > 0) {
+        const prevRight = liveRightSeamMap.get(cIdx - 1);
+        if (prevRight && prevRight.length) {
+          seamPool.push(...prevRight);
+          liveRightSeamMap.delete(cIdx - 1);
+        }
+      }
+      if (leftSeamCands.length) seamPool.push(...leftSeamCands);
+
+      if (seamPool.length) {
+        const prevEmitted = (cIdx > 0 ? liveEmittedIntervalsMap.get(cIdx - 1) : null) || [];
+        let rescuedAny = false;
+        for (const cand of seamPool) {
+          const minOverlap = Math.min(0.15, (cand.end - cand.start) * 0.3);
+          const coveredCur = cSegs.some((kept) => (Math.min(cand.end, kept.end) - Math.max(cand.start, kept.start)) > minOverlap);
+          const coveredPrev = prevEmitted.some((kept) => (Math.min(cand.end, kept.end) - Math.max(cand.start, kept.start)) > minOverlap);
+          if (!coveredCur && !coveredPrev) {
+            const rescuedWords = cand._candWords || [];
+            const cleanSeg = { start: cand.start, end: cand.end, text: cand.text };
+            if (typeof cand.speaker === 'number') cleanSeg.speaker = cand.speaker;
+            cSegs.push(cleanSeg);
+            if (rescuedWords.length) cWords.push(...rescuedWords);
+            rescuedAny = true;
+          }
+        }
+        if (rescuedAny) {
+          cSegs.sort((a, b) => a.start - b.start);
+          cWords.sort((a, b) => a.start - b.start);
+        }
+      }
+
+      liveEmittedIntervalsMap.set(cIdx, cSegs.map((s) => ({ start: s.start, end: s.end })));
+      if (cIdx > 1) liveEmittedIntervalsMap.delete(cIdx - 2);
+
       return cSegs.length > 0 ? subtitlesMod.buildCues(cSegs, cWords, smartSplitEnabled) : [];
     }
 
@@ -1343,7 +1428,7 @@
                 const totalDuration = channelData.length / sampleRate;
                 const effectiveStart = (startFromSec > 0 && startFromSec < totalDuration - 1) ? startFromSec : 0;
                 const chunkDuration = isBatchMode ? 300 : 60;
-                const overlap = isBatchMode ? 6 : 2;
+                const overlap = isBatchMode ? 6 : 4;
                 const advance = chunkDuration - overlap;
 
                 const chunkTasks = [];
