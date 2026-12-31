@@ -343,13 +343,9 @@
   }
 
   async function sendToGroq(blob, filename, model, promptHint, signal, ctx = {}) {
-    const isCompressedAudio = Boolean(
-      (blob && typeof blob.type === 'string' && blob.type && !blob.type.includes('wav')) ||
-      /\.(m4a|mp3|ogg|opus|webm|flac|mp4)$/i.test(String(filename || ''))
-    );
     const peak = typeof ctx.chunkPeak === 'number' ? ctx.chunkPeak : null;
     const peakAlreadyGood = peak !== null && (peak >= 3500 || (peak > 0 && peak < 8));
-    if (!isCompressedAudio && !ctx.skipNormalize && !peakAlreadyGood) {
+    if (!ctx.skipNormalize && !peakAlreadyGood) {
       blob = await normalizeWavBlob(blob);
     }
     const res = await fetchGroqWithRotation(
@@ -371,7 +367,7 @@
       },
       signal,
       5,
-      Object.assign({ timeoutMs: isCompressedAudio ? 240000 : 90000 }, ctx)
+      Object.assign({ timeoutMs: 90000 }, ctx)
     );
 
     if (!res.ok) {
@@ -681,13 +677,7 @@
     }
 
     let completedBatches = 0;
-    const translateStartMs = Date.now();
     const tr = (key, vars, fallback) => (typeof ctx.t === 'function' ? ctx.t(key, vars) : fallback);
-    const fmtEta = (etaSec) => {
-      const sec = Math.max(1, Math.round(etaSec));
-      if (sec < 60) return tr('status.etaSec', { sec }, `~${sec}s`);
-      return tr('status.etaMinSec', { min: Math.floor(sec / 60), sec: sec % 60 }, `~${Math.floor(sec / 60)}m ${sec % 60}s`);
-    };
     await runWithConcurrency(batches, Math.max(1, Number(concurrency) || 6), async (bObj) => {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       const { batchIndex, startLine, batch, prevContext } = bObj;
@@ -706,17 +696,6 @@
         `⚡ Parallel translation: batch ${completedBatches} of ${batches.length} (lines ${fromLine}–${toLine})...`
       );
       if (statusElRef) statusElRef.innerText = msg;
-      if (typeof ctx.onStatusMeta === 'function') {
-        let meta = tr('status.metaBatch', { done: completedBatches, total: batches.length }, `Batch ${completedBatches} / ${batches.length}`);
-        if (completedBatches >= 1 && completedBatches < batches.length) {
-          const elapsedSec = (Date.now() - translateStartMs) / 1000;
-          if (elapsedSec >= 1.2) {
-            const etaSec = elapsedSec * ((batches.length - completedBatches) / completedBatches);
-            meta += ` · ${tr('status.metaEta', { eta: fmtEta(etaSec) }, `${fmtEta(etaSec)} left`)}`;
-          }
-        }
-        ctx.onStatusMeta(meta);
-      }
       if (typeof ctx.onStatus === 'function') ctx.onStatus(msg);
       if (typeof ctx.setProgress === 'function') ctx.setProgress(pct);
     });

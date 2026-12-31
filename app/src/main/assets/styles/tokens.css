@@ -480,13 +480,12 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
 #openBtn:active { transform: scale(0.96); }
 
 #status {
-  color: #cbd5e1;
+  color: #dbe2ef;
   font-size: 13.5px;
-  line-height: 1.4;
+  line-height: 1.5;
   font-weight: 500;
-  margin: 8px 0 4px;
+  margin: 10px 4px 2px;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 #status:empty { display: none; }
 
@@ -547,33 +546,7 @@ body[data-m3-mode="light"] #model option,
 body[data-m3-mode="light"] #translateLang option { background-color: #ffffff; color: #111520; }
 body[data-m3-mode="light"] #fileName,
 body[data-m3-mode="light"] #voiceFileName,
-body[data-m3-mode="light"] .m3-status-card {
-  background: color-mix(in srgb, var(--accent) 7%, #ffffff);
-  border-color: color-mix(in srgb, var(--accent) 22%, rgba(15, 23, 42, 0.08));
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-}
-body[data-m3-mode="light"] .m3-status-card.is-done {
-  background: color-mix(in srgb, #10b981 9%, #ffffff);
-  border-color: rgba(16, 185, 129, 0.34);
-}
-body[data-m3-mode="light"] .m3-status-card.is-error {
-  background: color-mix(in srgb, #ef4444 9%, #ffffff);
-  border-color: rgba(239, 68, 68, 0.34);
-}
-body[data-m3-mode="light"] #status { color: #111827; }
-body[data-m3-mode="light"] .m3-status-meta { color: #475569; }
-body[data-m3-mode="light"] .m3-status-pct {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
-}
-body[data-m3-mode="light"] .m3-status-card.is-done .m3-status-pct {
-  background: rgba(16, 185, 129, 0.14);
-  color: #047857;
-}
-body[data-m3-mode="light"] .m3-status-card.is-error .m3-status-pct {
-  background: rgba(239, 68, 68, 0.14);
-  color: #b91c1c;
-}
+body[data-m3-mode="light"] #status { color: #222c3c; }
 body[data-m3-mode="light"] .status-settings-btn {
   background: color-mix(in srgb, var(--accent) 14%, var(--bg-elevated));
   color: var(--accent);

@@ -200,10 +200,6 @@ class NativeBridge(private val manager: ExoPlayerManager) {
         manager.startNativeAudioExtractionMode(startSec, batchMode)
 
     @JavascriptInterface
-    fun startNativeAudioExtractionCompressed(startSec: Double, batchMode: Boolean, compressAac: Boolean): Boolean =
-        manager.startNativeAudioExtractionCompressed(startSec, batchMode, compressAac)
-
-    @JavascriptInterface
     fun startNativeAudioExtractionLinear(startSec: Double): Boolean =
         manager.startNativeAudioExtractionLinear(startSec)
 
