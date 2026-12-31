@@ -590,7 +590,7 @@
     return (t >= win.startTime && t < win.endTime) ? candidate : -1;
   }
 
-  /** Подбор парной реплики второго трека строго по перекрытию времени с основным титром (fallback по текущему t). */
+  /** Подбор парной реплики второго трека строго по перекрытию времени с основным титром (объединяя все исходные реплики, попавшие в окно mainCue). */
   function findBestDualCue(origCues, mainCue, t, offsetSec = 0, holdSec = 0, mainIdx = -1) {
     if (!Array.isArray(origCues) || !origCues.length) return null;
     if (mainCue && isFinite(mainCue.start) && isFinite(mainCue.end)) {
@@ -613,17 +613,51 @@
         }
       }
       const scanFrom = Math.max(0, center - 3);
-      const scanTo = Math.min(origCues.length - 1, center + 4);
+      const matched = [];
       let best = null;
       let bestOverlap = 0;
-      for (let i = scanFrom; i <= scanTo; i++) {
+      for (let i = scanFrom; i < origCues.length; i++) {
         const c = origCues[i];
         if (!c) continue;
-        const overlap = Math.min(mainCue.end, Number(c.end) || 0) - Math.max(mainCue.start, Number(c.start) || 0);
+        const cStart = Number(c.start) || 0;
+        const cEnd = Math.max(Number(c.end) || cStart + 0.05, cStart + 0.05);
+        if (cStart > mainCue.end + 0.25 && i > center + 4) break;
+        const overlap = Math.min(mainCue.end, cEnd) - Math.max(mainCue.start, cStart);
         if (overlap > bestOverlap) {
           bestOverlap = overlap;
           best = c;
         }
+        if (overlap > 0) {
+          const cDur = cEnd - cStart;
+          const cMid = (cStart + cEnd) * 0.5;
+          const mostlyInside = (overlap / cDur) >= 0.45 || (cMid >= mainCue.start - 0.12 && cMid <= mainCue.end + 0.12);
+          if (mostlyInside) {
+            matched.push(c);
+          }
+        }
+      }
+      if (matched.length === 1) return matched[0];
+      if (matched.length > 1) {
+        const mergedWords = [];
+        const parts = [];
+        for (let i = 0; i < matched.length; i++) {
+          const m = matched[i];
+          const txt = String(m.text || '').trim();
+          if (txt) parts.push(txt);
+          if (Array.isArray(m.words) && m.words.length) {
+            for (let j = 0; j < m.words.length; j++) mergedWords.push(m.words[j]);
+          } else if (txt) {
+            mergedWords.push({ word: txt, start: Number(m.start) || mainCue.start, end: Number(m.end) || mainCue.end });
+          }
+        }
+        const mStart = Number(matched[0].start) || mainCue.start;
+        const mEnd = Math.max(Number(matched[matched.length - 1].end) || mainCue.end, mStart + 0.05);
+        return {
+          start: mStart,
+          end: mEnd,
+          text: parts.join(' ').trim(),
+          words: mergedWords
+        };
       }
       if (best && bestOverlap > 0) return best;
     }

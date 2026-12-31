@@ -1009,4 +1009,25 @@ test('mergeChunkResults keeps tail words of a straddling 60s segment and rescues
   assert.ok(wordTexts.includes('sentence'), 'expected word "sentence" of rescued segment to be preserved');
 });
 
+test('findBestDualCue combines all raw original cues inside a grouped full-sentence translated cue', () => {
+  const rawOrig = [
+    { start: 0.0, end: 2.0, text: 'Hello everyone,', words: [{ word: 'Hello', start: 0.0, end: 0.8 }, { word: 'everyone,', start: 0.9, end: 2.0 }] },
+    { start: 2.1, end: 4.5, text: 'welcome back to the channel.', words: [{ word: 'welcome', start: 2.1, end: 2.8 }, { word: 'back', start: 2.9, end: 3.3 }, { word: 'to', start: 3.4, end: 3.6 }, { word: 'the', start: 3.7, end: 3.9 }, { word: 'channel.', start: 4.0, end: 4.5 }] },
+    { start: 4.7, end: 7.0, text: 'Today we test SubLyter.', words: [{ word: 'Today', start: 4.7, end: 5.2 }, { word: 'we', start: 5.3, end: 5.5 }, { word: 'test', start: 5.6, end: 6.1 }, { word: 'SubLyter.', start: 6.2, end: 7.0 }] }
+  ];
+  const groupedTranslatedMain = {
+    start: 0.0,
+    end: 4.5,
+    text: 'Привет всем, добро пожаловать на канал.'
+  };
+
+  const paired = subtitles.findBestDualCue(rawOrig, groupedTranslatedMain, 1.2, 0, 0, -1);
+  assert.ok(paired);
+  assert.equal(paired.start, 0.0);
+  assert.equal(paired.end, 4.5);
+  assert.equal(paired.text, 'Hello everyone, welcome back to the channel.');
+  assert.equal(paired.words.length, 7);
+});
+
+
 

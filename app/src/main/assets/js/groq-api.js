@@ -585,13 +585,16 @@
       }
 
       const received = new Set();
-      if (parsed && parsed.items && Array.isArray(parsed.items)) {
-        parsed.items.forEach((item) => {
-          const target = batch[item.id];
+      const applyParsedItems = (obj, targetBatch) => {
+        if (!obj || !Array.isArray(obj.items)) return;
+        obj.items.forEach((item) => {
+          const idNum = Number(item && item.id);
+          if (!Number.isInteger(idNum) || idNum < 0 || idNum >= targetBatch.length) return;
+          const target = targetBatch[idNum];
           if (target && typeof item.text === 'string') {
             const txt = item.text.trim();
             if (txt) {
-              received.add(item.id);
+              received.add(target);
               if (txt !== target.text) {
                 target.text = txt;
                 target._translated = true;
@@ -599,6 +602,38 @@
             }
           }
         });
+      };
+      applyParsedItems(parsed, batch);
+
+      // If LLM skipped a few items in the batch, do one focused retry for only the missing items
+      if (received.size > 0 && received.size < batch.length && !(signal && signal.aborted)) {
+        const missingBatch = batch.filter((c) => !received.has(c));
+        if (missingBatch.length > 0 && missingBatch.length <= 15) {
+          try {
+            const retryPayload = missingBatch.map((c, idx) => ({ id: idx, text: c.text }));
+            let retryParsed = null;
+            if (!hasGroqKeys && ctx.geminiKey) {
+              const gRes2 = await requestGeminiTranslationBatch(retryPayload, prevContext, targetLang, signal, ctx);
+              if (gRes2.ok) {
+                const gData2 = await gRes2.json();
+                const rawTxt2 = String((gData2.candidates && gData2.candidates[0] && gData2.candidates[0].content && gData2.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
+                retryParsed = JSON.parse(rawTxt2.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '') || '{}');
+              }
+            } else {
+              const r2 = await requestTranslationBatch(retryPayload, prevContext, targetLang, fallbackModel, signal, ctx);
+              if (r2.ok) {
+                const d2 = await r2.json();
+                const c2 = String((d2.choices && d2.choices[0] && d2.choices[0].message && d2.choices[0].message.content) || '').trim()
+                  .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+                retryParsed = JSON.parse(c2);
+              }
+            }
+            applyParsedItems(retryParsed, missingBatch);
+          } catch (retryErr) {
+            if (retryErr && retryErr.message === 'Cancelled by user.') throw retryErr;
+            diag.logWarn('groq.translateRetry', retryErr);
+          }
+        }
       }
       failed = batch.length - received.size;
     } catch (e) {

@@ -436,10 +436,10 @@
 
       let origCue = null;
       if (idx >= 0 && typeof getDualSubEnabled === 'function' && getDualSubEnabled()) {
-        const origCues = getRenderCues(typeof getOriginalCues === 'function' ? getOriginalCues() : [], true);
+        const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
         if (origCues && origCues.length) {
           if (typeof subtitlesMod.findBestDualCue === 'function') {
-            origCue = subtitlesMod.findBestDualCue(origCues, cues[idx], t, offsetSec, holdSec, idx);
+            origCue = subtitlesMod.findBestDualCue(origCues, cues[idx], t, offsetSec, holdSec, cachedWordMode === 'full' ? -1 : idx);
           } else {
             const origIdx = subtitlesMod.findActiveCueIndex(origCues, t, offsetSec, holdSec, -1);
             if (origIdx >= 0 && origCues[origIdx]) origCue = origCues[origIdx];
@@ -547,9 +547,9 @@
       const t = videoEl.currentTime || 0;
       const offsetSec = parseIntOr(subOffsetEl, 100) / 1000;
       const holdSec = parseIntOr(subHoldEl, 150) / 1000;
-      const origCues = getRenderCues(typeof getOriginalCues === 'function' ? getOriginalCues() : [], true);
+      const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
       const matchedOrig = (origCues && origCues.length && typeof subtitlesMod.findBestDualCue === 'function')
-        ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, currentCueIdx)
+        ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, cachedWordMode === 'full' ? -1 : currentCueIdx)
         : null;
       const tappedSecondary = fromSecondary || Boolean(wordEl.closest && wordEl.closest('.sub-dual-orig'));
       const mainText = cue ? cue.text : '';
