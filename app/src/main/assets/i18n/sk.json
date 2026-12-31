@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generovanie a titulky",
   "settings.hallucination": "Filter halucinácií",
   "settings.smartSplit": "Automaticky deliť dlhé frázy",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Rýchla kompresia zvuku (16 kHz)",
   "settings.genMode": "Režim generovania",
   "settings.genAll": "Všetko naraz",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Tạo & Phụ đề",
   "settings.hallucination": "Lọc ảo giác AI",
   "settings.smartSplit": "Tự động tách câu dài",
+  "settings.tinyAsrSync": "Đồng bộ từ chính xác (TinyASR)",
   "settings.fastAudio": "Nén âm thanh nhanh (16 kHz)",
   "settings.genMode": "Chế độ tạo",
   "settings.genAll": "Tạo toàn bộ một lần",

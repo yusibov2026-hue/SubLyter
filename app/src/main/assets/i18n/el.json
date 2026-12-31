@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Δημιουργία & Υπότιτλοι",
   "settings.hallucination": "Φίλτρο παραισθήσεων",
   "settings.smartSplit": "Αυτόματος διαχωρισμός μεγάλων φράσεων",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Γρήγορη συμπίεση ήχου (16 kHz)",
   "settings.genMode": "Λειτουργία δημιουργίας",
   "settings.genAll": "Όλα μαζί",

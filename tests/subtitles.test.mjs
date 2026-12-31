@@ -559,3 +559,101 @@ test('mergeChunkResults rescues left-edge straddling segments and keeps in-windo
   assert.ok(texts.includes('Straddling left edge'), 'expected straddling left-edge flat segment to be rescued');
   assert.ok(texts.includes('right inline'), 'expected post-cutoff inline words to be kept');
 });
+
+test('alignGroqWithTinyAsr keeps Groq text while snapping drifted DTW words to TinyASR timestamps', () => {
+  const groqRes = {
+    segments: [
+      { start: 0.0, end: 3.5, text: 'Second to last is an app called BatStats.' }
+    ],
+    words: [
+      { word: 'Second', start: 0.5, end: 0.7 },
+      { word: 'to', start: 0.7, end: 0.8 },
+      { word: 'last', start: 0.8, end: 1.0 },
+      { word: 'is', start: 1.0, end: 1.1 },
+      { word: 'an', start: 1.1, end: 1.2 },
+      { word: 'app', start: 1.2, end: 1.4 },
+      { word: 'called', start: 1.4, end: 1.6 },
+      { word: 'BatStats.', start: 1.6, end: 2.0 }
+    ]
+  };
+  const tinyWords = [
+    { word: 'Second', start: 1.00, end: 1.32 },
+    { word: 'to', start: 1.33, end: 1.44 },
+    { word: 'last', start: 1.45, end: 1.72 },
+    { word: 'is', start: 1.73, end: 1.85 },
+    { word: 'an', start: 1.86, end: 1.98 },
+    { word: 'app', start: 2.00, end: 2.25 },
+    { word: 'called', start: 2.26, end: 2.60 },
+    { word: 'BatStatus', start: 2.62, end: 3.24 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  assert.ok(out.matchRatio >= 0.85);
+  assert.equal(out.words.length, 8);
+  assert.equal(out.words[0].word, 'Second');
+  assert.equal(out.words[0].start, 1.00);
+  assert.equal(out.words[7].word, 'BatStats.');
+  assert.equal(out.words[7].start, 2.62);
+  assert.equal(out.words[7].end, 3.24);
+  assert.equal(out.segments[0].start, 1.00);
+  assert.equal(out.segments[0].end, 3.24);
+});
+
+test('alignGroqWithTinyAsr normalizes Cyrillic ё/е and interpolates unmatched words between anchors', () => {
+  const groqRes = {
+    segments: [
+      { start: 0.0, end: 4.0, text: 'Всё отлично работает через SubLyter прямо сейчас!' }
+    ],
+    words: [
+      { word: 'Всё', start: 0.1, end: 0.3 },
+      { word: 'отлично', start: 0.3, end: 0.6 },
+      { word: 'работает', start: 0.6, end: 0.9 },
+      { word: 'через', start: 0.9, end: 1.1 },
+      { word: 'SubLyter', start: 1.1, end: 1.5 },
+      { word: 'прямо', start: 1.5, end: 1.8 },
+      { word: 'сейчас!', start: 1.8, end: 2.1 }
+    ]
+  };
+  const tinyWords = [
+    { word: 'Все', start: 0.40, end: 0.62 },
+    { word: 'отлично', start: 0.64, end: 1.10 },
+    { word: 'работает', start: 1.12, end: 1.62 },
+    { word: 'через', start: 1.65, end: 1.98 },
+    { word: 'саблайтер', start: 2.02, end: 2.68 },
+    { word: 'прямо', start: 2.70, end: 3.04 },
+    { word: 'сейчас', start: 3.06, end: 3.55 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, true);
+  assert.equal(out.words[0].word, 'Всё');
+  assert.equal(out.words[0].start, 0.40);
+  // Unmatched brand name "SubLyter" takes the exact TinyASR spoken window of "саблайтер"
+  assert.equal(out.words[4].word, 'SubLyter');
+  assert.ok(out.words[4].start >= 2.01 && out.words[4].start <= 2.03);
+  assert.ok(out.words[4].end >= 2.67 && out.words[4].end <= 2.69);
+  assert.equal(out.words[6].end, 3.55);
+});
+
+test('alignGroqWithTinyAsr falls back safely when language/words do not match', () => {
+  const groqRes = {
+    segments: [{ start: 0.5, end: 2.5, text: 'こんにちは 世界 テスト' }],
+    words: [
+      { word: 'こんにちは', start: 0.5, end: 1.2 },
+      { word: '世界', start: 1.3, end: 1.8 },
+      { word: 'テスト', start: 1.9, end: 2.5 }
+    ]
+  };
+  const tinyWords = [
+    { word: 'hello', start: 0.4, end: 0.9 },
+    { word: 'world', start: 1.0, end: 1.5 },
+    { word: 'test', start: 1.6, end: 2.1 }
+  ];
+
+  const out = subtitles.alignGroqWithTinyAsr(groqRes, tinyWords);
+  assert.equal(out.aligned, false);
+  assert.deepEqual(out.words, groqRes.words);
+  assert.deepEqual(out.segments, groqRes.segments);
+});
+

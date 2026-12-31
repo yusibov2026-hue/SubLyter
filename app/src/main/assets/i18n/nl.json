@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generatie & Ondertitels",
   "settings.hallucination": "Hallucinatiefilter",
   "settings.smartSplit": "Lange zinnen splitsen",
+  "settings.tinyAsrSync": "Nauwkeurige woordsynchronisatie (TinyASR)",
   "settings.fastAudio": "Snelle audiocompressie (16 kHz)",
   "settings.genMode": "Generatiemodus",
   "settings.genAll": "Alles in één keer",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "التوليد والترجمة",
   "settings.hallucination": "مرشّح الهلوسة",
   "settings.smartSplit": "تقسيم العبارات الطويلة تلقائياً",
+  "settings.tinyAsrSync": "مزامنة دقيقة للكلمات (TinyASR)",
   "settings.fastAudio": "ضغط صوتي سريع (16 kHz)",
   "settings.genMode": "وضع التوليد",
   "settings.genAll": "دفعة واحدة",

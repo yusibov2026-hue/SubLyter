@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generavimas ir subtitrai",
   "settings.hallucination": "Haliucinacijų filtras",
   "settings.smartSplit": "Automatiškai skaidyti ilgas frazes",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Greitas garso glaudinimas (16 kHz)",
   "settings.genMode": "Generavimo režimas",
   "settings.genAll": "Viską iš karto",

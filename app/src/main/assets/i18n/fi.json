@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Luonti ja tekstitykset",
   "settings.hallucination": "Hallusinaatiosuodatin",
   "settings.smartSplit": "Jaa pitkät lauseet automaattisesti",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Nopea äänen pakkaus (16 kHz)",
   "settings.genMode": "Luontitila",
   "settings.genAll": "Kaikki kerralla",

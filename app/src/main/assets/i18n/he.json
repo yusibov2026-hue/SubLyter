@@ -188,6 +188,7 @@
   "settings.cardGeneration": "יצירה וכתוביות",
   "settings.hallucination": "מסנן הזיות",
   "settings.smartSplit": "פיצול אוטומטי של משפטים ארוכים",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "דחיסת שמע מהירה (16 kHz)",
   "settings.genMode": "מצב יצירה",
   "settings.genAll": "הכול בבת אחת",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Жасау және субтитрлер",
   "settings.hallucination": "Галлюцинация сүзгісі",
   "settings.smartSplit": "Ұзын сөз тіркестерін авто-бөлу",
+  "settings.tinyAsrSync": "Сөздерді дәл синхрондау (TinyASR)",
   "settings.fastAudio": "Жылдам аудио сығу (16 kHz)",
   "settings.genMode": "Жасау режимі",
   "settings.genAll": "Барлығын бірден",

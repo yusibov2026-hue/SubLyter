@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Genereerimine ja subtiitrid",
   "settings.hallucination": "Hallutsinatsioonifilter",
   "settings.smartSplit": "Poolita pikad fraasid automaatselt",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Kiire heli tihendamine (16 kHz)",
   "settings.genMode": "Genereerimisrežiim",
   "settings.genAll": "Kõik korraga",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "তৈরি ও সাবটাইটেল",
   "settings.hallucination": "ভ্রান্তি ফিল্টার",
   "settings.smartSplit": "দীর্ঘ বাক্যাংশ স্বয়ংক্রিয় বিভাজন",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "দ্রুত অডিও কম্প্রেশন (16 kHz)",
   "settings.genMode": "তৈরির ধরন",
   "settings.genAll": "একসাথে সব",

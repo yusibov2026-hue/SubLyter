@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generazione e sottotitoli",
   "settings.hallucination": "Filtro allucinazioni",
   "settings.smartSplit": "Dividi frasi lunghe",
+  "settings.tinyAsrSync": "Sincronizzazione precisa delle parole (TinyASR)",
   "settings.fastAudio": "Compressione audio rapida (16 kHz)",
   "settings.genMode": "Modalità di generazione",
   "settings.genAll": "Tutto insieme",

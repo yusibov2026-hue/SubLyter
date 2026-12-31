@@ -188,6 +188,7 @@
   "settings.cardGeneration": "உருவாக்கம் & சப்டைட்டில்கள்",
   "settings.hallucination": "மாயை வடிகட்டி",
   "settings.smartSplit": "நீண்ட சொற்றொடர்களைத் தானாகப் பிரி",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "வேக ஆடியோ சுருக்கம் (16 kHz)",
   "settings.genMode": "உருவாக்கும் முறை",
   "settings.genAll": "ஒரே நேரத்தில்",

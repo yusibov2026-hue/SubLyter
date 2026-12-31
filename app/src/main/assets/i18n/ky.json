@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Түзүү жана субтитрлер",
   "settings.hallucination": "Галлюцинация чыпкасы",
   "settings.smartSplit": "Узун фразаларды авто-бөлүү",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Тез аудио кысуу (16 kHz)",
   "settings.genMode": "Түзүү режими",
   "settings.genAll": "Баарын бир жолу",

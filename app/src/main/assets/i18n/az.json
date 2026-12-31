@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Yaratma və Altyazılar",
   "settings.hallucination": "Hallüsinasiya filtri",
   "settings.smartSplit": "Uzun ifadələri avto-böl",
+  "settings.tinyAsrSync": "Dəqiq söz sinxronizasiyası (TinyASR)",
   "settings.fastAudio": "Sürətli audio sıxma (16 kHz)",
   "settings.genMode": "Yaratma rejimi",
   "settings.genAll": "Hamısı birdən",

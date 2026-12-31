@@ -188,6 +188,7 @@
   "settings.cardGeneration": "जनरेशन और सबटाइटल",
   "settings.hallucination": "भ्रम फ़िल्टर",
   "settings.smartSplit": "लंबे वाक्यांशों का स्वतः विभाजन",
+  "settings.tinyAsrSync": "सटीक शब्द सिंक (TinyASR)",
   "settings.fastAudio": "तेज़ ऑडियो संपीड़न (16 kHz)",
   "settings.genMode": "जनरेशन मोड",
   "settings.genAll": "एक साथ सभी",

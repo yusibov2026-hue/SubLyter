@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Генерація та субтитри",
   "settings.hallucination": "Фільтр галюцинацій",
   "settings.smartSplit": "Автоподіл довгих фраз",
+  "settings.tinyAsrSync": "Точна синхронізація слів (TinyASR)",
   "settings.fastAudio": "Швидке стиснення аудіо (16 кГц)",
   "settings.genMode": "Режим генерації",
   "settings.genAll": "Усе одразу",

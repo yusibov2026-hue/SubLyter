@@ -188,6 +188,7 @@
   "settings.cardGeneration": "การสร้างและซับไตเติล",
   "settings.hallucination": "ตัวกรองคำหลอน",
   "settings.smartSplit": "ตัดแบ่งประโยคยาวอัตโนมัติ",
+  "settings.tinyAsrSync": "ซิงค์คำแม่นยำ (TinyASR)",
   "settings.fastAudio": "บีบอัดเสียงแบบเร็ว (16 kHz)",
   "settings.genMode": "โหมดการสร้าง",
   "settings.genAll": "สร้างทั้งหมดทีเดียว",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "تیاری اور سب ٹائٹلز",
   "settings.hallucination": "غلط الفاظ کا فلٹر",
   "settings.smartSplit": "طویل جملوں کی خودکار تقسیم",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "تیز آڈیو کمپریشن (16 kHz)",
   "settings.genMode": "تیاری کا طریقہ",
   "settings.genAll": "ایک ساتھ سب",

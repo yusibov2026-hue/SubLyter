@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Döretme we Subtitrler",
   "settings.hallucination": "Gallýusinasiýa süzgüji",
   "settings.smartSplit": "Uzyn jümleleri awto-böl",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Çalt audio gysma (16 kHz)",
   "settings.genMode": "Döretme tertibi",
   "settings.genAll": "Ählisi birbada",

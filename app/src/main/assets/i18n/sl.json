@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Ustvarjanje in podnapisi",
   "settings.hallucination": "Filter halucinacij",
   "settings.smartSplit": "Samodejno razdeli dolge fraze",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Hitro stiskanje zvoka (16 kHz)",
   "settings.genMode": "Način ustvarjanja",
   "settings.genAll": "Vse naenkrat",

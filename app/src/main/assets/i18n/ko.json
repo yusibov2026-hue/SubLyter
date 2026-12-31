@@ -188,6 +188,7 @@
   "settings.cardGeneration": "생성 및 자막",
   "settings.hallucination": "환각 필터",
   "settings.smartSplit": "긴 구절 자동 분할",
+  "settings.tinyAsrSync": "정밀 단어 동기화 (TinyASR)",
   "settings.fastAudio": "고속 오디오 압축 (16 kHz)",
   "settings.genMode": "생성 모드",
   "settings.genAll": "한 번에 생성",

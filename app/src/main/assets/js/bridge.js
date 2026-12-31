@@ -61,14 +61,15 @@
     return new Blob([u8], { type });
   }
 
-  async function loadChunkBlob(bridge, chunkObj) {
+  async function loadChunkBlob(bridge, chunkObj, opts) {
+    const keepFile = Boolean(opts && opts.keepFile);
     const streamUrl = `https://sublater-chunks.local/chunk?path=${encodeURIComponent(chunkObj.path)}`;
     try {
       const resp = await fetch(streamUrl);
       if (resp.ok) {
         const blob = await resp.blob();
         if (blob && blob.size > 44) {
-          if (bridge && typeof bridge.deleteChunkFile === 'function') {
+          if (!keepFile && bridge && typeof bridge.deleteChunkFile === 'function') {
             try { bridge.deleteChunkFile(chunkObj.path); } catch (e) { diag.logWarn('bridge.deleteChunk', e); }
           }
           return blob;
@@ -80,7 +81,7 @@
     if (!bridge || typeof bridge.readChunkBase64 !== 'function') return null;
     const b64 = bridge.readChunkBase64(chunkObj.path);
     if (!b64) return null;
-    if (typeof bridge.deleteChunkFile === 'function') {
+    if (!keepFile && typeof bridge.deleteChunkFile === 'function') {
       try { bridge.deleteChunkFile(chunkObj.path); } catch (e) { diag.logWarn('bridge.deleteChunk', e); }
     }
     return b64ToBlob(b64, 'audio/wav');

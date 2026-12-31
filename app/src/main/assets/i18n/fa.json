@@ -188,6 +188,7 @@
   "settings.cardGeneration": "تولید و زیرنویس‌ها",
   "settings.hallucination": "فیلتر توهم‌گویی",
   "settings.smartSplit": "شکستن خودکار عبارت‌های طولانی",
+  "settings.tinyAsrSync": "همگام‌سازی دقیق کلمات (TinyASR)",
   "settings.fastAudio": "فشرده‌سازی سریع صدا (16 kHz)",
   "settings.genMode": "حالت تولید",
   "settings.genAll": "یکجا",

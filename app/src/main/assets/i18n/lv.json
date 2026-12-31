@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Ģenerēšana un subtitri",
   "settings.hallucination": "Halucināciju filtrs",
   "settings.smartSplit": "Automātiski sadalīt garas frāzes",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Ātra audio saspiešana (16 kHz)",
   "settings.genMode": "Ģenerēšanas režīms",
   "settings.genAll": "Visu uzreiz",

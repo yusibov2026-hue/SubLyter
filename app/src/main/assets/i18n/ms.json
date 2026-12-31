@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Penjanaan & Sari Kata",
   "settings.hallucination": "Penapis halusinasi",
   "settings.smartSplit": "Pisah frasa panjang secara automatik",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Pemampatan audio pantas (16 kHz)",
   "settings.genMode": "Mod penjanaan",
   "settings.genAll": "Semua sekaligus",

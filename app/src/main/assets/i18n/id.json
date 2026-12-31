@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Pembuatan & Subtitel",
   "settings.hallucination": "Filter halusinasi",
   "settings.smartSplit": "Pisah otomatis frasa panjang",
+  "settings.tinyAsrSync": "Sinkronisasi kata presisi (TinyASR)",
   "settings.fastAudio": "Kompresi audio cepat (16 kHz)",
   "settings.genMode": "Mode pembuatan",
   "settings.genAll": "Sekaligus semua",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Pagbuo at Subtitle",
   "settings.hallucination": "Filter ng halusinasyon",
   "settings.smartSplit": "Auto-hati sa mahahabang parirala",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Mabilis na audio compression (16 kHz)",
   "settings.genMode": "Paraan ng pagbuo",
   "settings.genAll": "Sabay-sabay lahat",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Uzalishaji na Manukuu",
   "settings.hallucination": "Kichujio cha maneno ya kubuni",
   "settings.smartSplit": "Gawanya sentensi ndefu kiotomatiki",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Mgandamizo wa haraka wa sauti (16 kHz)",
   "settings.genMode": "Hali ya uzalishaji",
   "settings.genAll": "Yote kwa pamoja",

@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generowanie i napisy",
   "settings.hallucination": "Filtr halucynacji",
   "settings.smartSplit": "Automatycznie dziel długie frazy",
+  "settings.tinyAsrSync": "Precyzyjna synchronizacja słów (TinyASR)",
   "settings.fastAudio": "Szybka kompresja audio (16 kHz)",
   "settings.genMode": "Tryb generowania",
   "settings.genAll": "Wszystko naraz",

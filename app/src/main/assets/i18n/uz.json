@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Yaratish va subtitrlar",
   "settings.hallucination": "Gallyutsinatsiya filtri",
   "settings.smartSplit": "Uzun iboralarni avto-boʻlish",
+  "settings.tinyAsrSync": "So‘zlarni aniq sinxronlash (TinyASR)",
   "settings.fastAudio": "Tezkor audio siqish (16 kHz)",
   "settings.genMode": "Yaratish rejimi",
   "settings.genAll": "Hammasini birdan",

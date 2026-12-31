@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generálás és feliratok",
   "settings.hallucination": "Hallucinációszűrő",
   "settings.smartSplit": "Hosszú mondatok automatikus tördelése",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Gyors hangtömörítés (16 kHz)",
   "settings.genMode": "Generálási mód",
   "settings.genAll": "Mind egyszerre",

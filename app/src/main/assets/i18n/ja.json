@@ -188,6 +188,7 @@
   "settings.cardGeneration": "生成と字幕",
   "settings.hallucination": "ハルシネーション対策",
   "settings.smartSplit": "長いフレーズを自動分割",
+  "settings.tinyAsrSync": "高精度単語同期 (TinyASR)",
   "settings.fastAudio": "高速音声圧縮 (16 kHz)",
   "settings.genMode": "生成モード",
   "settings.genAll": "一括生成",

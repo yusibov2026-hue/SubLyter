@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Ստեղծում և Ենթագրեր",
   "settings.hallucination": "Հալյուցինացիայի զտիչ",
   "settings.smartSplit": "Երկար արտահայտությունների ավտոբաժանում",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Աուդիոյի արագ սեղմում (16 kHz)",
   "settings.genMode": "Ստեղծման ռեժիմ",
   "settings.genAll": "Ամբողջը միանգամից",

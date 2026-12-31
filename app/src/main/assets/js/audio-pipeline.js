@@ -301,6 +301,7 @@
       autoPlayToggle,
       smartSplitToggleEl,
       hallucinationFilterEl,
+      tinyAsrSyncToggleEl,
       llmModelEl,
       keyPool,
       dgKeyPool,
@@ -425,6 +426,31 @@
       const lwMod = localWhisperMod || (window.SubLyter && (window.SubLyter.tinyasr || window.SubLyter.localWhisper));
       const isLocalModel = Boolean(lwMod && (typeof lwMod.isLocalModel === 'function' ? lwMod.isLocalModel(model) : lwMod.isLocalWhisperModel(model)));
       const tinyasrSession = { lockedLang: null, lockedPack: null };
+      let useTinyAsrWordSync = false;
+      if (
+        !isLocalModel &&
+        !isDeepgramModel &&
+        (!tinyAsrSyncToggleEl || tinyAsrSyncToggleEl.checked) &&
+        lwMod &&
+        typeof lwMod.getDownloadedPacks === 'function' &&
+        typeof subtitlesMod.alignGroqWithTinyAsr === 'function'
+      ) {
+        try {
+          const dlPacks = await lwMod.getDownloadedPacks();
+          useTinyAsrWordSync = Array.isArray(dlPacks) && dlPacks.length > 0;
+        } catch (e) {
+          diag.logWarn('pipeline.tinyAsrSyncCheck', e);
+        }
+      }
+      let tinySyncQueue = Promise.resolve();
+      const enqueueTinyAsrSync = (taskFn) => {
+        const next = tinySyncQueue.then(
+          () => taskFn(),
+          () => taskFn()
+        );
+        tinySyncQueue = next.catch(() => null);
+        return next;
+      };
 
       const hasYtSource = file.linkKind === 'youtube' && Boolean(file.youtubeId);
       if (!hasYtSource) {
@@ -860,8 +886,22 @@
                       session: tinyasrSession
                     });
                   } else {
-                    const wavBlob = await bridgeMod.loadChunkBlob(bridge, chunkObj);
-                    if (!wavBlob) throw new Error(`Failed to read chunk ${chunkObj.index}`);
+                    const canNativeTinySync = Boolean(
+                      useTinyAsrWordSync &&
+                      !isLocalModel &&
+                      !isDeepgramModel &&
+                      chunkObj &&
+                      chunkObj.path &&
+                      typeof lwMod.canTranscribeNativeChunk === 'function' &&
+                      lwMod.canTranscribeNativeChunk()
+                    );
+                    const wavBlob = await bridgeMod.loadChunkBlob(bridge, chunkObj, { keepFile: canNativeTinySync });
+                    if (!wavBlob) {
+                      if (canNativeTinySync && bridge && typeof bridge.deleteChunkFile === 'function') {
+                        try { bridge.deleteChunkFile(chunkObj.path); } catch (_) {}
+                      }
+                      throw new Error(`Failed to read chunk ${chunkObj.index}`);
+                    }
                     if (isLocalModel) {
                       r = await lwMod.transcribeBlob(model, wavBlob, {
                         signal,
@@ -879,7 +919,7 @@
                       );
                     } else {
                       const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
-                      r = await groqMod.sendToGroq(
+                      const groqPromise = groqMod.sendToGroq(
                         wavBlob,
                         chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
                         model,
@@ -887,6 +927,45 @@
                         signal,
                         chunkPeak !== undefined ? Object.assign({}, groqCtx, { chunkPeak }) : groqCtx
                       );
+                      if (useTinyAsrWordSync) {
+                        const tinyPromise = enqueueTinyAsrSync(async () => {
+                          if (signal.aborted) return null;
+                          try {
+                            if (canNativeTinySync) {
+                              return await lwMod.transcribeChunk('local-tinyasr', chunkObj, {
+                                signal,
+                                glossary: customPrompt,
+                                session: tinyasrSession,
+                                keepFile: true
+                              });
+                            }
+                            return await lwMod.transcribeBlob('local-tinyasr', wavBlob, {
+                              signal,
+                              glossary: customPrompt,
+                              session: tinyasrSession
+                            });
+                          } catch (syncErr) {
+                            diag.logWarn('pipeline.tinyAsrSync', syncErr);
+                            return null;
+                          }
+                        });
+                        try {
+                          const [groqRes, tinyRes] = await Promise.all([groqPromise, tinyPromise]);
+                          r = groqRes;
+                          if (tinyRes && Array.isArray(tinyRes.words) && tinyRes.words.length) {
+                            const aligned = subtitlesMod.alignGroqWithTinyAsr(groqRes, tinyRes.words);
+                            if (aligned && aligned.aligned) {
+                              r = { segments: aligned.segments, words: aligned.words };
+                            }
+                          }
+                        } finally {
+                          if (canNativeTinySync && bridge && typeof bridge.deleteChunkFile === 'function') {
+                            try { bridge.deleteChunkFile(chunkObj.path); } catch (_) {}
+                          }
+                        }
+                      } else {
+                        r = await groqPromise;
+                      }
                     }
                   }
                 }
@@ -1106,9 +1185,34 @@
                     } else {
                       const chunkSamples = channelData.subarray(task.startSample, task.endSample);
                       const wavBlob = encodeWAV(chunkSamples, sampleRate);
-                      r = isDeepgramModel
-                        ? await dgMod.sendToDeepgram(wavBlob, `chunk_${task.index}.wav`, model, signal, dgCtx)
-                        : await groqMod.sendToGroq(wavBlob, `chunk_${task.index}.wav`, model, customPrompt, signal, groqCtx);
+                      if (isDeepgramModel) {
+                        r = await dgMod.sendToDeepgram(wavBlob, `chunk_${task.index}.wav`, model, signal, dgCtx);
+                      } else if (useTinyAsrWordSync) {
+                        const groqPromise = groqMod.sendToGroq(wavBlob, `chunk_${task.index}.wav`, model, customPrompt, signal, groqCtx);
+                        const tinyPromise = enqueueTinyAsrSync(async () => {
+                          if (signal.aborted) return null;
+                          try {
+                            return await lwMod.transcribeBlob('local-tinyasr', wavBlob, {
+                              signal,
+                              glossary: customPrompt,
+                              session: tinyasrSession
+                            });
+                          } catch (syncErr) {
+                            diag.logWarn('pipeline.tinyAsrSyncWeb', syncErr);
+                            return null;
+                          }
+                        });
+                        const [groqRes, tinyRes] = await Promise.all([groqPromise, tinyPromise]);
+                        r = groqRes;
+                        if (tinyRes && Array.isArray(tinyRes.words) && tinyRes.words.length) {
+                          const aligned = subtitlesMod.alignGroqWithTinyAsr(groqRes, tinyRes.words);
+                          if (aligned && aligned.aligned) {
+                            r = { segments: aligned.segments, words: aligned.words };
+                          }
+                        }
+                      } else {
+                        r = await groqMod.sendToGroq(wavBlob, `chunk_${task.index}.wav`, model, customPrompt, signal, groqCtx);
+                      }
                     }
 
                     completedChunks++;

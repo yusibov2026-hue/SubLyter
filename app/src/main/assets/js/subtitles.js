@@ -723,6 +723,345 @@
     }).join('\n');
   }
 
+  function normalizeAlignToken(raw) {
+    let s = String(raw || '').toLowerCase().replace(/ё/g, 'е');
+    try {
+      s = s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    } catch (_) {}
+    s = s.replace(/[^\p{L}\p{N}]+/gu, '');
+    return s;
+  }
+
+  function boundedEditDistance(a, b, maxDist) {
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+    if (a === b) return 0;
+    const prev = new Int32Array(lb + 1);
+    const curr = new Int32Array(lb + 1);
+    for (let j = 0; j <= lb; j++) prev[j] = j;
+    for (let i = 1; i <= la; i++) {
+      curr[0] = i;
+      let rowMin = curr[0];
+      const ca = a.charCodeAt(i - 1);
+      for (let j = 1; j <= lb; j++) {
+        const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+        const del = prev[j] + 1;
+        const ins = curr[j - 1] + 1;
+        const sub = prev[j - 1] + cost;
+        const val = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+        curr[j] = val;
+        if (val < rowMin) rowMin = val;
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+      for (let j = 0; j <= lb; j++) prev[j] = curr[j];
+    }
+    return prev[lb];
+  }
+
+  function scoreAlignPair(a, b) {
+    if (!a || !b) return -1.5;
+    if (a === b) return 3.0;
+    const minLen = Math.min(a.length, b.length);
+    const maxLen = Math.max(a.length, b.length);
+    if (minLen >= 4) {
+      const allowed = maxLen >= 7 ? 2 : 1;
+      const dist = boundedEditDistance(a, b, allowed);
+      if (dist <= allowed) return 1.8;
+    }
+    if (minLen >= 4 && (a.startsWith(b) || b.startsWith(a)) && maxLen - minLen <= 3) {
+      return 1.5;
+    }
+    return -1.5;
+  }
+
+  function alignGroqWithTinyAsr(groqResult, tinyWords, opts = {}) {
+    if (!groqResult || !Array.isArray(groqResult.segments) || !groqResult.segments.length) {
+      return {
+        segments: groqResult && Array.isArray(groqResult.segments) ? groqResult.segments : [],
+        words: groqResult && Array.isArray(groqResult.words) ? groqResult.words : [],
+        aligned: false,
+        matchRatio: 0
+      };
+    }
+    const cleanTiny = (Array.isArray(tinyWords) ? tinyWords : [])
+      .map((w) => {
+        const text = String((w && (w.word ?? w.text)) || '').trim();
+        const start = Number(w && w.start);
+        const end = Number(w && w.end);
+        if (!text || !Number.isFinite(start)) return null;
+        const safeStart = Math.max(0, start);
+        const safeEnd = Number.isFinite(end) ? Math.max(safeStart + 0.03, end) : safeStart + 0.12;
+        return { word: text, norm: normalizeAlignToken(text), start: safeStart, end: safeEnd };
+      })
+      .filter((w) => w && w.norm.length > 0);
+
+    if (!cleanTiny.length) {
+      return {
+        segments: groqResult.segments,
+        words: groqResult.words || [],
+        aligned: false,
+        matchRatio: 0
+      };
+    }
+
+    // Build flat Groq word list (prefer existing words, otherwise split segments)
+    const rawGroqWords = Array.isArray(groqResult.words) && groqResult.words.length
+      ? groqResult.words
+      : groqResult.segments.flatMap((s) => {
+          const tokens = String(s.text || '').trim().split(/\s+/).filter(Boolean);
+          if (!tokens.length) return [];
+          return distributeWords(tokens.join(' '), Number(s.start) || 0, Math.max((Number(s.end) || 0), (Number(s.start) || 0) + 0.05));
+        });
+
+    const groqItems = rawGroqWords
+      .map((w, idx) => {
+        const text = String((w && w.word) || '').trim();
+        if (!text) return null;
+        const start = Number(w.start);
+        const end = Number(w.end);
+        const safeStart = Number.isFinite(start) ? Math.max(0, start) : 0;
+        const safeEnd = Number.isFinite(end) ? Math.max(safeStart + 0.03, end) : safeStart + 0.1;
+        return {
+          idx,
+          word: text,
+          norm: normalizeAlignToken(text),
+          start: safeStart,
+          end: safeEnd,
+          speaker: typeof w.speaker === 'number' ? w.speaker : undefined
+        };
+      })
+      .filter(Boolean);
+
+    if (!groqItems.length) {
+      return {
+        segments: groqResult.segments,
+        words: groqResult.words || [],
+        aligned: false,
+        matchRatio: 0
+      };
+    }
+
+    const n = groqItems.length;
+    const m = cleanTiny.length;
+    const maxTimeDrift = typeof opts.maxTimeDriftSec === 'number' ? opts.maxTimeDriftSec : 5.0;
+    const minMatchRatio = typeof opts.minMatchRatio === 'number' ? opts.minMatchRatio : 0.35;
+    const gapPenalty = -1.0;
+
+    // Banded Needleman-Wunsch DP if very large, full DP for normal chunks (n*m <= 250000)
+    const cols = m + 1;
+    const dp = new Float32Array((n + 1) * cols);
+    const bt = new Uint8Array((n + 1) * cols); // 1=diag, 2=up(skip groq), 3=left(skip tiny)
+
+    for (let i = 1; i <= n; i++) {
+      dp[i * cols] = i * gapPenalty;
+      bt[i * cols] = 2;
+    }
+    for (let j = 1; j <= m; j++) {
+      dp[j] = j * gapPenalty;
+      bt[j] = 3;
+    }
+
+    for (let i = 1; i <= n; i++) {
+      const gi = groqItems[i - 1];
+      const rowOff = i * cols;
+      const prevOff = (i - 1) * cols;
+      for (let j = 1; j <= m; j++) {
+        const tj = cleanTiny[j - 1];
+        let matchScore = scoreAlignPair(gi.norm, tj.norm);
+        if (matchScore > 0 && maxTimeDrift > 0 && Math.abs(gi.start - tj.start) > maxTimeDrift) {
+          matchScore = -1.5;
+        }
+        const diag = dp[prevOff + j - 1] + matchScore;
+        const up = dp[prevOff + j] + gapPenalty;
+        const left = dp[rowOff + j - 1] + gapPenalty;
+        if (diag >= up && diag >= left) {
+          dp[rowOff + j] = diag;
+          bt[rowOff + j] = 1;
+        } else if (up >= left) {
+          dp[rowOff + j] = up;
+          bt[rowOff + j] = 2;
+        } else {
+          dp[rowOff + j] = left;
+          bt[rowOff + j] = 3;
+        }
+      }
+    }
+
+    // Backtrack to find confident anchors
+    const matchedTinyIdx = new Int32Array(n);
+    matchedTinyIdx.fill(-1);
+    let i = n;
+    let j = m;
+    let matchedCount = 0;
+    while (i > 0 || j > 0) {
+      const dir = bt[i * cols + j];
+      if (i > 0 && j > 0 && dir === 1) {
+        const gi = groqItems[i - 1];
+        const tj = cleanTiny[j - 1];
+        const sc = scoreAlignPair(gi.norm, tj.norm);
+        if (sc > 0 && (maxTimeDrift <= 0 || Math.abs(gi.start - tj.start) <= maxTimeDrift)) {
+          matchedTinyIdx[i - 1] = j - 1;
+          matchedCount++;
+        }
+        i--;
+        j--;
+      } else if (i > 0 && (j === 0 || dir === 2)) {
+        i--;
+      } else {
+        j--;
+      }
+    }
+
+    const alignableCount = groqItems.filter((g) => g.norm.length > 0).length || n;
+    const matchRatio = matchedCount / alignableCount;
+    if (matchedCount === 0 || matchRatio < minMatchRatio) {
+      return {
+        segments: groqResult.segments,
+        words: groqResult.words || [],
+        aligned: false,
+        matchRatio
+      };
+    }
+
+    const alignedWords = groqItems.map((g) => {
+      const out = { word: g.word, start: g.start, end: g.end };
+      if (typeof g.speaker === 'number') out.speaker = g.speaker;
+      return out;
+    });
+
+    // Apply matched anchor timestamps directly
+    const anchors = [];
+    for (let k = 0; k < n; k++) {
+      const tjIdx = matchedTinyIdx[k];
+      if (tjIdx >= 0) {
+        alignedWords[k].start = cleanTiny[tjIdx].start;
+        alignedWords[k].end = cleanTiny[tjIdx].end;
+        anchors.push({ gIdx: k, tIdx: tjIdx });
+      }
+    }
+
+    // Interpolate unmatched spans between consecutive anchors
+    const fillSpan = (gFrom, gTo, winStart, winEnd) => {
+      const count = gTo - gFrom + 1;
+      if (count <= 0) return;
+      const safeStart = Math.max(0, winStart);
+      const safeEnd = Math.max(safeStart + count * 0.04, winEnd);
+      const spanDur = safeEnd - safeStart;
+      const weights = [];
+      let totalW = 0;
+      for (let k = gFrom; k <= gTo; k++) {
+        const w = Math.max(1, groqItems[k].norm.length || groqItems[k].word.length);
+        weights.push(w);
+        totalW += w;
+      }
+      let cursor = safeStart;
+      for (let idx = 0; idx < count; idx++) {
+        const k = gFrom + idx;
+        const dur = (weights[idx] / totalW) * spanDur;
+        alignedWords[k].start = cursor;
+        alignedWords[k].end = Math.max(cursor + 0.03, cursor + dur);
+        cursor = alignedWords[k].end;
+      }
+    };
+
+    for (let a = 0; a < anchors.length - 1; a++) {
+      const cur = anchors[a];
+      const nxt = anchors[a + 1];
+      if (nxt.gIdx - cur.gIdx <= 1) continue;
+      let winStart = cleanTiny[cur.tIdx].end;
+      let winEnd = cleanTiny[nxt.tIdx].start;
+      if (nxt.tIdx - cur.tIdx > 1) {
+        winStart = cleanTiny[cur.tIdx + 1].start;
+        winEnd = cleanTiny[nxt.tIdx - 1].end;
+      }
+      fillSpan(cur.gIdx + 1, nxt.gIdx - 1, winStart, winEnd);
+    }
+
+    // Leading unmatched words before first anchor
+    const first = anchors[0];
+    if (first.gIdx > 0) {
+      if (first.tIdx > 0) {
+        fillSpan(0, first.gIdx - 1, cleanTiny[0].start, cleanTiny[first.tIdx - 1].end);
+      } else {
+        const shift = cleanTiny[first.tIdx].start - groqItems[first.gIdx].start;
+        for (let k = 0; k < first.gIdx; k++) {
+          const s = Math.max(0, Math.min(cleanTiny[first.tIdx].start - 0.03, groqItems[k].start + shift));
+          const e = Math.max(s + 0.03, Math.min(cleanTiny[first.tIdx].start, groqItems[k].end + shift));
+          alignedWords[k].start = s;
+          alignedWords[k].end = e;
+        }
+      }
+    }
+
+    // Trailing unmatched words after last anchor
+    const last = anchors[anchors.length - 1];
+    if (last.gIdx < n - 1) {
+      if (last.tIdx < m - 1) {
+        fillSpan(last.gIdx + 1, n - 1, cleanTiny[last.tIdx + 1].start, cleanTiny[m - 1].end);
+      } else {
+        const shift = cleanTiny[last.tIdx].end - groqItems[last.gIdx].end;
+        for (let k = last.gIdx + 1; k < n; k++) {
+          const s = Math.max(cleanTiny[last.tIdx].end, groqItems[k].start + shift);
+          const e = Math.max(s + 0.03, groqItems[k].end + shift);
+          alignedWords[k].start = s;
+          alignedWords[k].end = e;
+        }
+      }
+    }
+
+    // Enforce monotonic timestamps across alignedWords
+    for (let k = 0; k < alignedWords.length; k++) {
+      const w = alignedWords[k];
+      if (k > 0 && w.start < alignedWords[k - 1].start) {
+        w.start = alignedWords[k - 1].start;
+      }
+      if (w.end < w.start + 0.03) {
+        w.end = w.start + 0.03;
+      }
+    }
+
+    // Update segment boundaries using their matched words (by original Groq time range)
+    let wCursor = 0;
+    const alignedSegments = groqResult.segments.map((seg) => {
+      const origStart = Number(seg.start) || 0;
+      const origEnd = Math.max(Number(seg.end) || origStart + 0.05, origStart + 0.05);
+      const segWords = [];
+      const segWordCount = String(seg.text || '').trim().split(/\s+/).filter(Boolean).length;
+      while (wCursor < alignedWords.length) {
+        const origW = groqItems[wCursor];
+        const mid = (origW.start + origW.end) * 0.5;
+        if (mid < origStart - 0.25 && segWords.length === 0) {
+          wCursor++;
+          continue;
+        }
+        if (mid <= origEnd + 0.25 || (segWords.length < segWordCount && origW.start <= origEnd + 0.15)) {
+          segWords.push(alignedWords[wCursor]);
+          wCursor++;
+          if (segWords.length >= segWordCount && wCursor < alignedWords.length && groqItems[wCursor].start > origEnd + 0.05) {
+            break;
+          }
+        } else {
+          break;
+        }
+      }
+      const nextSeg = Object.assign({}, seg);
+      if (segWords.length) {
+        nextSeg.start = segWords[0].start;
+        nextSeg.end = Math.max(segWords[segWords.length - 1].end, nextSeg.start + 0.05);
+        nextSeg.words = segWords;
+      }
+      return nextSeg;
+    });
+
+    return {
+      segments: alignedSegments,
+      words: alignedWords,
+      aligned: true,
+      matchRatio
+    };
+  }
+
   return {
     LANG_CODES,
     isWhisperHallucination,
@@ -736,6 +1075,7 @@
     findActiveCueIndex,
     findBestDualCue,
     mergeChunkResults,
+    alignGroqWithTinyAsr,
     cloneCues,
     timeVTT,
     timeSRT,

@@ -339,6 +339,7 @@
     'settings.cardGeneration': 'Generation & Subtitles',
     'settings.hallucination': 'Hallucination filter',
     'settings.smartSplit': 'Auto-split long phrases',
+    'settings.tinyAsrSync': 'Word sync boost (TinyASR)',
     'settings.fastAudio': 'Fast audio compression (16 kHz)',
     'settings.genMode': 'Generation mode',
     'settings.genAll': 'All at once',

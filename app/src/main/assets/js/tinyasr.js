@@ -1117,7 +1117,7 @@
       glossary
     );
     const bridge = getBridge();
-    if (bridge && typeof bridge.deleteChunkFile === 'function') {
+    if (!options.keepFile && bridge && typeof bridge.deleteChunkFile === 'function') {
       try { bridge.deleteChunkFile(chunkObj.path); } catch (_) {}
     }
     if (!raw) throw new Error('Cancelled');

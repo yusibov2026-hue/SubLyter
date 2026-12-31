@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Generering & Undertekster",
   "settings.hallucination": "Hallucinationsfilter",
   "settings.smartSplit": "Del lange sætninger automatisk",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Hurtig lydkomprimering (16 kHz)",
   "settings.genMode": "Genereringstilstand",
   "settings.genAll": "Alt på én gang",

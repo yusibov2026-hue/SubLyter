@@ -112,6 +112,7 @@
   const llmModelEl = $('llmModel');
   const hallucinationFilterEl = $('hallucinationFilter');
   const smartSplitToggleEl = $('smartSplitToggle');
+  const tinyAsrSyncToggleEl = $('tinyAsrSyncToggle');
   const fastAudioCompressEl = $('fastAudioCompress');
   const genModeEl = $('genMode');
   const genModeAllBtn = $('genModeAllBtn');
@@ -1157,6 +1158,7 @@
       llmModel: llmModelEl.value,
       hallucinationFilter: hallucinationFilterEl.checked,
       smartSplit: smartSplitToggleEl.checked,
+      tinyAsrSync: tinyAsrSyncToggleEl ? tinyAsrSyncToggleEl.checked : true,
       fastAudioCompress: fastAudioCompressEl.checked,
       genMode: genModeEl ? genModeEl.value : 'progressive',
       whisperPrompt: whisperPromptEl.value
@@ -1900,6 +1902,7 @@
       if (s.llmModel) llmModelEl.value = s.llmModel;
       if (s.hallucinationFilter !== undefined) hallucinationFilterEl.checked = s.hallucinationFilter;
       if (s.smartSplit !== undefined) smartSplitToggleEl.checked = s.smartSplit;
+      if (s.tinyAsrSync !== undefined && tinyAsrSyncToggleEl) tinyAsrSyncToggleEl.checked = s.tinyAsrSync;
       if (s.fastAudioCompress !== undefined) fastAudioCompressEl.checked = s.fastAudioCompress;
       if (s.genMode) setGenMode(s.genMode, false);
       if (s.whisperPrompt !== undefined) whisperPromptEl.value = s.whisperPrompt;
@@ -2123,6 +2126,8 @@
     }
   });
 
+  if (tinyAsrSyncToggleEl) tinyAsrSyncToggleEl.addEventListener('change', applySettings);
+
   /* ---- Кнопка генерации и пайплайн ---- */
   function updateButtonLabel() {
     if (activeAbortCtrl) return;
@@ -2160,6 +2165,7 @@
     autoPlayToggle,
     smartSplitToggleEl,
     hallucinationFilterEl,
+    tinyAsrSyncToggleEl,
     llmModelEl,
     keyPool,
     dgKeyPool,

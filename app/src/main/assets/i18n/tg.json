@@ -188,6 +188,7 @@
   "settings.cardGeneration": "Сохтан ва Субтитрҳо",
   "settings.hallucination": "Филтри таваҳҳум",
   "settings.smartSplit": "Тақсими худкори ибораҳои дароз",
+  "settings.tinyAsrSync": "Word sync boost (TinyASR)",
   "settings.fastAudio": "Фишурдани зуди аудио (16 kHz)",
   "settings.genMode": "Реҷаи сохтан",
   "settings.genAll": "Ҳама якбора",
