@@ -25,23 +25,23 @@ body[data-m3-mode="light"] #settingsBackdrop {
   top: 50%;
   left: 50%;
   transform: translate3d(-50%, calc(-50% + 36px), 0) scale(0.90);
-  width: 93%;
-  max-width: 420px;
+  width: 96%;
+  max-width: 520px;
   isolation: isolate;
-  height: min(680px, 86vh);
-  max-height: 87vh;
+  height: min(820px, calc(100dvh - var(--status-bar-inset, 24px) - var(--nav-bar-inset, 12px) - 22px));
+  max-height: calc(100dvh - var(--status-bar-inset, 24px) - var(--nav-bar-inset, 12px) - 18px);
   overflow: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
   -ms-overflow-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background-color: var(--md-surface-container-low);
+  gap: 12px;
+  background-color: var(--bg-surface);
   color: var(--md-on-surface);
   border: none;
-  border-radius: 38px;
-  padding: 12px 14px 14px;
+  border-radius: 34px;
+  padding: 14px 16px 16px;
   z-index: 99999;
   visibility: hidden;
   opacity: 0;
@@ -55,6 +55,7 @@ body[data-m3-mode="light"] #settingsBackdrop {
     visibility 0s linear 0.24s;
 }
 body[data-m3-mode="light"] #globalSettings {
+  background-color: var(--bg-surface);
   box-shadow: 0 22px 48px rgba(15, 23, 42, 0.22);
 }
 #globalSettings.show {
@@ -63,7 +64,7 @@ body[data-m3-mode="light"] #globalSettings {
   pointer-events: auto;
   border-radius: 30px;
   transform: translate3d(-50%, calc(-50% - var(--ime-inset, 0px) * 0.5), 0) scale(1);
-  max-height: calc(100vh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 24px);
+  max-height: calc(100dvh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - var(--nav-bar-inset, 12px) - 18px);
   transition:
     opacity 0.26s cubic-bezier(0.2, 0, 0, 1),
     transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1),
@@ -113,7 +114,7 @@ body.ime-animating #globalSettings.show {
   gap: 2px;
   padding: 4px;
   border-radius: 20px;
-  background: var(--md-surface-container);
+  background: var(--bg-elevated);
   flex-shrink: 0;
   overflow: hidden;
   touch-action: pan-y;
@@ -146,14 +147,14 @@ body.ime-animating #globalSettings.show {
   background: transparent !important;
   color: var(--md-on-surface-variant);
   border-radius: 16px;
-  padding: 7px 4px;
+  padding: 8px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   line-height: 1.15;
   cursor: pointer;
@@ -236,12 +237,12 @@ body[data-m3-mode="light"] .m3-settings-tab.active {
 .m3-settings-viewport::before {
   top: 0;
   height: 6px;
-  background: linear-gradient(to bottom, var(--md-surface-container-low), transparent);
+  background: linear-gradient(to bottom, var(--bg-surface), transparent);
 }
 .m3-settings-viewport::after {
   bottom: 0;
   height: 10px;
-  background: linear-gradient(to top, var(--md-surface-container-low), transparent);
+  background: linear-gradient(to top, var(--bg-surface), transparent);
 }
 .m3-settings-track {
   display: flex;
@@ -290,19 +291,29 @@ html[dir="rtl"] .m3-settings-panel {
 #globalSettings select,
 #globalSettings input:not([type="color"]):not([type="range"]):not([type="checkbox"]),
 #globalSettings textarea {
-  background-color: var(--md-surface-container-high);
+  background-color: color-mix(in srgb, var(--bg-surface) 82%, var(--border-soft) 18%);
   color: var(--md-on-surface);
   border: none;
   box-shadow: none;
 }
+body[data-m3-mode="light"] #globalSettings select,
+body[data-m3-mode="light"] #globalSettings input:not([type="color"]):not([type="range"]):not([type="checkbox"]),
+body[data-m3-mode="light"] #globalSettings textarea {
+  background-color: var(--md-surface-container);
+}
 #globalSettings select:focus,
 #globalSettings input:not([type="color"]):not([type="range"]):not([type="checkbox"]):focus,
 #globalSettings textarea:focus {
-  background-color: var(--md-surface-container-highest);
+  background-color: color-mix(in srgb, var(--bg-surface) 66%, var(--border-soft) 34%);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-primary) 55%, transparent);
 }
-#globalSettings select option {
+body[data-m3-mode="light"] #globalSettings select:focus,
+body[data-m3-mode="light"] #globalSettings input:not([type="color"]):not([type="range"]):not([type="checkbox"]):focus,
+body[data-m3-mode="light"] #globalSettings textarea:focus {
   background-color: var(--md-surface-container-high);
+}
+#globalSettings select option {
+  background-color: var(--bg-surface);
   color: var(--md-on-surface);
 }
 #globalSettings .file-pill {
@@ -321,13 +332,16 @@ html[dir="rtl"] .m3-settings-panel {
   margin: 2px auto 8px;
 }
 .m3-card {
-  background: var(--md-surface-container);
+  background: var(--bg-elevated);
   border: none;
   border-radius: 24px;
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
+}
+body[data-m3-mode="light"] .m3-card {
+  background: var(--md-surface-container-low);
 }
 .m3-card-title {
   display: flex;
@@ -405,8 +419,11 @@ html[dir="rtl"] .m3-settings-panel {
 }
 .m3-seed-chip:active { transform: scale(0.9); }
 .m3-seed-chip.active {
-  box-shadow: 0 0 0 2.5px var(--md-surface-container), 0 0 0 4.5px var(--md-primary);
+  box-shadow: 0 0 0 2.5px var(--bg-elevated), 0 0 0 4.5px var(--md-primary);
   transform: scale(1.06);
+}
+body[data-m3-mode="light"] .m3-seed-chip.active {
+  box-shadow: 0 0 0 2.5px var(--md-surface-container-low), 0 0 0 4.5px var(--md-primary);
 }
 
 .m3-count-pill {
@@ -532,7 +549,7 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
 .global-row select {
   flex: 0 0 auto;
   width: auto;
-  max-width: 185px;
+  max-width: 195px;
   margin: 0;
   padding: 8px 32px 8px 12px;
   background-position: right 9px center;
@@ -540,9 +557,12 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
   font-size: 12.5px;
   font-weight: 600;
   border-radius: 14px;
-  background-color: var(--md-surface-container-high);
+  background-color: color-mix(in srgb, var(--bg-surface) 82%, var(--border-soft) 18%);
   border: none;
   color: var(--md-on-surface);
+}
+body[data-m3-mode="light"] .global-row select {
+  background-color: var(--md-surface-container);
 }
 .global-row.global-row-stack { flex-direction: column; align-items: stretch; gap: 6px; }
 .global-row.global-row-stack > span:first-child { flex: none; padding-right: 0; }
@@ -562,12 +582,15 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
   width: 100%;
   padding: 12px 14px;
   border-radius: 18px;
-  background: var(--md-surface-container-high);
+  background: color-mix(in srgb, var(--bg-surface) 82%, var(--border-soft) 18%);
   border: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+body[data-m3-mode="light"] .title-font-preview-row {
+  background: var(--md-surface-container);
 }
 #titleFontPreview {
   font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
@@ -585,7 +608,7 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
 .gen-mode-group,
 .m3-seg-group {
   display: inline-flex;
-  background: var(--md-surface-container-high);
+  background: color-mix(in srgb, var(--bg-surface) 82%, var(--border-soft) 18%);
   border: none;
   border-radius: 999px;
   padding: 3px;
@@ -679,13 +702,16 @@ body[data-m3-mode="light"] .m3-count-pill.keys-ready { background: rgba(22, 163,
   padding: 7px 11px;
   border-radius: 999px;
   border: none;
-  background: var(--md-surface-container-high);
+  background: color-mix(in srgb, var(--bg-surface) 82%, var(--border-soft) 18%);
   color: var(--md-on-surface);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.1s ease-out, background 0.1s ease-out, color 0.1s ease-out;
+}
+body[data-m3-mode="light"] .cp-toggle {
+  background: var(--md-surface-container);
 }
 .cp-toggle:hover,
 .cp-toggle[aria-expanded="true"] {

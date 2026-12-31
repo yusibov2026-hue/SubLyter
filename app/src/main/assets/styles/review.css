@@ -37,24 +37,29 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  background: var(--md-surface-container-low);
+  background: var(--bg-surface);
   color: var(--md-on-surface);
-  border: none;
-  border-radius: 34px;
-  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--border-soft) 55%, transparent);
+  border-radius: 32px;
+  padding: 20px 18px 18px;
   z-index: 100002;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.56);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   will-change: transform, opacity;
   transition:
     opacity 0.20s cubic-bezier(0.4, 0, 1, 1),
     transform 0.22s cubic-bezier(0.4, 0, 1, 1),
     visibility 0s linear 0.22s;
+}
+#m3ReviewPromptModal {
+  background:
+    radial-gradient(95% 55% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
+    var(--bg-surface);
 }
 #m3ReviewPromptModal::-webkit-scrollbar,
 #m3ReviewModal::-webkit-scrollbar,
@@ -67,7 +72,13 @@ body[data-m3-mode="light"] #m3ReviewModal,
 body[data-m3-mode="light"] #m3DonatePromptModal,
 body[data-m3-mode="light"] #m3DonateModal {
   background: #ffffff;
+  border-color: color-mix(in srgb, var(--md-outline-variant) 35%, transparent);
   box-shadow: 0 26px 56px rgba(15, 23, 42, 0.20);
+}
+body[data-m3-mode="light"] #m3ReviewPromptModal {
+  background:
+    radial-gradient(95% 55% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+    #ffffff;
 }
 #m3ReviewPromptModal.show,
 #m3ReviewModal.show,
@@ -99,36 +110,124 @@ body.ime-animating #m3ReviewModal.show {
   align-items: center;
   text-align: center;
   gap: 10px;
-  padding: 20px 18px 18px;
-  border-radius: 26px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%),
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--md-primary-container) 72%, var(--md-surface-container)),
-      color-mix(in srgb, var(--md-secondary-container) 48%, var(--md-surface-container))
-    );
+  padding: 8px 10px 4px;
+  border-radius: 24px;
+  background: transparent;
 }
-body[data-m3-mode="light"] .m3-review-prompt-hero {
-  background:
-    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%),
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--md-primary-container) 78%, #ffffff),
-      color-mix(in srgb, var(--md-secondary-container) 56%, #f8fafc)
-    );
+
+/* Material 3 Expressive scalloped star emblem */
+.m3-review-emblem {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.m3-review-emblem-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--md-primary-container);
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent) 24%, transparent));
+  transition: transform 0.45s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+#m3ReviewPromptModal.show .m3-review-emblem-shape {
+  animation: m3ReviewBadgeSpin 0.72s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+@keyframes m3ReviewBadgeSpin {
+  0% { transform: scale(0.72) rotate(-28deg); opacity: 0.4; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.m3-review-emblem-star {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  fill: var(--md-on-primary-container);
+  transition: transform 0.3s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+body[data-m3-mode="light"] .m3-review-emblem-star {
+  fill: var(--md-primary);
+}
+.m3-review-sparkle {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--md-primary);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.m3-review-sparkle.s1 {
+  width: 7px;
+  height: 7px;
+  top: 5px;
+  right: 4px;
+}
+.m3-review-sparkle.s2 {
+  width: 5px;
+  height: 5px;
+  bottom: 9px;
+  left: 5px;
+  opacity: 0.55;
+}
+
+/* Interactive 5-star Material You pill strip in prompt */
+.m3-review-quick-stars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+}
+body[data-m3-mode="light"] .m3-review-quick-stars {
+  background: var(--md-surface-container-low);
+}
+.m3-review-qstar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: color-mix(in srgb, var(--md-primary) 52%, var(--md-on-surface-variant));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
+}
+.m3-review-qstar svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+.m3-review-qstar:hover,
+.m3-review-qstar.active {
+  background: color-mix(in srgb, var(--md-primary-container) 78%, transparent);
+  color: var(--md-primary);
+}
+.m3-review-qstar:active {
+  transform: scale(0.88);
 }
 
 .m3-review-star-badge {
   width: 52px;
   height: 52px;
   border-radius: 18px;
-  background: color-mix(in srgb, #facc15 20%, var(--md-surface-container-highest));
-  color: #facc15;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+body[data-m3-mode="light"] .m3-review-star-badge {
+  color: var(--md-primary);
 }
 .m3-review-star-badge svg {
   width: 26px;
@@ -136,9 +235,9 @@ body[data-m3-mode="light"] .m3-review-prompt-hero {
   fill: currentColor;
 }
 .m3-review-star-badge.small {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
 }
 .m3-review-star-badge.small svg {
   width: 20px;
@@ -150,7 +249,7 @@ body[data-m3-mode="light"] .m3-review-prompt-hero {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 2px 2px 0;
+  padding: 0 2px;
 }
 .m3-review-head-left {
   display: flex;
@@ -162,30 +261,32 @@ body[data-m3-mode="light"] .m3-review-prompt-hero {
 .m3-review-title {
   margin: 0;
   font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.18;
   color: var(--md-on-surface);
 }
 .m3-review-sub {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
+  max-width: 290px;
+  font-size: 13.5px;
+  line-height: 1.48;
   color: var(--md-on-surface-variant);
 }
 .m3-review-modal-sub {
+  max-width: none;
   padding-inline: 2px;
 }
 
 .m3-review-close {
   width: 36px;
   height: 36px;
-  border-radius: 12px;
+  border-radius: 50%;
   border: none;
-  background: var(--md-surface-container);
+  background: var(--bg-elevated);
   color: var(--md-on-surface-variant);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -194,17 +295,20 @@ body[data-m3-mode="light"] .m3-review-prompt-hero {
   flex-shrink: 0;
   transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease;
 }
+body[data-m3-mode="light"] .m3-review-close {
+  background: var(--md-surface-container-low);
+}
 .m3-review-close:active {
   transform: scale(0.92);
 }
 
 .m3-review-rating-card {
-  padding: 12px 14px;
-  border-radius: 20px;
-  background: var(--md-surface-container);
+  padding: 13px 14px;
+  border-radius: 22px;
+  background: var(--bg-elevated);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 body[data-m3-mode="light"] .m3-review-rating-card {
   background: var(--md-surface-container-low);
@@ -223,7 +327,7 @@ body[data-m3-mode="light"] .m3-review-rating-card {
 .m3-review-rating-val {
   font-size: 12.5px;
   font-weight: 800;
-  color: #facc15;
+  color: var(--md-primary);
 }
 .m3-review-stars {
   display: flex;
@@ -234,15 +338,18 @@ body[data-m3-mode="light"] .m3-review-rating-card {
 .m3-review-star-btn {
   flex: 1 1 0;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 16px;
   border: none;
-  background: color-mix(in srgb, var(--md-surface-container-highest) 72%, transparent);
-  color: color-mix(in srgb, var(--md-on-surface-variant) 46%, transparent);
+  background: var(--bg-surface);
+  color: color-mix(in srgb, var(--md-on-surface-variant) 50%, transparent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background 0.2s ease, color 0.2s ease;
+}
+body[data-m3-mode="light"] .m3-review-star-btn {
+  background: #ffffff;
 }
 .m3-review-star-btn svg {
   width: 22px;
@@ -250,8 +357,11 @@ body[data-m3-mode="light"] .m3-review-rating-card {
   fill: currentColor;
 }
 .m3-review-star-btn.active {
-  background: color-mix(in srgb, #facc15 22%, var(--md-surface-container-highest));
-  color: #facc15;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+body[data-m3-mode="light"] .m3-review-star-btn.active {
+  color: var(--md-primary);
 }
 .m3-review-star-btn:active {
   transform: scale(0.9);
@@ -272,8 +382,8 @@ body[data-m3-mode="light"] .m3-review-rating-card {
   width: 100%;
   box-sizing: border-box;
   border-radius: 18px;
-  border: 1.5px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
-  background: var(--md-surface-container);
+  border: 1.5px solid color-mix(in srgb, var(--border-soft) 60%, transparent);
+  background: var(--bg-elevated);
   color: var(--md-on-surface);
   font-family: inherit;
   font-size: 14px;
@@ -286,6 +396,7 @@ body[data-m3-mode="light"] .m3-review-rating-card {
 }
 body[data-m3-mode="light"] .m3-review-field textarea {
   background: var(--md-surface-container-low);
+  border-color: color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
 }
 .m3-review-field textarea::placeholder {
   color: var(--md-on-surface-variant);
@@ -316,22 +427,32 @@ body[data-m3-mode="light"] .m3-review-field textarea {
 .m3-review-btn-primary,
 .m3-review-btn-tonal {
   width: 100%;
+  min-height: 48px;
   padding: 13px 18px;
   border-radius: 999px;
   border: none;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
+  letter-spacing: -0.005em;
   cursor: pointer;
-  transition: transform 0.14s ease, opacity 0.18s ease, background 0.2s ease;
+  transition: transform 0.14s ease, opacity 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 .m3-review-btn-primary {
   background: var(--accent);
-  color: #06201f;
+  color: var(--on-accent, #ffffff);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .m3-review-btn-tonal {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
+  min-height: 44px;
+  padding: 11px 18px;
+  background: var(--bg-elevated);
+  color: var(--md-on-surface-variant);
+  font-weight: 600;
+}
+body[data-m3-mode="light"] .m3-review-btn-tonal {
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
 }
 .m3-review-btn-primary:active,
 .m3-review-btn-tonal:active {
@@ -343,7 +464,7 @@ body[data-m3-mode="light"] .m3-review-field textarea {
   position: absolute;
   inset: 0;
   z-index: 6;
-  border-radius: 34px;
+  border-radius: 32px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -352,7 +473,7 @@ body[data-m3-mode="light"] .m3-review-field textarea {
   gap: 0.16em;
   padding: 28px;
   text-align: center;
-  background: var(--md-surface-container-low);
+  background: var(--bg-surface);
   color: var(--md-on-surface);
   font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
   font-size: 23px;

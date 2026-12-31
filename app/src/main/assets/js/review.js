@@ -132,6 +132,7 @@
     const closeBtn = document.getElementById('reviewCloseBtn');
     const ratingValEl = document.getElementById('reviewRatingValue');
     const starBtns = Array.from(document.querySelectorAll('#reviewStarsGroup .m3-review-star-btn'));
+    const quickStarBtns = Array.from(document.querySelectorAll('#reviewPromptStars .m3-review-qstar'));
     const prosEl = document.getElementById('reviewProsInput');
     const consEl = document.getElementById('reviewConsInput');
     const ideasEl = document.getElementById('reviewIdeasInput');
@@ -218,6 +219,10 @@
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-checked', val === selectedRating ? 'true' : 'false');
       });
+      quickStarBtns.forEach((btn) => {
+        const val = Number(btn.dataset.qstar) || 0;
+        btn.classList.toggle('active', val <= selectedRating);
+      });
       if (ratingValEl) {
         ratingValEl.textContent = selectedRating > 0 ? `${selectedRating} / 5` : '';
       }
@@ -300,7 +305,7 @@
         cons: consEl ? consEl.value.trim() : '',
         ideas: ideasEl ? ideasEl.value.trim() : '',
         lang: appNs.i18n && typeof appNs.i18n.getLang === 'function' ? appNs.i18n.getLang() : 'en',
-        appVersion: '1.6.0'
+        appVersion: '1.6.1'
       };
     }
 
@@ -321,6 +326,17 @@
         openReviewModal();
       });
     }
+    quickStarBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.qstar) || 0;
+        if (val > 0) {
+          selectedRating = val;
+          renderStars();
+          saveDraft();
+        }
+        openReviewModal();
+      });
+    });
     if (promptLaterBtn) promptLaterBtn.addEventListener('click', closePromptModal);
     if (promptBackdrop) promptBackdrop.addEventListener('click', closePromptModal);
 

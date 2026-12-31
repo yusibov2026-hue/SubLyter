@@ -24,8 +24,8 @@ android {
         applicationId = "com.fromsub.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 118
-        versionName = "1.6.0"
+        versionCode = 119
+        versionName = "1.6.1"
 
         vectorDrawables {
             useSupportLibrary = true
