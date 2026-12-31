@@ -572,9 +572,10 @@ body[data-m3-mode="light"] #globalSettings .close-btn {
 }
 .global-row > span:first-child {
   flex: 1 1 0%;
-  min-width: 96px;
+  min-width: 108px;
   padding-right: 8px;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .global-row select {
   flex: 0 0 auto;

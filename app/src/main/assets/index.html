@@ -79,8 +79,7 @@
     <option value="whisper-large-v3">whisper-large-v3</option>
     <option value="deepgram-nova-3">Deepgram Nova-3</option>
     <option value="deepgram-nova-2">Deepgram Nova-2</option>
-    <option value="local-whisper-base">Whisper Base (Offline)</option>
-    <option value="local-whisper-small">Whisper Small (Offline)</option>
+    <option value="local-tinyasr">TinyASR (Offline)</option>
   </select>
   <button type="button" id="modelPickerBtn" class="m3-model-trigger" aria-haspopup="dialog" aria-expanded="false">
     <div class="m3-model-trigger-main">
@@ -1469,33 +1468,32 @@
         </div>
         <div class="m3-model-opt-desc" data-i18n="model.dgNova2.desc">Fast and economical Deepgram model with direct large-file upload, speaker diarization, and live voice streaming.</div>
       </button>
-      <div class="m3-model-option m3-model-local" data-model="local-whisper-base" role="button" tabindex="0">
+      <div class="m3-model-option m3-model-local" data-model="local-tinyasr" role="button" tabindex="0">
         <div class="m3-model-opt-head">
-          <span class="m3-model-opt-title" data-i18n="model.base.title">Whisper Base (Offline)</span>
+          <span class="m3-model-opt-title" data-i18n="model.tinyasr.title">TinyASR (Offline)</span>
           <span class="m3-model-opt-right">
-            <span class="m3-model-opt-badge" id="localModelBadge_base" data-i18n="model.base.badge">~76 MB · Offline</span>
+            <span class="m3-model-opt-badge" id="localModelBadge_tinyasr" data-i18n="model.tinyasr.badge">~35 MB · Offline</span>
           </span>
         </div>
-        <div class="m3-model-opt-desc" data-i18n="model.base.desc">Compact on-device Whisper v3 ONNX model. Fast offline speech recognition without internet or API keys.</div>
+        <div class="m3-model-opt-desc" data-i18n="model.tinyasr.desc">Fast multi-threaded offline speech recognition with automatic language detection across downloaded packs. No internet or API keys needed.</div>
+        <div class="m3-tinyasr-picker" id="tinyasrPackPicker">
+          <div class="m3-tinyasr-picker-head">
+            <span class="m3-tinyasr-picker-label" data-i18n="model.tinyasr.packsLabel">Language packs</span>
+            <button type="button" class="m3-tinyasr-toggle-btn" id="tinyasrToggleAllBtn" data-i18n="model.tinyasr.moreLangs">More languages</button>
+          </div>
+          <input type="search" class="m3-tinyasr-search" id="tinyasrPackSearch" data-i18n-placeholder="model.tinyasr.searchPlaceholder" placeholder="Search languages..." autocomplete="off" spellcheck="false" style="display:none">
+          <div class="m3-tinyasr-pack-grid" id="tinyasrPackList"></div>
+        </div>
+        <div class="m3-tinyasr-lang-row" id="tinyasrLangRow" style="display:none">
+          <label for="tinyasrLangSelect" data-i18n="model.tinyasr.recLang">Language</label>
+          <select id="tinyasrLangSelect"></select>
+        </div>
         <div class="m3-model-dl-row">
-          <button type="button" class="m3-model-dl-btn" data-local-dl="local-whisper-base" data-i18n="model.download">Download</button>
-          <button type="button" class="m3-model-del-btn" data-local-del="local-whisper-base" data-i18n="model.delete" style="display:none">Delete</button>
-          <div class="m3-model-dl-bar" style="display:none"><div class="m3-model-dl-fill"></div></div>
+          <button type="button" class="m3-model-dl-btn" id="tinyasrDlBtn" data-i18n="model.download">Download</button>
+          <button type="button" class="m3-model-del-btn" id="tinyasrDelAllBtn" data-i18n="model.tinyasr.deleteAll" style="display:none">Delete all</button>
+          <div class="m3-model-dl-bar" id="tinyasrDlBar" style="display:none"><div class="m3-model-dl-fill" id="tinyasrDlFill"></div></div>
         </div>
-      </div>
-      <div class="m3-model-option m3-model-local" data-model="local-whisper-small" role="button" tabindex="0">
-        <div class="m3-model-opt-head">
-          <span class="m3-model-opt-title" data-i18n="model.small.title">Whisper Small (Offline)</span>
-          <span class="m3-model-opt-right">
-            <span class="m3-model-opt-badge" id="localModelBadge_small" data-i18n="model.small.badge">~245 MB · Offline</span>
-          </span>
-        </div>
-        <div class="m3-model-opt-desc" data-i18n="model.small.desc">Balanced multilingual on-device Whisper model. Higher offline accuracy for accents and clear phrasing without API keys.</div>
-        <div class="m3-model-dl-row">
-          <button type="button" class="m3-model-dl-btn" data-local-dl="local-whisper-small" data-i18n="model.download">Download</button>
-          <button type="button" class="m3-model-del-btn" data-local-del="local-whisper-small" data-i18n="model.delete" style="display:none">Delete</button>
-          <div class="m3-model-dl-bar" style="display:none"><div class="m3-model-dl-fill"></div></div>
-        </div>
+        <div class="m3-tinyasr-dl-status" id="tinyasrDlStatus" style="display:none"></div>
       </div>
     </div>
   </div>
@@ -1529,7 +1527,7 @@
   <div id="welcomeBackdrop"></div>
   <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="m3-welcome-hero">
-      <span class="m3-welcome-eyebrow">SubLyter · 1.6.7</span>
+      <span class="m3-welcome-eyebrow">SubLyter · 1.6.8</span>
       <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
       <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
     </div>
@@ -1753,7 +1751,7 @@
   <script defer src="js/theme.js"></script>
   <script defer src="js/player.js"></script>
   <script defer src="js/studio.js"></script>
-  <script defer src="js/local-whisper.js"></script>
+  <script defer src="js/tinyasr.js"></script>
   <script defer src="js/audio-pipeline.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/review.js"></script>

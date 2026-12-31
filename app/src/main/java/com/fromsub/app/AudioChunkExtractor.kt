@@ -234,6 +234,7 @@ class AudioChunkExtractor(
 
             val headers = HashMap<String, String>()
             headers["Access-Control-Allow-Origin"] = "*"
+            headers["Cross-Origin-Resource-Policy"] = "cross-origin"
             headers["Cache-Control"] = "no-store"
             headers["Content-Type"] = "audio/wav"
             headers["Content-Length"] = file.length().toString()

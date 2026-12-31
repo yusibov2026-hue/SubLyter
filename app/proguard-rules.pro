@@ -9,6 +9,9 @@
 -keep public class com.fromsub.app.VideoBounds {
     *;
 }
+-keep class com.fromsub.app.NativeTinyAsr {
+    *;
+}
 
 # Media3 / ExoPlayer
 -keep class androidx.media3.** { *; }

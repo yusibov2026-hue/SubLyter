@@ -1,0 +1,98 @@
+name: Build TinyASR Native Libraries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-native:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout SubLyter
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Setup Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          local-cache: true
+
+      - name: Clone TinyASR
+        run: |
+          git clone --depth 1 https://github.com/dkaraush/tinyasr.git "$RUNNER_TEMP/tinyasr"
+
+      - name: Build libtinyasr.a and link libtinyasr_jni.so
+        env:
+          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          SRC_JNI="$GITHUB_WORKSPACE/app/src/main/jni/tinyasr_jni.c"
+          INC_DIR="$GITHUB_WORKSPACE/app/src/main/jni/include"
+          TINYASR_DIR="$RUNNER_TEMP/tinyasr"
+
+          mkdir -p out/arm64-v8a out/armeabi-v7a
+
+          build_abi() {
+            local ABI="$1"
+            local RUST_TARGET="$2"
+            local CLANG="$3"
+            local RUSTFLAGS_VAL="$4"
+            local CFLAGS_EXTRA="$5"
+
+            echo "=== Building $ABI ($RUST_TARGET) ==="
+            (
+              cd "$TINYASR_DIR"
+              export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+              export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+              export CC_armv7_linux_androideabi="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+              export AR_armv7_linux_androideabi="$TOOLCHAIN/llvm-ar"
+              export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+              export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+              export RUSTFLAGS="$RUSTFLAGS_VAL"
+              cargo build --release --features c-api --lib --target "$RUST_TARGET"
+            )
+
+            local STATIC_LIB="$TINYASR_DIR/target/$RUST_TARGET/release/libtinyasr.a"
+            if [ ! -f "$STATIC_LIB" ]; then
+              echo "ERROR: $STATIC_LIB not found"
+              ls -la "$TINYASR_DIR/target/$RUST_TARGET/release/"
+              exit 1
+            fi
+
+            "$TOOLCHAIN/$CLANG" \
+              -shared -fPIC -O2 -std=c11 \
+              $CFLAGS_EXTRA \
+              -I"$INC_DIR" \
+              -Wl,-z,max-page-size=16384 \
+              -Wl,--gc-sections \
+              "$SRC_JNI" \
+              "$STATIC_LIB" \
+              -lm -ldl -llog \
+              -o "out/$ABI/libtinyasr_jni.so"
+
+            "$TOOLCHAIN/llvm-strip" --strip-unneeded "out/$ABI/libtinyasr_jni.so"
+            echo "=== Exported JNI symbols ($ABI) ==="
+            "$TOOLCHAIN/llvm-nm" -D --defined-only "out/$ABI/libtinyasr_jni.so" | grep "Java_com_fromsub_app_NativeTinyAsr_"
+          }
+
+          build_abi "arm64-v8a" "aarch64-linux-android" "aarch64-linux-android24-clang" "-C target-feature=+neon" ""
+          build_abi "armeabi-v7a" "armv7-linux-androideabi" "armv7a-linux-androideabi24-clang" "" "-mfpu=neon"
+
+          ls -lh out/arm64-v8a/libtinyasr_jni.so out/armeabi-v7a/libtinyasr_jni.so
+
+      - name: Upload tinyasr-jnilibs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-jnilibs
+          path: out/
+          if-no-files-found: error

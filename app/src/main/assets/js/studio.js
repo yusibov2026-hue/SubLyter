@@ -23,7 +23,7 @@
   };
   const getBridgeMod = () => bridgeArg || (typeof globalThis !== 'undefined' && globalThis.SubLyter && globalThis.SubLyter.bridge) || null;
   const getDeepgramMod = () => (typeof globalThis !== 'undefined' && globalThis.SubLyter && globalThis.SubLyter.deepgram) || null;
-  const getLocalWhisperMod = () => (typeof globalThis !== 'undefined' && globalThis.SubLyter && globalThis.SubLyter.localWhisper) || null;
+  const getLocalWhisperMod = () => (typeof globalThis !== 'undefined' && globalThis.SubLyter && (globalThis.SubLyter.tinyasr || globalThis.SubLyter.localWhisper)) || null;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const REVIEW_STEPS_DAYS = [1, 3, 7, 14, 30];
 
@@ -1482,10 +1482,13 @@
             t
           });
         } else if (isLocal) {
-          if (!lwMod.isModelDownloaded(model)) {
+          if (!(await lwMod.isModelDownloaded(model))) {
             if (voiceStatusEl) voiceStatusEl.textContent = t('status.downloadingModel', { model });
-            await lwMod.downloadModel(model, ({ pct }) => {
-              if (voiceStatusEl) voiceStatusEl.textContent = t('status.downloadingModelPct', { model, pct: pct || 0 });
+            await lwMod.downloadModel(model, {
+              onProgress: (ev) => {
+                const pct = Number(ev && (ev.percent != null ? ev.percent : ev.pct)) || 0;
+                if (voiceStatusEl) voiceStatusEl.textContent = t('status.downloadingModelPct', { model, pct });
+              }
             });
           }
           sttRes = await lwMod.transcribeBlob(model, blob);

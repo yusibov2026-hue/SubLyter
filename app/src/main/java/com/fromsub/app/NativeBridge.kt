@@ -225,6 +225,42 @@ class NativeBridge(private val manager: ExoPlayerManager) {
     fun cancelNativeVoiceRecording() = manager.cancelNativeVoiceRecording()
 
     @JavascriptInterface
+    fun getTinyAsrStatusJson(): String = manager.getTinyAsrStatusJson()
+
+    @JavascriptInterface
+    fun downloadTinyAsrFilesAsync(reqId: Int, filesJson: String) =
+        manager.downloadTinyAsrFilesAsync(reqId, filesJson)
+
+    @JavascriptInterface
+    fun deleteTinyAsrFiles(filesJson: String): Boolean = manager.deleteTinyAsrFiles(filesJson)
+
+    @JavascriptInterface
+    fun transcribeTinyAsrChunkAsync(
+        reqId: Int,
+        chunkPath: String,
+        packFilesJson: String,
+        langOrAuto: String,
+        candidatesCsv: String,
+        glossary: String
+    ) = manager.transcribeTinyAsrChunkAsync(reqId, chunkPath, packFilesJson, langOrAuto, candidatesCsv, glossary)
+
+    @JavascriptInterface
+    fun transcribeTinyAsrWavBase64Async(
+        reqId: Int,
+        wavBase64: String,
+        packFilesJson: String,
+        langOrAuto: String,
+        candidatesCsv: String,
+        glossary: String
+    ) = manager.transcribeTinyAsrWavBase64Async(reqId, wavBase64, packFilesJson, langOrAuto, candidatesCsv, glossary)
+
+    @JavascriptInterface
+    fun cancelTinyAsr() = manager.cancelTinyAsr()
+
+    @JavascriptInterface
+    fun releaseTinyAsrModels() = manager.releaseTinyAsrModels()
+
+    @JavascriptInterface
     fun saveApiKey(key: String): Boolean = manager.keyVault.saveApiKey(key)
 
     @JavascriptInterface

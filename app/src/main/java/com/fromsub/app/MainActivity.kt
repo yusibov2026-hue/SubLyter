@@ -1159,7 +1159,26 @@ fun HybridVideoApp(
                             if (exoPlayerManager.isChunkStreamUrl(url)) {
                                 return exoPlayerManager.buildChunkStreamResponse(url)
                             }
-                            return assetLoader.shouldInterceptRequest(uri)
+                            val res = assetLoader.shouldInterceptRequest(uri) ?: return null
+                            val lowerPath = (uri.path ?: "").lowercase(java.util.Locale.ROOT)
+                            val mime = when {
+                                lowerPath.endsWith(".wasm") -> "application/wasm"
+                                lowerPath.endsWith(".js") || lowerPath.endsWith(".mjs") -> "application/javascript"
+                                else -> res.mimeType
+                            }
+                            val headers = HashMap<String, String>()
+                            res.responseHeaders?.let { headers.putAll(it) }
+                            headers["Cross-Origin-Opener-Policy"] = "same-origin"
+                            headers["Cross-Origin-Embedder-Policy"] = "credentialless"
+                            headers["Cross-Origin-Resource-Policy"] = "same-origin"
+                            return WebResourceResponse(
+                                mime,
+                                res.encoding ?: "utf-8",
+                                res.statusCode,
+                                res.reasonPhrase ?: "OK",
+                                headers,
+                                res.data
+                            )
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {

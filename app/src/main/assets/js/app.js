@@ -494,11 +494,14 @@
     globalSettings.addEventListener('touchcancel', endSettingsSwipe, { passive: true });
   })();
 
+  let resizeFitTimer = null;
   window.addEventListener('resize', () => {
     if (globalSettings && globalSettings.classList.contains('show')) {
       cacheSettingsTabMetrics();
       positionSettingsIndicator(SETTINGS_TABS.indexOf(activeSettingsTab), true);
     }
+    clearTimeout(resizeFitTimer);
+    resizeFitTimer = setTimeout(() => { fitAllInlineSelects(); }, 100);
   });
 
   let resumePlayerAfterSettings = false;
@@ -2922,42 +2925,186 @@
     'whisper-large-v3': { titleKey: 'model.v3.title', badgeKey: 'model.v3.badge' },
     'deepgram-nova-3': { titleKey: 'model.dgNova3.title', badgeKey: 'model.dgNova3.badge' },
     'deepgram-nova-2': { titleKey: 'model.dgNova2.title', badgeKey: 'model.dgNova2.badge' },
-    'local-whisper-base': { titleKey: 'model.base.title', badgeKey: 'model.base.badge' },
-    'local-whisper-small': { titleKey: 'model.small.title', badgeKey: 'model.small.badge' }
+    'local-tinyasr': { titleKey: 'model.tinyasr.title', badgeKey: 'model.tinyasr.badge' }
   };
 
-  function syncLocalModelCardsUI() {
-    const lw = root.localWhisper;
-    document.querySelectorAll('#modelPickerList .m3-model-local').forEach((card) => {
-      const mId = card.dataset.model;
-      const meta = MODEL_META[mId];
-      const downloaded = Boolean(lw && lw.isModelDownloaded(mId));
-      const badgeEl = card.querySelector('.m3-model-opt-badge');
-      const dlBtn = card.querySelector('.m3-model-dl-btn');
-      const delBtn = card.querySelector('.m3-model-del-btn');
-      if (badgeEl && meta) {
-        badgeEl.textContent = downloaded ? t('model.downloaded') : t(meta.badgeKey);
+  const tinyasrPackListEl = $('tinyasrPackList');
+  const tinyasrPackSearchEl = $('tinyasrPackSearch');
+  const tinyasrToggleAllBtn = $('tinyasrToggleAllBtn');
+  const tinyasrLangRowEl = $('tinyasrLangRow');
+  const tinyasrLangSelectEl = $('tinyasrLangSelect');
+  const tinyasrDlBtn = $('tinyasrDlBtn');
+  const tinyasrDelAllBtn = $('tinyasrDelAllBtn');
+  const tinyasrDlBar = $('tinyasrDlBar');
+  const tinyasrDlFill = $('tinyasrDlFill');
+  const tinyasrDlStatus = $('tinyasrDlStatus');
+
+  let tinyasrShowAllPacks = false;
+  let tinyasrSearchQuery = '';
+  let tinyasrDownloadedSet = new Set();
+  let tinyasrLastInfo = { packs: [], backend: 'wasm', threads: 1, nativeAvailable: false, crossOriginIsolated: false };
+  let tinyasrDownloading = false;
+
+  const getTinyAsrMod = () => root.tinyasr || root.localWhisper || null;
+
+  function formatTinyAsrBadge(info, meta) {
+    if (!info || !Array.isArray(info.packs) || info.packs.length === 0) {
+      return t(meta.badgeKey);
+    }
+    const n = info.packs.length;
+    if (info.threads && info.threads > 1) {
+      return t('model.tinyasr.downloadedThreads', { n, threads: info.threads });
+    }
+    return t('model.tinyasr.downloadedCount', { n });
+  }
+
+  function renderTinyAsrPackGrid() {
+    const mod = getTinyAsrMod();
+    if (!mod || !tinyasrPackListEl) return;
+    const selectedSet = new Set(mod.getSelectedPacks());
+    const allPacks = mod.PACKS || [];
+    const uiLang = (i18nMod && typeof i18nMod.getLang === 'function' ? i18nMod.getLang() : 'en') || 'en';
+    const defaultPack = mod.getDefaultPackForUiLang(uiLang);
+
+    let visiblePacks;
+    const q = tinyasrSearchQuery.trim().toLowerCase();
+    if (q) {
+      visiblePacks = allPacks.filter((p) => (
+        p.name.toLowerCase().includes(q) ||
+        p.file.toLowerCase().includes(q) ||
+        p.langs.some((l) => l.toLowerCase().includes(q) || mod.getLangDisplayName(l).toLowerCase().includes(q))
+      ));
+    } else if (tinyasrShowAllPacks) {
+      visiblePacks = allPacks;
+    } else {
+      const keep = new Set([defaultPack, 'en-ru-uk.tzf', 'en-es-it-pt.tzf', 'fr-de.tzf', ...selectedSet, ...tinyasrDownloadedSet]);
+      visiblePacks = allPacks.filter((p) => keep.has(p.file));
+    }
+
+    tinyasrPackListEl.innerHTML = '';
+    visiblePacks.forEach((p) => {
+      const isDl = tinyasrDownloadedSet.has(p.file);
+      const isSel = selectedSet.has(p.file);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'm3-tinyasr-pack-chip' + (isSel ? ' selected' : '') + (isDl ? ' downloaded' : '');
+      chip.dataset.packFile = p.file;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'm3-tinyasr-pack-name';
+      const shortNames = p.langs.slice(0, 3).map((l) => l.split('-')[0].toUpperCase()).join('/');
+      labelSpan.textContent = (isDl ? '✓ ' : '') + (p.langs.length > 3 ? `${shortNames}+` : shortNames) + ` · ${Math.round(p.mb)} MB`;
+      labelSpan.title = p.name;
+      chip.appendChild(labelSpan);
+
+      if (isDl) {
+        const rm = document.createElement('span');
+        rm.className = 'm3-tinyasr-pack-rm';
+        rm.textContent = '×';
+        rm.dataset.rmPack = p.file;
+        rm.setAttribute('role', 'button');
+        rm.setAttribute('aria-label', t('model.delete'));
+        chip.appendChild(rm);
       }
-      if (dlBtn) {
-        if (!dlBtn.dataset.downloading) {
-          dlBtn.textContent = downloaded ? t('model.downloaded') : t('model.download');
-          dlBtn.disabled = downloaded;
-        }
-      }
-      if (delBtn) {
-        delBtn.style.display = downloaded ? 'inline-flex' : 'none';
-      }
+      tinyasrPackListEl.appendChild(chip);
     });
+
+    if (tinyasrToggleAllBtn) {
+      tinyasrToggleAllBtn.textContent = tinyasrShowAllPacks
+        ? t('model.tinyasr.lessLangs')
+        : t('model.tinyasr.moreLangs', { n: allPacks.length });
+    }
+    if (tinyasrPackSearchEl) {
+      tinyasrPackSearchEl.style.display = tinyasrShowAllPacks ? 'block' : 'none';
+    }
+
+    if (tinyasrLangRowEl && tinyasrLangSelectEl) {
+      const dlPacks = allPacks.filter((p) => tinyasrDownloadedSet.has(p.file));
+      if (dlPacks.length > 0) {
+        tinyasrLangRowEl.style.display = 'flex';
+        const curLang = mod.getRecognitionLang();
+        tinyasrLangSelectEl.innerHTML = '';
+        const autoOpt = document.createElement('option');
+        autoOpt.value = 'auto';
+        autoOpt.textContent = t('model.tinyasr.autoLang');
+        tinyasrLangSelectEl.appendChild(autoOpt);
+        const seen = new Set();
+        dlPacks.forEach((p) => {
+          p.langs.forEach((code) => {
+            if (seen.has(code)) return;
+            seen.add(code);
+            const opt = document.createElement('option');
+            opt.value = code;
+            opt.textContent = mod.getLangDisplayName(code);
+            tinyasrLangSelectEl.appendChild(opt);
+          });
+        });
+        tinyasrLangSelectEl.value = (curLang === 'auto' || seen.has(curLang)) ? curLang : 'auto';
+      } else {
+        tinyasrLangRowEl.style.display = 'none';
+      }
+    }
+
+    if (tinyasrDlBtn && !tinyasrDownloading) {
+      const missingSelected = Array.from(selectedSet).filter((f) => !tinyasrDownloadedSet.has(f));
+      if (missingSelected.length > 0) {
+        const totalMb = Math.round(missingSelected.reduce((sum, f) => {
+          const info = mod.getPackInfo(f);
+          return sum + (info ? info.mb : 35);
+        }, 0) + (tinyasrDownloadedSet.size === 0 ? 6 : 0));
+        tinyasrDlBtn.disabled = false;
+        tinyasrDlBtn.textContent = t('model.tinyasr.downloadSelected', { n: missingSelected.length, mb: totalMb });
+      } else {
+        tinyasrDlBtn.disabled = true;
+        tinyasrDlBtn.textContent = t('model.downloaded');
+      }
+    }
+    if (tinyasrDelAllBtn) {
+      tinyasrDelAllBtn.style.display = tinyasrDownloadedSet.size > 0 ? 'inline-flex' : 'none';
+    }
+  }
+
+  async function refreshTinyAsrState() {
+    const mod = getTinyAsrMod();
+    if (!mod) return;
+    try {
+      const info = await mod.getDownloadedPacksInfo();
+      tinyasrLastInfo = info || tinyasrLastInfo;
+      tinyasrDownloadedSet = new Set((info && info.packs) || []);
+    } catch (_) {}
+    syncTinyAsrBadgesOnly();
+    renderTinyAsrPackGrid();
+  }
+
+  function syncTinyAsrBadgesOnly() {
+    const meta = MODEL_META['local-tinyasr'];
+    const badgeEl = $('localModelBadge_tinyasr');
+    const txt = formatTinyAsrBadge(tinyasrLastInfo, meta);
+    if (badgeEl) badgeEl.textContent = txt;
+    if (modelSelectEl && modelSelectEl.value === 'local-tinyasr') {
+      if (modelPickerBadge) modelPickerBadge.textContent = txt;
+      if (voiceModelPickerBadge) voiceModelPickerBadge.textContent = txt;
+    }
+  }
+
+  function syncLocalModelCardsUI() {
+    syncTinyAsrBadgesOnly();
+    renderTinyAsrPackGrid();
   }
 
   function syncModelPickerUI() {
     if (!modelSelectEl) return;
-    const val = MODEL_META[modelSelectEl.value] ? modelSelectEl.value : 'auto';
+    const mod = getTinyAsrMod();
+    const rawVal = mod && typeof mod.normalizeModelId === 'function'
+      ? mod.normalizeModelId(modelSelectEl.value)
+      : modelSelectEl.value;
+    const val = MODEL_META[rawVal] ? rawVal : 'auto';
+    if (modelSelectEl.value !== val) modelSelectEl.value = val;
     const meta = MODEL_META[val];
-    const lw = root.localWhisper;
     const titleTxt = t(meta.titleKey);
-    const isLocalDone = Boolean(lw && lw.isLocalWhisperModel(val) && lw.isModelDownloaded(val));
-    const badgeTxt = isLocalDone ? t('model.downloaded') : t(meta.badgeKey);
+    const badgeTxt = val === 'local-tinyasr'
+      ? formatTinyAsrBadge(tinyasrLastInfo, meta)
+      : t(meta.badgeKey);
     if (modelPickerLabel) modelPickerLabel.textContent = titleTxt;
     if (modelPickerBadge) modelPickerBadge.textContent = badgeTxt;
     if (voiceModelPickerLabel) voiceModelPickerLabel.textContent = titleTxt;
@@ -2973,6 +3120,7 @@
 
   function openModelPicker() {
     syncModelPickerUI();
+    refreshTinyAsrState();
     if (modelPickerBackdrop) modelPickerBackdrop.classList.add('show');
     if (modelPickerSheet) modelPickerSheet.classList.add('show');
     if (modelPickerBtn) modelPickerBtn.setAttribute('aria-expanded', 'true');
@@ -2987,7 +3135,15 @@
   }
 
   if (modelSelectEl) {
-    const savedSpeechModel = storageMod.safeGetStorage('sublater_whisper_model', 'auto');
+    const mod = getTinyAsrMod();
+    let savedSpeechModel = storageMod.safeGetStorage('sublater_whisper_model', 'auto');
+    if (mod && typeof mod.normalizeModelId === 'function') {
+      const normalized = mod.normalizeModelId(savedSpeechModel);
+      if (normalized !== savedSpeechModel) {
+        savedSpeechModel = normalized;
+        storageMod.safeSetStorage('sublater_whisper_model', normalized);
+      }
+    }
     if (MODEL_META[savedSpeechModel]) modelSelectEl.value = savedSpeechModel;
     if (modelSelectEl.value === 'deepgram-nova-3' && !styleSpeakerSep && storageMod.safeGetStorage('sublater_nova3_speaker_auto_v1', '') !== '1') {
       styleSpeakerSep = true;
@@ -2995,64 +3151,143 @@
       applySettings();
     }
   }
+  {
+    const mod = getTinyAsrMod();
+    if (mod && typeof mod.cleanupLegacyWhisperCache === 'function') {
+      mod.cleanupLegacyWhisperCache().catch(() => {});
+    }
+    refreshTinyAsrState();
+  }
   if (modelPickerBtn) modelPickerBtn.addEventListener('click', openModelPicker);
   if (voiceModelPickerBtn) voiceModelPickerBtn.addEventListener('click', openModelPicker);
   if (modelPickerBackdrop) modelPickerBackdrop.addEventListener('click', closeModelPicker);
   if (closeModelPickerBtn) closeModelPickerBtn.addEventListener('click', closeModelPicker);
 
-  document.querySelectorAll('#modelPickerList [data-local-dl]').forEach((btnEl) => {
-    btnEl.addEventListener('click', async (e) => {
+  if (tinyasrToggleAllBtn) {
+    tinyasrToggleAllBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const mId = btnEl.dataset.localDl;
-      const lw = root.localWhisper;
-      if (!lw || btnEl.dataset.downloading) return;
-      const card = btnEl.closest('.m3-model-option');
-      const bar = card ? card.querySelector('.m3-model-dl-bar') : null;
-      const fill = card ? card.querySelector('.m3-model-dl-fill') : null;
-      btnEl.dataset.downloading = '1';
-      btnEl.disabled = true;
-      btnEl.textContent = t('model.downloading', { pct: 0 });
-      if (bar) bar.style.display = 'block';
-      if (fill) fill.style.width = '4%';
+      tinyasrShowAllPacks = !tinyasrShowAllPacks;
+      if (!tinyasrShowAllPacks) {
+        tinyasrSearchQuery = '';
+        if (tinyasrPackSearchEl) tinyasrPackSearchEl.value = '';
+      }
+      renderTinyAsrPackGrid();
+    });
+  }
+
+  if (tinyasrPackSearchEl) {
+    tinyasrPackSearchEl.addEventListener('click', (e) => e.stopPropagation());
+    tinyasrPackSearchEl.addEventListener('input', (e) => {
+      e.stopPropagation();
+      tinyasrSearchQuery = tinyasrPackSearchEl.value || '';
+      renderTinyAsrPackGrid();
+    });
+  }
+
+  if (tinyasrPackListEl) {
+    tinyasrPackListEl.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const mod = getTinyAsrMod();
+      if (!mod) return;
+      const rmEl = e.target.closest && e.target.closest('[data-rm-pack]');
+      if (rmEl) {
+        const pf = rmEl.dataset.rmPack;
+        await mod.deletePacks([pf]);
+        await refreshTinyAsrState();
+        return;
+      }
+      const chip = e.target.closest && e.target.closest('[data-pack-file]');
+      if (!chip) return;
+      const pf = chip.dataset.packFile;
+      const cur = new Set(mod.getSelectedPacks());
+      if (cur.has(pf)) {
+        if (cur.size > 1 || tinyasrDownloadedSet.has(pf)) cur.delete(pf);
+      } else {
+        cur.add(pf);
+      }
+      mod.setSelectedPacks(Array.from(cur));
+      renderTinyAsrPackGrid();
+    });
+  }
+
+  if (tinyasrLangSelectEl) {
+    tinyasrLangSelectEl.addEventListener('click', (e) => e.stopPropagation());
+    tinyasrLangSelectEl.addEventListener('change', (e) => {
+      e.stopPropagation();
+      const mod = getTinyAsrMod();
+      if (mod) mod.setRecognitionLang(tinyasrLangSelectEl.value || 'auto');
+    });
+  }
+
+  if (tinyasrDlBtn) {
+    tinyasrDlBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const mod = getTinyAsrMod();
+      if (!mod || tinyasrDownloading) return;
+      const selected = mod.getSelectedPacks();
+      const missing = selected.filter((f) => !tinyasrDownloadedSet.has(f));
+      if (!missing.length) return;
+      tinyasrDownloading = true;
+      tinyasrDlBtn.disabled = true;
+      tinyasrDlBtn.textContent = t('model.downloading', { pct: 0 });
+      if (tinyasrDlBar) tinyasrDlBar.style.display = 'block';
+      if (tinyasrDlFill) tinyasrDlFill.style.width = '4%';
+      if (tinyasrDlStatus) {
+        tinyasrDlStatus.style.display = 'block';
+        tinyasrDlStatus.textContent = missing.join(', ');
+      }
       try {
-        await lw.downloadModel(mId, ({ pct }) => {
-          const p = Math.max(0, Math.min(100, Number(pct) || 0));
-          btnEl.textContent = t('model.downloading', { pct: p });
-          if (fill) fill.style.width = `${Math.max(4, p)}%`;
-        }, { disposeAfterDownload: true });
+        await mod.downloadPacks(missing, {
+          onProgress: (ev) => {
+            const p = Math.max(0, Math.min(100, Number(ev && ev.percent) || 0));
+            tinyasrDlBtn.textContent = t('model.downloading', { pct: p });
+            if (tinyasrDlFill) tinyasrDlFill.style.width = `${Math.max(4, p)}%`;
+            if (tinyasrDlStatus && ev && ev.file) {
+              tinyasrDlStatus.textContent = `${ev.file} · ${p}%`;
+            }
+          }
+        });
         if (modelSelectEl) {
-          modelSelectEl.value = mId;
-          storageMod.safeSetStorage('sublater_whisper_model', mId);
+          modelSelectEl.value = 'local-tinyasr';
+          storageMod.safeSetStorage('sublater_whisper_model', 'local-tinyasr');
           modelSelectEl.dispatchEvent(new Event('change'));
         }
+        if (tinyasrDlStatus) tinyasrDlStatus.style.display = 'none';
       } catch (err) {
-        diag.logWarn('localWhisper.download', err);
-        if (statusEl) statusEl.textContent = err && err.message ? err.message : String(err);
+        diag.logWarn('tinyasr.download', err);
+        const msg = err && err.message ? err.message : String(err);
+        if (tinyasrDlStatus) {
+          tinyasrDlStatus.style.display = 'block';
+          tinyasrDlStatus.textContent = msg;
+        }
+        if (statusEl) statusEl.textContent = msg;
       } finally {
-        delete btnEl.dataset.downloading;
-        if (bar) bar.style.display = 'none';
-        if (fill) fill.style.width = '0%';
+        tinyasrDownloading = false;
+        if (tinyasrDlBar) tinyasrDlBar.style.display = 'none';
+        if (tinyasrDlFill) tinyasrDlFill.style.width = '0%';
+        await refreshTinyAsrState();
         syncModelPickerUI();
       }
     });
-  });
+  }
 
-  document.querySelectorAll('#modelPickerList [data-local-del]').forEach((delEl) => {
-    delEl.addEventListener('click', async (e) => {
+  if (tinyasrDelAllBtn) {
+    tinyasrDelAllBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const mId = delEl.dataset.localDel;
-      const lw = root.localWhisper;
-      if (!lw) return;
-      await lw.deleteModel(mId);
+      const mod = getTinyAsrMod();
+      if (!mod) return;
+      await mod.deleteAllPacks();
+      if (tinyasrDlStatus) tinyasrDlStatus.style.display = 'none';
+      await refreshTinyAsrState();
       syncModelPickerUI();
     });
-  });
+  }
 
   document.querySelectorAll('#modelPickerList .m3-model-option').forEach((opt) => {
     const selectOption = (e) => {
-      if (e.target && e.target.closest && e.target.closest('.m3-model-dl-btn, .m3-model-del-btn')) return;
+      if (e.target && e.target.closest && e.target.closest('.m3-tinyasr-picker, .m3-tinyasr-lang-row, .m3-model-dl-row, .m3-model-dl-btn, .m3-model-del-btn')) return;
       const m = opt.dataset.model || 'auto';
-      const lw = root.localWhisper;
+      const lw = getTinyAsrMod();
       if (lw && !lw.isLocalWhisperModel(m) && typeof lw.disposeAllPipelines === 'function') {
         lw.disposeAllPipelines();
       }
@@ -3252,8 +3487,9 @@
       if (playerCtrl && playerCtrl.isPlayerActive() && !videoEl.paused) {
         try { videoEl.pause(); } catch (_) {}
       }
-      if (root.localWhisper && typeof root.localWhisper.disposeAllPipelines === 'function') {
-        root.localWhisper.disposeAllPipelines();
+      const lw = getTinyAsrMod();
+      if (lw && typeof lw.disposeAllPipelines === 'function') {
+        lw.disposeAllPipelines();
       }
     }
   };
@@ -3267,8 +3503,9 @@
   window.__onLowMemoryTrim = () => {
     exportData = { vtt: null, srt: null, ass: null, txt: null };
     origCuesCache = { ref: null, len: -1, smart: null, list: [] };
-    if (root.localWhisper && typeof root.localWhisper.disposeAllPipelines === 'function') {
-      root.localWhisper.disposeAllPipelines();
+    const lw = getTinyAsrMod();
+    if (lw && typeof lw.disposeAllPipelines === 'function') {
+      lw.disposeAllPipelines();
     }
   };
 })();

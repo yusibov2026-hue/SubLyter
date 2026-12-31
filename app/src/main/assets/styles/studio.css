@@ -410,6 +410,187 @@ html[dir="rtl"] .m3-hub-panel {
   transition: width 0.2s ease;
 }
 
+.m3-tinyasr-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.m3-tinyasr-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.m3-tinyasr-picker-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--md-on-surface-variant);
+}
+
+.m3-model-option.active .m3-tinyasr-picker-label {
+  color: var(--md-on-primary-container);
+  opacity: 0.9;
+}
+
+.m3-tinyasr-toggle-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  color: var(--md-primary);
+  cursor: pointer;
+}
+
+.m3-model-option.active .m3-tinyasr-toggle-btn {
+  color: var(--md-on-primary-container);
+}
+
+.m3-tinyasr-search {
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-family: inherit;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  outline: none;
+}
+
+.m3-model-option.active .m3-tinyasr-search {
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--md-on-primary-container);
+}
+
+body[data-m3-mode="light"] .m3-model-option.active .m3-tinyasr-search {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--md-on-surface);
+}
+
+.m3-tinyasr-pack-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.m3-tinyasr-pack-chip {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.m3-tinyasr-pack-chip:active {
+  transform: scale(0.95);
+}
+
+.m3-tinyasr-pack-chip.selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.m3-tinyasr-pack-chip.downloaded {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.m3-model-option.active .m3-tinyasr-pack-chip {
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--md-on-primary-container);
+}
+
+.m3-model-option.active .m3-tinyasr-pack-chip.selected {
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--md-on-primary-container);
+}
+
+.m3-model-option.active .m3-tinyasr-pack-chip.downloaded {
+  background: var(--md-on-primary-container);
+  color: var(--md-primary-container);
+}
+
+body[data-m3-mode="light"] .m3-model-option.active .m3-tinyasr-pack-chip {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--md-on-primary-container);
+}
+
+body[data-m3-mode="light"] .m3-model-option.active .m3-tinyasr-pack-chip.selected {
+  background: rgba(15, 23, 42, 0.18);
+  color: var(--md-on-primary-container);
+}
+
+.m3-tinyasr-pack-rm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.85;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.m3-tinyasr-lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--md-on-surface-variant);
+}
+
+.m3-model-option.active .m3-tinyasr-lang-row {
+  color: var(--md-on-primary-container);
+}
+
+.m3-tinyasr-lang-row select {
+  flex: 0 1 auto;
+  min-width: 110px;
+  max-width: 65%;
+  padding: 6px 26px 6px 10px;
+  border: none;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  background-color: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}
+
+.m3-tinyasr-dl-status {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--md-on-surface-variant);
+}
+
+.m3-model-option.active .m3-tinyasr-dl-status {
+  color: var(--md-on-primary-container);
+  opacity: 0.9;
+}
+
 .m3-studio-card {
   background: var(--bg-elevated);
   color: var(--md-on-surface);
@@ -1478,7 +1659,6 @@ body[data-m3-mode="light"] .m3-hub-tab {
 }
 body[data-m3-mode="light"] .m3-hub-indicator {
   background: var(--md-primary);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
 }
 body[data-m3-mode="light"] .m3-hub-tab.active {
   color: var(--md-on-primary);

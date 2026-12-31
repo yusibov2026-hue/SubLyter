@@ -8,7 +8,7 @@
   const groqMod = root.groq;
   const deepgramMod = root.deepgram;
   const storageMod = root.storage;
-  const localWhisperMod = root.localWhisper;
+  const localWhisperMod = root.tinyasr || root.localWhisper;
 
   const PARALLEL_CHUNK_CONCURRENCY = 10;
   const BATCH_1024_CONCURRENCY = 4;
@@ -371,6 +371,10 @@
       const ctrl = getActiveAbortCtrl();
       if (!ctrl) return false;
       try { ctrl.abort(); } catch (_) {}
+      const lw = localWhisperMod || (window.SubLyter && (window.SubLyter.tinyasr || window.SubLyter.localWhisper));
+      if (lw && typeof lw.cancelActive === 'function') {
+        try { lw.cancelActive(); } catch (e) { diag.logWarn('cancel.tinyasr', e); }
+      }
       const b = bridgeMod.getBridge();
       if (b) {
         try { if (typeof b.cancelNativeAudioExtraction === 'function') b.cancelNativeAudioExtraction(); } catch (e) { diag.logWarn('cancel.extract', e); }
@@ -418,8 +422,9 @@
       const geminiKey = typeof getGeminiApiKey === 'function' ? String(getGeminiApiKey() || '').trim() : '';
       const geminiModel = typeof getActiveGeminiModel === 'function' ? getActiveGeminiModel() : 'gemini-2.5-flash';
       const customPrompt = whisperPromptEl.value.trim();
-      const lwMod = localWhisperMod || (window.SubLyter && window.SubLyter.localWhisper);
-      const isLocalModel = Boolean(lwMod && lwMod.isLocalWhisperModel(model));
+      const lwMod = localWhisperMod || (window.SubLyter && (window.SubLyter.tinyasr || window.SubLyter.localWhisper));
+      const isLocalModel = Boolean(lwMod && (typeof lwMod.isLocalModel === 'function' ? lwMod.isLocalModel(model) : lwMod.isLocalWhisperModel(model)));
+      const tinyasrSession = { lockedLang: null, lockedPack: null };
 
       const hasYtSource = file.linkKind === 'youtube' && Boolean(file.youtubeId);
       if (!hasYtSource) {
@@ -657,14 +662,18 @@
             if (file.linkKind === 'embed' && (!bridge || !bridge.hasNativeVideo())) {
               throw new Error(t('status.embedNoAudioStream'));
             }
-            if (isLocalModel && !lwMod.isModelDownloaded(model)) {
+            if (isLocalModel && !(await lwMod.isModelDownloaded(model))) {
               setStatus(t('status.downloadingModel', { model }));
-              await lwMod.downloadModel(model, ({ pct }) => {
-                if (!signal.aborted && statusEl) {
-                  setStatus(
-                    t('status.downloadingModelPct', { model, pct: pct || 0 }),
-                    Math.min(40, 5 + Math.round(((pct || 0) / 100) * 35))
-                  );
+              await lwMod.downloadModel(model, {
+                signal,
+                onProgress: (ev) => {
+                  const pct = Number(ev && (ev.percent != null ? ev.percent : ev.pct)) || 0;
+                  if (!signal.aborted && statusEl) {
+                    setStatus(
+                      t('status.downloadingModelPct', { model, pct }),
+                      Math.min(40, 5 + Math.round((pct / 100) * 35))
+                    );
+                  }
                 }
               });
               if (signal.aborted) throw new Error('Cancelled by user.');
@@ -689,8 +698,8 @@
               bridge.hasNativeVideo()
             );
             // В точном режиме 1.0.24 (All at once) для локальных файлов сначала идёт WebAudio 12 кГц (или прямой upload),
-            // а нативный MediaExtractor подключается при внешних URI/потоках, в Progressive или при откате кодека.
-            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || (!isBatchMode && !isLocalModel));
+            // а нативный MediaExtractor подключается при внешних URI/потоках, в Progressive, для TinyASR или при откате кодека.
+            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode);
             const dgCtx = {
               keyPool: dgKeyPool,
               apiKey: deepgramKey,
@@ -699,10 +708,10 @@
               skipNormalize: isBatchMode
             };
 
-            const streamingTranslate = !isBatchMode && !isLocalModel && Boolean(targetLang && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
+            const streamingTranslate = !isBatchMode && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
             const livePipeline = createLivePipeline({
               file,
-              isBatchMode: isBatchMode || isLocalModel,
+              isBatchMode: isBatchMode,
               signal,
               streamingTranslate,
               targetLang,
@@ -844,29 +853,41 @@
                   }
                   r = { segments: cachedChunk.segments, words: cachedChunk.words || [] };
                 } else {
-                  const wavBlob = await bridgeMod.loadChunkBlob(bridge, chunkObj);
-                  if (!wavBlob) throw new Error(`Failed to read chunk ${chunkObj.index}`);
-                  if (isLocalModel) {
-                    r = await lwMod.transcribeBlob(model, wavBlob, { signal });
-                  } else if (isDeepgramModel) {
-                    const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
-                    r = await dgMod.sendToDeepgram(
-                      wavBlob,
-                      chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
-                      model,
+                  if (isLocalModel && typeof lwMod.canTranscribeNativeChunk === 'function' && lwMod.canTranscribeNativeChunk()) {
+                    r = await lwMod.transcribeChunk(model, chunkObj, {
                       signal,
-                      chunkPeak !== undefined ? Object.assign({}, dgCtx, { chunkPeak }) : dgCtx
-                    );
+                      glossary: customPrompt,
+                      session: tinyasrSession
+                    });
                   } else {
-                    const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
-                    r = await groqMod.sendToGroq(
-                      wavBlob,
-                      chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
-                      model,
-                      customPrompt,
-                      signal,
-                      chunkPeak !== undefined ? Object.assign({}, groqCtx, { chunkPeak }) : groqCtx
-                    );
+                    const wavBlob = await bridgeMod.loadChunkBlob(bridge, chunkObj);
+                    if (!wavBlob) throw new Error(`Failed to read chunk ${chunkObj.index}`);
+                    if (isLocalModel) {
+                      r = await lwMod.transcribeBlob(model, wavBlob, {
+                        signal,
+                        glossary: customPrompt,
+                        session: tinyasrSession
+                      });
+                    } else if (isDeepgramModel) {
+                      const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
+                      r = await dgMod.sendToDeepgram(
+                        wavBlob,
+                        chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
+                        model,
+                        signal,
+                        chunkPeak !== undefined ? Object.assign({}, dgCtx, { chunkPeak }) : dgCtx
+                      );
+                    } else {
+                      const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
+                      r = await groqMod.sendToGroq(
+                        wavBlob,
+                        chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
+                        model,
+                        customPrompt,
+                        signal,
+                        chunkPeak !== undefined ? Object.assign({}, groqCtx, { chunkPeak }) : groqCtx
+                      );
+                    }
                   }
                 }
 
@@ -980,12 +1001,20 @@
               } else if (codecDecodeFailed && !isDeepgramModel && file.size > 24 * 1024 * 1024) {
                 throw new Error('Browser does not support this file codec (>24 MB). Convert to MP4/MP3.');
               } else if (isLocalModel) {
-                if (!audioBuffer) throw new Error('Failed to decode audio for offline Whisper.');
+                if (!audioBuffer) throw new Error('Failed to decode audio for TinyASR.');
                 if (signal.aborted) throw new Error('Cancelled by user.');
                 setStatus(t('status.offlineTranscribing', { model }), 35);
                 const monoData = extractMonoChannelData(audioBuffer);
                 audioBuffer = null;
-                const localRes = await lwMod.transcribeFloat32(model, monoData, { signal });
+                const localRes = await lwMod.transcribeFloat32(model, monoData, {
+                  signal,
+                  glossary: customPrompt,
+                  session: tinyasrSession,
+                  onProgress: (ev) => {
+                    const p = Number(ev && ev.percent) || 0;
+                    if (!signal.aborted) setProgress(35 + Math.round((p / 100) * 55));
+                  }
+                });
                 allSegments = localRes.segments || [];
                 allWords = localRes.words || [];
               } else if (!audioBuffer) {

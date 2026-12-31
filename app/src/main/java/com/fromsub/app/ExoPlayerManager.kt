@@ -75,6 +75,7 @@ class ExoPlayerManager(
     }
 
     val keyVault = SecureKeyVault(context)
+    val tinyAsr = NativeTinyAsr(context) { js -> postJs(js) }
     val voiceRecorder = NativeVoiceRecorder(context) { bytes, len ->
         if (!released && len > 0) {
             val b64 = Base64.encodeToString(bytes, 0, len, Base64.NO_WRAP)
@@ -1095,6 +1096,28 @@ class ExoPlayerManager(
     fun stopNativeVoiceRecording(): String = voiceRecorder.stop()
     fun cancelNativeVoiceRecording() = voiceRecorder.cancel()
 
+    fun getTinyAsrStatusJson(): String = tinyAsr.getStatusJson()
+    fun downloadTinyAsrFilesAsync(reqId: Int, filesJson: String) = tinyAsr.downloadFilesAsync(reqId, filesJson)
+    fun deleteTinyAsrFiles(filesJson: String): Boolean = tinyAsr.deleteFiles(filesJson)
+    fun transcribeTinyAsrChunkAsync(
+        reqId: Int,
+        chunkPath: String,
+        packFilesJson: String,
+        langOrAuto: String,
+        candidatesCsv: String,
+        glossary: String
+    ) = tinyAsr.transcribeChunkPathAsync(reqId, chunkPath, packFilesJson, langOrAuto, candidatesCsv, glossary)
+    fun transcribeTinyAsrWavBase64Async(
+        reqId: Int,
+        wavBase64: String,
+        packFilesJson: String,
+        langOrAuto: String,
+        candidatesCsv: String,
+        glossary: String
+    ) = tinyAsr.transcribeWavBase64Async(reqId, wavBase64, packFilesJson, langOrAuto, candidatesCsv, glossary)
+    fun cancelTinyAsr() = tinyAsr.cancelActive()
+    fun releaseTinyAsrModels() = tinyAsr.releaseModels()
+
     fun release() {
         released = true
         pollerRunning = false
@@ -1102,6 +1125,7 @@ class ExoPlayerManager(
         mainHandler.removeCallbacks(positionPoller)
         audioChunkExtractor.release()
         voiceRecorder.cancel()
+        tinyAsr.release()
         stopForegroundService()
         ioExecutor.shutdownNow()
         keyVault.release()
