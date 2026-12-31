@@ -24,8 +24,8 @@ android {
         applicationId = "com.fromsub.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 119
-        versionName = "1.6.1"
+        versionCode = 120
+        versionName = "1.6.2"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -59,6 +59,7 @@ android {
         }
         debug {
             isDebuggable = true
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
