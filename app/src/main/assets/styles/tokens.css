@@ -295,8 +295,8 @@ button#btn {
   transition: transform 0.1s ease-out, background-color 0.22s ease, color 0.22s ease;
 }
 button#btn.is-idle:not(.cancel-mode) {
-  background: color-mix(in srgb, var(--accent) 28%, var(--bg-elevated));
-  color: color-mix(in srgb, var(--md-on-surface) 64%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated));
+  color: color-mix(in srgb, var(--md-on-surface) 54%, transparent);
 }
 button#btn:active:not(:disabled):not(.cancel-mode) { transform: scale(0.97); }
 button#btn.cancel-mode,
@@ -560,8 +560,8 @@ body[data-m3-mode="light"] #retryBtn:hover,
 body[data-m3-mode="light"] #dlBtn:hover,
 body[data-m3-mode="light"] #openBtn:hover { color: #0f172a; }
 body[data-m3-mode="light"] button#btn.is-idle:not(.cancel-mode) {
-  background: color-mix(in srgb, var(--accent) 18%, var(--bg-elevated));
-  color: color-mix(in srgb, var(--md-on-surface) 56%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
+  color: color-mix(in srgb, var(--md-on-surface) 50%, transparent);
 }
 body[data-m3-mode="light"] button#btn.cancel-mode,
 body[data-m3-mode="light"] button#btn.cancel-mode:hover {

@@ -21,7 +21,7 @@
   left: 0;
   width: 25%;
   border-radius: 17px;
-  background: var(--md-secondary-container);
+  background: var(--md-primary);
   pointer-events: none;
   will-change: transform, width;
   transform: translate3d(5px, 0, 0);
@@ -74,7 +74,7 @@
 }
 
 .m3-hub-tab.active {
-  color: var(--md-on-secondary-container);
+  color: var(--md-on-primary);
 }
 
 .m3-hub-tab .m3-tab-badge {
@@ -95,6 +95,11 @@
 
 .m3-hub-tab .m3-tab-badge:empty {
   display: none;
+}
+
+.m3-hub-tab.active .m3-tab-badge {
+  background: var(--md-on-primary);
+  color: var(--md-primary);
 }
 
 .m3-hub-viewport {

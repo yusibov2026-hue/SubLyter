@@ -1564,6 +1564,18 @@ body[data-m3-mode="light"] .m3-welcome-list {
   background: var(--md-primary);
   color: var(--md-on-primary);
 }
+#styleWordModeGroup,
+#psWordModeGroup {
+  display: flex;
+  gap: 3px;
+}
+#styleWordModeGroup .m3-style-seg-btn,
+#psWordModeGroup .m3-style-seg-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 5px;
+  font-size: clamp(10.5px, 2.9vw, 11.5px);
+}
 
 /* Visual Dual-Subtitle Layout Picker */
 .m3-dual-field-head {
