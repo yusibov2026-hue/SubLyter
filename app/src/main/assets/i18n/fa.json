@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ در حال فشرده‌سازی صدا: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 در حال ارسال صدا به Groq ({mb} مگابایت)...",
   "status.transcribedSingle": "🚀 صدا رونویسی شد!",
-  "status.rateLimitTooLong": "⏳ محدودیت ساعتی صدای Groq پر شد (انتظار ~{min} دقیقه). یک کلید API دوم Groq در تنظیمات اضافه کنید یا بعداً دوباره تلاش کنید."
+  "status.rateLimitTooLong": "⏳ محدودیت ساعتی صدای Groq پر شد (انتظار ~{min} دقیقه). یک کلید API دوم Groq در تنظیمات اضافه کنید یا بعداً دوباره تلاش کنید.",
+  "status.remuxingAudio": "استخراج صدا",
+  "status.compressingAudio": "فشرده‌سازی صدا",
+  "status.uploadingAudio": "رونویسی با Groq",
+  "status.syncingWords": "همگام‌سازی کلمات",
+  "status.etaSec": "~{sec} ث",
+  "status.etaMinSec": "~{min} د {sec} ث",
+  "status.metaEta": "{eta} باقی‌مانده",
+  "status.unitMb": "مگابایت",
+  "status.metaBatch": "دسته {done} / {total}"
 }

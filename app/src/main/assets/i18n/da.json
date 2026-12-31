@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Komprimerer lyd: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Sender lyd til Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Lyd transskriberet!",
-  "status.rateLimitTooLong": "⏳ Groqs timegrænse for lyd er nået (~{min} min ventetid). Tilføj en anden Groq API-nøgle i Indstillinger eller prøv igen senere."
+  "status.rateLimitTooLong": "⏳ Groqs timegrænse for lyd er nået (~{min} min ventetid). Tilføj en anden Groq API-nøgle i Indstillinger eller prøv igen senere.",
+  "status.remuxingAudio": "Udtrækker lyd",
+  "status.compressingAudio": "Komprimerer lyd",
+  "status.uploadingAudio": "Transskriberer med Groq",
+  "status.syncingWords": "Synkroniserer ord",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} m {sec} s",
+  "status.metaEta": "{eta} tilbage",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Batch {done} / {total}"
 }

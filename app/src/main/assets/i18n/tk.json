@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Ses gysylýar: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Ses Groq-a iberilýär ({mb} MB)...",
   "status.transcribedSingle": "🚀 Ses tanaldy!",
-  "status.rateLimitTooLong": "⏳ Groq sagatlyk ses çägine ýetildi (~{min} min garaşmak). Sazlamalarda ikinji Groq API açaryny goşuň ýa-da soňrak synanyşyň."
+  "status.rateLimitTooLong": "⏳ Groq sagatlyk ses çägine ýetildi (~{min} min garaşmak). Sazlamalarda ikinji Groq API açaryny goşuň ýa-da soňrak synanyşyň.",
+  "status.remuxingAudio": "Ses çykarmak",
+  "status.compressingAudio": "Ses gysmak",
+  "status.uploadingAudio": "Groq bilen tanamak",
+  "status.syncingWords": "Söz wagtlaryny sazlamak",
+  "status.etaSec": "~{sec} sek",
+  "status.etaMinSec": "~{min} min {sec} sek",
+  "status.metaEta": "{eta} galdy",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Bukja {done} / {total}"
 }

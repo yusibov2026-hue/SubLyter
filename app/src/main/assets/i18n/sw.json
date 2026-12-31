@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Inabana sauti: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Inatuma sauti kwa Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Sauti imenakiliwa!",
-  "status.rateLimitTooLong": "⏳ Kikomo cha sauti cha saa cha Groq kimefikiwa (~dakika {min} za kusubiri). Ongeza ufunguo wa pili wa Groq API kwenye Mipangilio au jaribu tena baadaye."
+  "status.rateLimitTooLong": "⏳ Kikomo cha sauti cha saa cha Groq kimefikiwa (~dakika {min} za kusubiri). Ongeza ufunguo wa pili wa Groq API kwenye Mipangilio au jaribu tena baadaye.",
+  "status.remuxingAudio": "Inatoa sauti",
+  "status.compressingAudio": "Inabana sauti",
+  "status.uploadingAudio": "Inanakili na Groq",
+  "status.syncingWords": "Inasawazisha maneno",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} dk {sec} s",
+  "status.metaEta": "Imebaki {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Fungu {done} / {total}"
 }

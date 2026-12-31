@@ -204,6 +204,10 @@ class NativeBridge(private val manager: ExoPlayerManager) {
         manager.startNativeAudioExtractionCompressed(startSec, batchMode, compressAac)
 
     @JavascriptInterface
+    fun startNativeAudioExtractionLinear(startSec: Double): Boolean =
+        manager.startNativeAudioExtractionLinear(startSec)
+
+    @JavascriptInterface
     fun openInstagramLogin() = manager.openInstagramLogin()
 
     @JavascriptInterface

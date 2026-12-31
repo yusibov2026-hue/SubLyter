@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Comprimindo áudio: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Enviando áudio para Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Áudio transcrito!",
-  "status.rateLimitTooLong": "⏳ Limite horário de áudio do Groq atingido (~{min} min de espera). Adicione uma segunda chave de API Groq nas Configurações ou tente mais tarde."
+  "status.rateLimitTooLong": "⏳ Limite horário de áudio do Groq atingido (~{min} min de espera). Adicione uma segunda chave de API Groq nas Configurações ou tente mais tarde.",
+  "status.remuxingAudio": "Extraindo áudio",
+  "status.compressingAudio": "Comprimindo áudio",
+  "status.uploadingAudio": "Transcrevendo com Groq",
+  "status.syncingWords": "Sincronizando palavras",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "Faltam {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Lote {done} / {total}"
 }

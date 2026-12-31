@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Сцісканне аўдыя: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Адпраўка аўдыя ў Groq ({mb} МБ)...",
   "status.transcribedSingle": "🚀 Аўдыя распазнана!",
-  "status.rateLimitTooLong": "⏳ Дасягнуты гадзінны ліміт Groq (~{min} хв чакання). Дадайце другі API-ключ Groq у Наладах або паспрабуйце пазней."
+  "status.rateLimitTooLong": "⏳ Дасягнуты гадзінны ліміт Groq (~{min} хв чакання). Дадайце другі API-ключ Groq у Наладах або паспрабуйце пазней.",
+  "status.remuxingAudio": "Выманне аўдыя",
+  "status.compressingAudio": "Сцісканне аўдыя",
+  "status.uploadingAudio": "Распазнаванне ў Groq",
+  "status.syncingWords": "Сінхранізацыя слоў",
+  "status.etaSec": "~{sec} сек",
+  "status.etaMinSec": "~{min} хв {sec} сек",
+  "status.metaEta": "Засталося {eta}",
+  "status.unitMb": "МБ",
+  "status.metaBatch": "Пакет {done} / {total}"
 }

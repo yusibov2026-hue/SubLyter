@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ ऑडियो संपीड़ित किया जा रहा है: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Groq को ऑडियो भेजा जा रहा है ({mb} MB)...",
   "status.transcribedSingle": "🚀 ऑडियो ट्रांसक्राइब हो गया!",
-  "status.rateLimitTooLong": "⏳ Groq की प्रति घंटा ऑडियो सीमा पूरी हो गई (~{min} मिनट प्रतीक्षा)। सेटिंग्स में दूसरा Groq API कुंजी जोड़ें या बाद में प्रयास करें।"
+  "status.rateLimitTooLong": "⏳ Groq की प्रति घंटा ऑडियो सीमा पूरी हो गई (~{min} मिनट प्रतीक्षा)। सेटिंग्स में दूसरा Groq API कुंजी जोड़ें या बाद में प्रयास करें।",
+  "status.remuxingAudio": "ऑडियो निकाल रहे हैं",
+  "status.compressingAudio": "ऑडियो संपीड़ित हो रहा है",
+  "status.uploadingAudio": "Groq से ट्रांसक्राइब",
+  "status.syncingWords": "शब्द समय सिंक",
+  "status.etaSec": "~{sec} से.",
+  "status.etaMinSec": "~{min} मि. {sec} से.",
+  "status.metaEta": "{eta} शेष",
+  "status.unitMb": "MB",
+  "status.metaBatch": "बैच {done} / {total}"
 }

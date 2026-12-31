@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Компресиране на аудио: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Изпращане на аудио към Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Аудиото е разпознато!",
-  "status.rateLimitTooLong": "⏳ Достигнат е часовият лимит на Groq (~{min} мин изчакване). Добавете втори Groq API ключ в Настройки или опитайте по-късно."
+  "status.rateLimitTooLong": "⏳ Достигнат е часовият лимит на Groq (~{min} мин изчакване). Добавете втори Groq API ключ в Настройки или опитайте по-късно.",
+  "status.remuxingAudio": "Извличане на аудио",
+  "status.compressingAudio": "Компресиране на аудио",
+  "status.uploadingAudio": "Разпознаване с Groq",
+  "status.syncingWords": "Синхронизиране на думи",
+  "status.etaSec": "~{sec} сек",
+  "status.etaMinSec": "~{min} мин {sec} сек",
+  "status.metaEta": "Остават {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Пакет {done} / {total}"
 }

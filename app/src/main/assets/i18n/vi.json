@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Đang nén âm thanh: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Đang gửi âm thanh đến Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Đã chép lời âm thanh!",
-  "status.rateLimitTooLong": "⏳ Đã đạt giới hạn âm thanh theo giờ của Groq (~{min} phút chờ). Hãy thêm khóa API Groq thứ hai trong Cài đặt hoặc thử lại sau."
+  "status.rateLimitTooLong": "⏳ Đã đạt giới hạn âm thanh theo giờ của Groq (~{min} phút chờ). Hãy thêm khóa API Groq thứ hai trong Cài đặt hoặc thử lại sau.",
+  "status.remuxingAudio": "Trích xuất âm thanh",
+  "status.compressingAudio": "Nén âm thanh",
+  "status.uploadingAudio": "Chép lời bằng Groq",
+  "status.syncingWords": "Đồng bộ mốc từ",
+  "status.etaSec": "~{sec} giây",
+  "status.etaMinSec": "~{min}p {sec}g",
+  "status.metaEta": "Còn {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Lô {done} / {total}"
 }

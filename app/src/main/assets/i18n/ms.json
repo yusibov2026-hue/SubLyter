@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Memampatkan audio: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Menghantar audio ke Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Audio telah ditranskripsi!",
-  "status.rateLimitTooLong": "⏳ Had audio sejam Groq dicapai (~{min} min tunggu). Tambah kunci API Groq kedua dalam Tetapan atau cuba lagi nanti."
+  "status.rateLimitTooLong": "⏳ Had audio sejam Groq dicapai (~{min} min tunggu). Tambah kunci API Groq kedua dalam Tetapan atau cuba lagi nanti.",
+  "status.remuxingAudio": "Mengekstrak audio",
+  "status.compressingAudio": "Memampatkan audio",
+  "status.uploadingAudio": "Transkripsi dengan Groq",
+  "status.syncingWords": "Menyegerak perkataan",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "{eta} lagi",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Kelompok {done} / {total}"
 }

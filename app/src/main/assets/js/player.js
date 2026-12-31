@@ -76,6 +76,12 @@
     let playerActive = false;
     let lastCuesRef = null;
     let lastCuesLen = -1;
+    let cachedFullCuesSrc = null;
+    let cachedFullCuesLen = -1;
+    let cachedFullCuesResult = null;
+    let cachedFullOrigSrc = null;
+    let cachedFullOrigLen = -1;
+    let cachedFullOrigResult = null;
     let overlayGeoRetryScheduled = false;
     let lastVideoWidth = 0;
     let lastVideoHeight = 0;
@@ -116,6 +122,8 @@
       if (nextWordMode !== cachedWordMode) {
         currentCueIdx = -2;
         lastRenderedCueKey = '';
+        lastCuesRef = null;
+        lastCuesLen = -1;
       }
       cachedWordMode = nextWordMode;
     };
@@ -386,8 +394,31 @@
       return `${Number(cue.start).toFixed(3)}_${Number(cue.end).toFixed(3)}_${cue.text || ''}`;
     }
 
+    function getRenderCues(rawCues, isOrig = false) {
+      if (!Array.isArray(rawCues) || !rawCues.length) return [];
+      if (cachedWordMode === 'full' && subtitlesMod && typeof subtitlesMod.groupCuesIntoSentences === 'function') {
+        if (isOrig) {
+          if (rawCues === cachedFullOrigSrc && rawCues.length === cachedFullOrigLen && cachedFullOrigResult) {
+            return cachedFullOrigResult;
+          }
+          cachedFullOrigSrc = rawCues;
+          cachedFullOrigLen = rawCues.length;
+          cachedFullOrigResult = subtitlesMod.groupCuesIntoSentences(rawCues);
+          return cachedFullOrigResult;
+        }
+        if (rawCues === cachedFullCuesSrc && rawCues.length === cachedFullCuesLen && cachedFullCuesResult) {
+          return cachedFullCuesResult;
+        }
+        cachedFullCuesSrc = rawCues;
+        cachedFullCuesLen = rawCues.length;
+        cachedFullCuesResult = subtitlesMod.groupCuesIntoSentences(rawCues);
+        return cachedFullCuesResult;
+      }
+      return rawCues;
+    }
+
     function updateSubtitleFrame() {
-      const cues = getCues();
+      const cues = getRenderCues(getCues(), false);
       if (!playerActive || !cues.length) return;
 
       const cuesUpdated = cues !== lastCuesRef || cues.length !== lastCuesLen;
@@ -405,7 +436,7 @@
 
       let origCue = null;
       if (idx >= 0 && typeof getDualSubEnabled === 'function' && getDualSubEnabled()) {
-        const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
+        const origCues = getRenderCues(typeof getOriginalCues === 'function' ? getOriginalCues() : [], true);
         if (origCues && origCues.length) {
           if (typeof subtitlesMod.findBestDualCue === 'function') {
             origCue = subtitlesMod.findBestDualCue(origCues, cues[idx], t, offsetSec, holdSec, idx);
@@ -509,14 +540,14 @@
       if (!wordEl || typeof onWordTap !== 'function') return;
       e.stopPropagation();
       e.preventDefault();
-      const cues = getCues();
+      const cues = getRenderCues(getCues(), false);
       const cue = (currentCueIdx >= 0 && cues[currentCueIdx]) ? cues[currentCueIdx] : lastValidCue;
       const wasPlaying = !videoEl.paused;
       if (wasPlaying) videoEl.pause();
       const t = videoEl.currentTime || 0;
       const offsetSec = parseIntOr(subOffsetEl, 100) / 1000;
       const holdSec = parseIntOr(subHoldEl, 150) / 1000;
-      const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
+      const origCues = getRenderCues(typeof getOriginalCues === 'function' ? getOriginalCues() : [], true);
       const matchedOrig = (origCues && origCues.length && typeof subtitlesMod.findBestDualCue === 'function')
         ? subtitlesMod.findBestDualCue(origCues, cue, t, offsetSec, holdSec, currentCueIdx)
         : null;
@@ -1950,7 +1981,7 @@
     let firstTapPlayState = null;
 
     function replayCurrentCue() {
-      const cues = getCues();
+      const cues = getRenderCues(getCues(), false);
       if (!cues.length) return false;
       const cue = (currentCueIdx >= 0 && cues[currentCueIdx]) ? cues[currentCueIdx] : (lastValidCue || cues[0]);
       if (!cue) return false;
@@ -2075,7 +2106,7 @@
       setPlaybackSpeed,
       getPlaybackSpeed: () => Number(videoEl.playbackRate) || 1,
       getCurrentCue: () => {
-        const cues = getCues();
+        const cues = getRenderCues(getCues(), false);
         return (currentCueIdx >= 0 && cues[currentCueIdx]) ? cues[currentCueIdx] : lastValidCue;
       },
       formatTime,
@@ -2087,6 +2118,12 @@
         lastRenderedCueKey = '';
         lastCuesRef = null;
         lastCuesLen = -1;
+        cachedFullCuesSrc = null;
+        cachedFullCuesLen = -1;
+        cachedFullCuesResult = null;
+        cachedFullOrigSrc = null;
+        cachedFullOrigLen = -1;
+        cachedFullOrigResult = null;
         lastValidCue = null;
         currentOrigLine = '';
         currentSecondaryCue = null;

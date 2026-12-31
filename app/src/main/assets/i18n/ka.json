@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ აუდიოს შეკუმშვა: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 აუდიო იგზავნება Groq-ში ({mb} მბ)...",
   "status.transcribedSingle": "🚀 აუდიო ამოცნობილია!",
-  "status.rateLimitTooLong": "⏳ Groq-ის საათობრივი ლიმიტი ამოიწურა (~{min} წთ ლოდინი). დაამატეთ მეორე Groq API გასაღები პარამეტრებში ან სცადეთ მოგვიანებით."
+  "status.rateLimitTooLong": "⏳ Groq-ის საათობრივი ლიმიტი ამოიწურა (~{min} წთ ლოდინი). დაამატეთ მეორე Groq API გასაღები პარამეტრებში ან სცადეთ მოგვიანებით.",
+  "status.remuxingAudio": "აუდიოს ამოღება",
+  "status.compressingAudio": "აუდიოს შეკუმშვა",
+  "status.uploadingAudio": "ამოცნობა Groq-ში",
+  "status.syncingWords": "სიტყვების სინქრონიზაცია",
+  "status.etaSec": "~{sec} წმ",
+  "status.etaMinSec": "~{min} წთ {sec} წმ",
+  "status.metaEta": "დარჩა {eta}",
+  "status.unitMb": "მბ",
+  "status.metaBatch": "პაკეტი {done} / {total}"
 }

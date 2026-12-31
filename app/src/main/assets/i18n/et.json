@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Heli tihendamine: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Heli saatmine Groq-i ({mb} MB)...",
   "status.transcribedSingle": "🚀 Heli transkribeeritud!",
-  "status.rateLimitTooLong": "⏳ Groq tunnilimiit on täis (~{min} min ootamist). Lisa seadetes teine Groq API võti või proovi hiljem uuesti."
+  "status.rateLimitTooLong": "⏳ Groq tunnilimiit on täis (~{min} min ootamist). Lisa seadetes teine Groq API võti või proovi hiljem uuesti.",
+  "status.remuxingAudio": "Heli eraldamine",
+  "status.compressingAudio": "Heli tihendamine",
+  "status.uploadingAudio": "Transkribeerimine Groqiga",
+  "status.syncingWords": "Sõnade sünkroonimine",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "Jäänud {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Partii {done} / {total}"
 }

@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Компресовање звука: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Слање звука у Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Звук је транскрибован!",
-  "status.rateLimitTooLong": "⏳ Достигнуто је сатно ограничење за Groq (~{min} мин чекања). Додајте други Groq API кључ у Подешавањима или покушајте касније."
+  "status.rateLimitTooLong": "⏳ Достигнуто је сатно ограничење за Groq (~{min} мин чекања). Додајте други Groq API кључ у Подешавањима или покушајте касније.",
+  "status.remuxingAudio": "Издвајање звука",
+  "status.compressingAudio": "Компресија звука",
+  "status.uploadingAudio": "Транскрипција у Groq",
+  "status.syncingWords": "Синхронизација речи",
+  "status.etaSec": "~{sec} сек",
+  "status.etaMinSec": "~{min} мин {sec} сек",
+  "status.metaEta": "Преостало {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Пакет {done} / {total}"
 }

@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Pakataan ääntä: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Lähetetään ääntä Groqille ({mb} MB)...",
   "status.transcribedSingle": "🚀 Ääni litteroitu!",
-  "status.rateLimitTooLong": "⏳ Groqin tunnin ääniraja saavutettu (~{min} min odotus). Lisää toinen Groq API -avain Asetuksissa tai yritä myöhemmin uudelleen."
+  "status.rateLimitTooLong": "⏳ Groqin tunnin ääniraja saavutettu (~{min} min odotus). Lisää toinen Groq API -avain Asetuksissa tai yritä myöhemmin uudelleen.",
+  "status.remuxingAudio": "Puretaan ääntä",
+  "status.compressingAudio": "Pakataan ääntä",
+  "status.uploadingAudio": "Litteroidaan Groqilla",
+  "status.syncingWords": "Synkronoidaan sanoja",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "Jäljellä {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Erä {done} / {total}"
 }

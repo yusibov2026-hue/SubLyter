@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Συμπίεση ήχου: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Αποστολή ήχου στο Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Ο ήχος μεταγράφηκε!",
-  "status.rateLimitTooLong": "⏳ Συμπληρώθηκε το ωριαίο όριο Groq (~{min} λεπτά αναμονή). Προσθέστε ένα δεύτερο κλειδί API Groq στις Ρυθμίσεις ή δοκιμάστε αργότερα."
+  "status.rateLimitTooLong": "⏳ Συμπληρώθηκε το ωριαίο όριο Groq (~{min} λεπτά αναμονή). Προσθέστε ένα δεύτερο κλειδί API Groq στις Ρυθμίσεις ή δοκιμάστε αργότερα.",
+  "status.remuxingAudio": "Εξαγωγή ήχου",
+  "status.compressingAudio": "Συμπίεση ήχου",
+  "status.uploadingAudio": "Μεταγραφή με Groq",
+  "status.syncingWords": "Συγχρονισμός λέξεων",
+  "status.etaSec": "~{sec} δ.",
+  "status.etaMinSec": "~{min} λ. {sec} δ.",
+  "status.metaEta": "Απομένουν {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Παρτίδα {done} / {total}"
 }

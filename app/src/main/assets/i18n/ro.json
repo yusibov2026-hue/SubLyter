@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Se comprimă audio: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Se trimite audio la Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Audio transcris!",
-  "status.rateLimitTooLong": "⏳ Limita orară audio Groq a fost atinsă (~{min} min așteptare). Adăugați o a doua cheie API Groq în Setări sau încercați mai târziu."
+  "status.rateLimitTooLong": "⏳ Limita orară audio Groq a fost atinsă (~{min} min așteptare). Adăugați o a doua cheie API Groq în Setări sau încercați mai târziu.",
+  "status.remuxingAudio": "Extragere audio",
+  "status.compressingAudio": "Comprimare audio",
+  "status.uploadingAudio": "Transcriere cu Groq",
+  "status.syncingWords": "Sincronizare cuvinte",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "Rămas {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Lot {done} / {total}"
 }

@@ -69,6 +69,9 @@
   const overlayEl = $('subtitleOverlay');
   const subtitleEl = $('subtitleText');
   const statusEl = $('status');
+  const statusCard = $('statusCard');
+  const statusMetaEl = $('statusMeta');
+  const statusPctEl = $('statusPct');
   const btn = $('btn');
   const progressWrap = $('progressWrap');
   const progressBar = $('progressBar');
@@ -726,10 +729,45 @@
   syncModelBadge();
 
   /* ---- Прогресс ---- */
+  function setStatusMeta(metaText) {
+    if (statusMetaEl) statusMetaEl.textContent = String(metaText || '');
+  }
+
+  function syncStatusCardUI() {
+    if (!statusCard) return;
+    const txt = (statusEl && statusEl.textContent ? statusEl.textContent : '').trim();
+    const hasInteractive = Boolean(statusEl && statusEl.children && statusEl.children.length > 0);
+    const hasContent = Boolean(txt || hasInteractive || progressMaxReached >= 0);
+    statusCard.classList.toggle('is-visible', hasContent);
+
+    const isBusy = Boolean(activeAbortCtrl) && progressMaxReached >= 0 && progressMaxReached < 100;
+    const isDone = !isBusy && /^(✅|⚡\s*Готово|⚡\s*Restored|▶|✓)/u.test(txt);
+    const isError = !isBusy && (/^(Status:|⏳|⏹)/u.test(txt) || Boolean(statusEl && statusEl.querySelector('.status-settings-btn')));
+    statusCard.classList.toggle('is-busy', isBusy);
+    statusCard.classList.toggle('is-done', isDone);
+    statusCard.classList.toggle('is-error', isError);
+
+    if (statusPctEl) {
+      if (progressMaxReached >= 0 && (isBusy || progressMaxReached >= 100)) {
+        statusPctEl.textContent = `${Math.round(progressMaxReached)}%`;
+      } else {
+        statusPctEl.textContent = '';
+      }
+    }
+  }
+
+  if (statusEl && typeof MutationObserver === 'function') {
+    const statusObserver = new MutationObserver(() => syncStatusCardUI());
+    statusObserver.observe(statusEl, { childList: true, characterData: true, subtree: true });
+  }
+
   function beginProgress() {
     progressMaxReached = 0;
     progressWrap.style.display = 'block';
     progressBar.style.width = '0%';
+    setStatusMeta('');
+    if (statusPctEl) statusPctEl.textContent = '0%';
+    syncStatusCardUI();
   }
 
   function syncForegroundStatus(text) {
@@ -748,6 +786,8 @@
       progressWrap.style.display = 'none';
       progressBar.style.width = '0%';
       progressMaxReached = -1;
+      if (statusPctEl) statusPctEl.textContent = '';
+      syncStatusCardUI();
       return;
     }
     if (progressMaxReached < 0) {
@@ -757,6 +797,7 @@
     const value = Math.min(100, Math.max(0, Number(pct) || 0));
     progressMaxReached = Math.max(progressMaxReached, value);
     progressBar.style.width = progressMaxReached + '%';
+    syncStatusCardUI();
 
     if (activeAbortCtrl) {
       const b = bridgeMod.getBridge();
@@ -2208,6 +2249,7 @@
     showMissingApiStatus,
     beginProgress,
     setProgress,
+    setStatusMeta,
     getActiveAbortCtrl: () => activeAbortCtrl,
     setActiveAbortCtrl: (v) => { activeAbortCtrl = v; },
     getCachedWhisper: () => cachedWhisper,

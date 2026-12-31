@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Audio comprimeren: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Audio verzenden naar Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Audio getranscribeerd!",
-  "status.rateLimitTooLong": "⏳ Uurlimiet van Groq bereikt (~{min} min wachten). Voeg een tweede Groq API-sleutel toe in Instellingen of probeer het later opnieuw."
+  "status.rateLimitTooLong": "⏳ Uurlimiet van Groq bereikt (~{min} min wachten). Voeg een tweede Groq API-sleutel toe in Instellingen of probeer het later opnieuw.",
+  "status.remuxingAudio": "Audio extraheren",
+  "status.compressingAudio": "Audio comprimeren",
+  "status.uploadingAudio": "Transcriberen met Groq",
+  "status.syncingWords": "Woorden synchroniseren",
+  "status.etaSec": "~{sec}s",
+  "status.etaMinSec": "~{min}m {sec}s",
+  "status.metaEta": "Nog {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Batch {done} / {total}"
 }

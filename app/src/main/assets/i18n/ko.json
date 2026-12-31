@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ 오디오 압축 중: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Groq로 오디오 전송 중 ({mb} MB)...",
   "status.transcribedSingle": "🚀 오디오 인식 완료!",
-  "status.rateLimitTooLong": "⏳ Groq 시간당 오디오 한도에 도달했습니다(약 {min}분 대기). 설정에서 두 번째 Groq API 키를 추가하거나 나중에 다시 시도하세요."
+  "status.rateLimitTooLong": "⏳ Groq 시간당 오디오 한도에 도달했습니다(약 {min}분 대기). 설정에서 두 번째 Groq API 키를 추가하거나 나중에 다시 시도하세요.",
+  "status.remuxingAudio": "오디오 추출 중",
+  "status.compressingAudio": "오디오 압축 중",
+  "status.uploadingAudio": "Groq 전사 중",
+  "status.syncingWords": "단어 타이밍 동기화 중",
+  "status.etaSec": "약 {sec}초",
+  "status.etaMinSec": "약 {min}분 {sec}초",
+  "status.metaEta": "{eta} 남음",
+  "status.unitMb": "MB",
+  "status.metaBatch": "배치 {done} / {total}"
 }

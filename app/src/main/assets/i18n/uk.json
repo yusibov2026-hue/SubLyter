@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Стиснення аудіо: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Надсилання аудіо в Groq ({mb} МБ)...",
   "status.transcribedSingle": "🚀 Аудіо розпізнано!",
-  "status.rateLimitTooLong": "⏳ Досягнуто годинний ліміт Groq (~{min} хв очікування). Додайте другий API-ключ Groq у Налаштуваннях або спробуйте пізніше."
+  "status.rateLimitTooLong": "⏳ Досягнуто годинний ліміт Groq (~{min} хв очікування). Додайте другий API-ключ Groq у Налаштуваннях або спробуйте пізніше.",
+  "status.remuxingAudio": "Вилучення аудіо",
+  "status.compressingAudio": "Стиснення аудіо",
+  "status.uploadingAudio": "Розпізнавання в Groq",
+  "status.syncingWords": "Синхронізація слів",
+  "status.etaSec": "~{sec} сек",
+  "status.etaMinSec": "~{min} хв {sec} сек",
+  "status.metaEta": "Залишилось {eta}",
+  "status.unitMb": "МБ",
+  "status.metaBatch": "Пакет {done} / {total}"
 }

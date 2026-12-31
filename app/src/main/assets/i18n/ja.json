@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ 音声を圧縮中: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Groq に音声を送信中 ({mb} MB)...",
   "status.transcribedSingle": "🚀 音声の文字起こしが完了しました！",
-  "status.rateLimitTooLong": "⏳ Groq の1時間あたりの音声上限に達しました（約 {min} 分待ち）。設定で2つ目の Groq API キーを追加するか、後でお試しください。"
+  "status.rateLimitTooLong": "⏳ Groq の1時間あたりの音声上限に達しました（約 {min} 分待ち）。設定で2つ目の Groq API キーを追加するか、後でお試しください。",
+  "status.remuxingAudio": "音声を抽出中",
+  "status.compressingAudio": "音声を圧縮中",
+  "status.uploadingAudio": "Groq で文字起こし中",
+  "status.syncingWords": "単語タイミングを同期中",
+  "status.etaSec": "約{sec}秒",
+  "status.etaMinSec": "約{min}分{sec}秒",
+  "status.metaEta": "残り {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "バッチ {done} / {total}"
 }

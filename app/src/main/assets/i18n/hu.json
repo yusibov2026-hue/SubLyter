@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Hang tömörítése: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Hang küldése a Groq-ra ({mb} MB)...",
   "status.transcribedSingle": "🚀 Hang átírva!",
-  "status.rateLimitTooLong": "⏳ Elérte a Groq óránkénti hangkorlátját (~{min} perc várakozás). Adjon hozzá egy második Groq API-kulcsot a Beállításokban, vagy próbálja később."
+  "status.rateLimitTooLong": "⏳ Elérte a Groq óránkénti hangkorlátját (~{min} perc várakozás). Adjon hozzá egy második Groq API-kulcsot a Beállításokban, vagy próbálja később.",
+  "status.remuxingAudio": "Hang kinyerése",
+  "status.compressingAudio": "Hang tömörítése",
+  "status.uploadingAudio": "Átírás Groq-kal",
+  "status.syncingWords": "Szavak szinkronizálása",
+  "status.etaSec": "~{sec} mp",
+  "status.etaMinSec": "~{min} p {sec} mp",
+  "status.metaEta": "{eta} van hátra",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Csomag {done} / {total}"
 }

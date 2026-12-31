@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ דוחס שמע: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 שולח שמע ל־Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 השמע תומלל!",
-  "status.rateLimitTooLong": "⏳ הושגה המגבלה השעתית של Groq (המתנה של ~{min} דק׳). הוסף מפתח API שני של Groq בהגדרות או נסה שוב מאוחר יותר."
+  "status.rateLimitTooLong": "⏳ הושגה המגבלה השעתית של Groq (המתנה של ~{min} דק׳). הוסף מפתח API שני של Groq בהגדרות או נסה שוב מאוחר יותר.",
+  "status.remuxingAudio": "חילוץ שמע",
+  "status.compressingAudio": "דחיסת שמע",
+  "status.uploadingAudio": "תמלול ב־Groq",
+  "status.syncingWords": "סנכרון מילים",
+  "status.etaSec": "~{sec} שנ׳",
+  "status.etaMinSec": "~{min} דק׳ {sec} שנ׳",
+  "status.metaEta": "נותרו {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "אצווה {done} / {total}"
 }

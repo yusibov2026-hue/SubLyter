@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ กำลังบีบอัดเสียง: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 กำลังส่งเสียงไปยัง Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 ถอดเสียงเรียบร้อย!",
-  "status.rateLimitTooLong": "⏳ ถึงขีดจำกัดเสียงรายชั่วโมงของ Groq แล้ว (รอ ~{min} นาที) เพิ่มคีย์ Groq API ที่สองในการตั้งค่าหรือลองใหม่ภายหลัง"
+  "status.rateLimitTooLong": "⏳ ถึงขีดจำกัดเสียงรายชั่วโมงของ Groq แล้ว (รอ ~{min} นาที) เพิ่มคีย์ Groq API ที่สองในการตั้งค่าหรือลองใหม่ภายหลัง",
+  "status.remuxingAudio": "กำลังแยกเสียง",
+  "status.compressingAudio": "กำลังบีบอัดเสียง",
+  "status.uploadingAudio": "กำลังถอดเสียงด้วย Groq",
+  "status.syncingWords": "กำลังซิงก์เวลาคำ",
+  "status.etaSec": "~{sec} วิ",
+  "status.etaMinSec": "~{min} น. {sec} วิ",
+  "status.metaEta": "เหลือ {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "ชุด {done} / {total}"
 }

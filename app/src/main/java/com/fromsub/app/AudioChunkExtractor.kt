@@ -122,7 +122,8 @@ class AudioChunkExtractor(
         uriString: String,
         startSec: Double = 0.0,
         batchMode: Boolean = false,
-        compressAac: Boolean = false
+        compressAac: Boolean = false,
+        linearOnly: Boolean = false
     ): Boolean {
         val targetUri = if (uriString.isNotBlank() && !uriString.startsWith("blob:")) {
             Uri.parse(uriString)
@@ -160,6 +161,15 @@ class AudioChunkExtractor(
                         sessionId = sessionId,
                         uri = targetUri,
                         startSec = startSec
+                    )
+                } else if (linearOnly) {
+                    extractFixedWavChunksAsync(
+                        sessionId = sessionId,
+                        uri = targetUri,
+                        startSec = startSec,
+                        targetSampleRate = targetSampleRate,
+                        chunkDurationSec = streamChunkDurationSec,
+                        overlapSec = streamOverlapSec
                     )
                 } else {
                     extractParallelOrSequentialWavChunksAsync(

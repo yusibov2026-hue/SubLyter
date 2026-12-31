@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Ses sıkıştırılıyor: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Ses Groq’a gönderiliyor ({mb} MB)...",
   "status.transcribedSingle": "🚀 Ses yazıya döküldü!",
-  "status.rateLimitTooLong": "⏳ Groq saatlik ses sınırına ulaşıldı (~{min} dk bekleme). Ayarlar’dan ikinci bir Groq API anahtarı ekleyin veya daha sonra tekrar deneyin."
+  "status.rateLimitTooLong": "⏳ Groq saatlik ses sınırına ulaşıldı (~{min} dk bekleme). Ayarlar’dan ikinci bir Groq API anahtarı ekleyin veya daha sonra tekrar deneyin.",
+  "status.remuxingAudio": "Ses çıkarılıyor",
+  "status.compressingAudio": "Ses sıkıştırılıyor",
+  "status.uploadingAudio": "Groq ile yazıya dökülüyor",
+  "status.syncingWords": "Kelime zamanlaması eşitleniyor",
+  "status.etaSec": "~{sec} sn",
+  "status.etaMinSec": "~{min} dk {sec} sn",
+  "status.metaEta": "{eta} kaldı",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Paket {done} / {total}"
 }

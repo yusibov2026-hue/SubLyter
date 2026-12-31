@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Glaudinamas garsas: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Garsas siunčiamas į Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Garsas atpažintas!",
-  "status.rateLimitTooLong": "⏳ Pasiektas Groq valandinis garso limitas (~{min} min. laukimo). Nustatymuose pridėkite antrą Groq API raktą arba bandykite vėliau."
+  "status.rateLimitTooLong": "⏳ Pasiektas Groq valandinis garso limitas (~{min} min. laukimo). Nustatymuose pridėkite antrą Groq API raktą arba bandykite vėliau.",
+  "status.remuxingAudio": "Garso išgavimas",
+  "status.compressingAudio": "Garso glaudinimas",
+  "status.uploadingAudio": "Transkripcija per Groq",
+  "status.syncingWords": "Žodžių sinchronizavimas",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "Liko {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Paketas {done} / {total}"
 }

@@ -158,7 +158,17 @@
   <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv" style="display:none" />
 
   <button id="btn" class="is-idle" data-i18n="btn.generate">Generate subtitles</button>
-  <div id="progressWrap"><div id="progressBar"></div></div>
+  <div id="statusCard" class="m3-status-card" aria-live="polite">
+    <div class="m3-status-head">
+      <span class="m3-status-orb" id="statusOrb" aria-hidden="true"></span>
+      <div class="m3-status-copy">
+        <div id="status"></div>
+        <div id="statusMeta" class="m3-status-meta"></div>
+      </div>
+      <span class="m3-status-pct" id="statusPct"></span>
+    </div>
+    <div id="progressWrap"><div id="progressBar"></div></div>
+  </div>
 
   <div class="action-row" id="actionRow">
     <button type="button" id="retryBtn">
@@ -193,8 +203,6 @@
     </select>
     <button id="openBtn" data-i18n="btn.text">Text</button>
   </div>
-
-  <p id="status"></p>
 
   <!-- Панель ИИ-видео в стиле YouTube (Вопросы по видео через Gemini) -->
   <div id="aiSummaryBox">
@@ -1541,7 +1549,7 @@
   <div id="welcomeBackdrop"></div>
   <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="m3-welcome-hero">
-      <span class="m3-welcome-eyebrow">SubLyter · 1.6.13</span>
+      <span class="m3-welcome-eyebrow">SubLyter · 1.6.14</span>
       <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
       <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
     </div>

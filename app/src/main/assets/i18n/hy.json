@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Ձայնի սեղմում. {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Ձայնն ուղարկվում է Groq ({mb} ՄԲ)...",
   "status.transcribedSingle": "🚀 Ձայնը վերծանվեց:",
-  "status.rateLimitTooLong": "⏳ Groq-ի ժամային սահմանաչափը սպառվել է (~{min} ր սպասում): Կարգավորումներում ավելացրեք երկրորդ Groq API բանալի կամ փորձեք ավելի ուշ:"
+  "status.rateLimitTooLong": "⏳ Groq-ի ժամային սահմանաչափը սպառվել է (~{min} ր սպասում): Կարգավորումներում ավելացրեք երկրորդ Groq API բանալի կամ փորձեք ավելի ուշ:",
+  "status.remuxingAudio": "Ձայնի արդյունահանում",
+  "status.compressingAudio": "Ձայնի սեղմում",
+  "status.uploadingAudio": "Ճանաչում Groq-ում",
+  "status.syncingWords": "Բառերի համաժամեցում",
+  "status.etaSec": "~{sec} վ",
+  "status.etaMinSec": "~{min} ր {sec} վ",
+  "status.metaEta": "Մնացել է {eta}",
+  "status.unitMb": "ՄԲ",
+  "status.metaBatch": "Փաթեթ {done} / {total}"
 }

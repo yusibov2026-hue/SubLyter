@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Фишурдани садо: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Ирсоли садо ба Groq ({mb} МБ)...",
   "status.transcribedSingle": "🚀 Садо шинохта шуд!",
-  "status.rateLimitTooLong": "⏳ Ҳадди соатии Groq пур шуд (~{min} дақ интизорӣ). Калиди дуюми Groq API-ро дар Танзимот илова кунед ё баъдтар кӯшиш кунед."
+  "status.rateLimitTooLong": "⏳ Ҳадди соатии Groq пур шуд (~{min} дақ интизорӣ). Калиди дуюми Groq API-ро дар Танзимот илова кунед ё баъдтар кӯшиш кунед.",
+  "status.remuxingAudio": "Баровардани садо",
+  "status.compressingAudio": "Фишурдани садо",
+  "status.uploadingAudio": "Шинохтан дар Groq",
+  "status.syncingWords": "Ҳамоҳангсозии калимаҳо",
+  "status.etaSec": "~{sec} сония",
+  "status.etaMinSec": "~{min} дақ {sec} с",
+  "status.metaEta": "{eta} монд",
+  "status.unitMb": "МБ",
+  "status.metaBatch": "Баста {done} / {total}"
 }

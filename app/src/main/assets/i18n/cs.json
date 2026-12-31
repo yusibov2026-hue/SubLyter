@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Komprese zvuku: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Odesílání zvuku do Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Zvuk přepsán!",
-  "status.rateLimitTooLong": "⏳ Dosažen hodinový limit Groq (~{min} min čekání). Přidejte druhý Groq API klíč v Nastavení nebo to zkuste později."
+  "status.rateLimitTooLong": "⏳ Dosažen hodinový limit Groq (~{min} min čekání). Přidejte druhý Groq API klíč v Nastavení nebo to zkuste později.",
+  "status.remuxingAudio": "Extrakce zvuku",
+  "status.compressingAudio": "Komprese zvuku",
+  "status.uploadingAudio": "Přepis přes Groq",
+  "status.syncingWords": "Synchronizace slov",
+  "status.etaSec": "~{sec} s",
+  "status.etaMinSec": "~{min} min {sec} s",
+  "status.metaEta": "Zbývá {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Dávka {done} / {total}"
 }

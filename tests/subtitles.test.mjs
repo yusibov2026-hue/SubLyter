@@ -885,3 +885,58 @@ test('alignGroqWithTinyAsr maps multi-segment words deterministically without dr
   assert.equal(out.segments[1].end, 2.95);
 });
 
+test('groupCuesIntoSentences merges fragmented cues into complete sentences and splits multi-sentence cues', () => {
+  const { groupCuesIntoSentences } = subtitles;
+  const cues = [
+    { start: 0.0, end: 1.5, text: 'Сегодня мы поговорим о том,', words: [] },
+    { start: 1.6, end: 3.0, text: 'как работают субтитры в приложении.', words: [] },
+    { start: 3.1, end: 4.5, text: 'Привет! А теперь', words: [] },
+    { start: 4.6, end: 5.5, text: 'посмотрим дальше?', words: [] }
+  ];
+  const grouped = groupCuesIntoSentences(cues);
+  assert.deepEqual(
+    grouped.map((c) => c.text),
+    [
+      'Сегодня мы поговорим о том, как работают субтитры в приложении.',
+      'Привет!',
+      'А теперь посмотрим дальше?'
+    ]
+  );
+  assert.ok(grouped[0].start < grouped[1].start);
+  assert.ok(grouped[1].start < grouped[2].start);
+});
+
+test('groupCuesIntoSentences keeps abbreviations/initials intact and breaks on speaker change or long pause', () => {
+  const { groupCuesIntoSentences } = subtitles;
+  const abbr = [
+    { start: 0.0, end: 2.0, text: 'Dr. Smith met J. K. Rowling yesterday.', words: [] },
+    { start: 2.1, end: 3.5, text: 'Книги, фильмы и т.д. были отличные.', words: [] }
+  ];
+  assert.deepEqual(
+    groupCuesIntoSentences(abbr).map((c) => c.text),
+    [
+      'Dr. Smith met J. K. Rowling yesterday.',
+      'Книги, фильмы и т.д. были отличные.'
+    ]
+  );
+
+  const spkPause = [
+    { start: 0.0, end: 1.0, text: 'Первая реплика', speaker: 0, words: [] },
+    { start: 1.1, end: 2.0, text: 'Ответ другого', speaker: 1, words: [] },
+    { start: 5.0, end: 6.0, text: 'После паузы', speaker: 1, words: [] }
+  ];
+  assert.deepEqual(
+    groupCuesIntoSentences(spkPause).map((c) => c.text),
+    ['Первая реплика', 'Ответ другого', 'После паузы']
+  );
+});
+
+test('groupCuesIntoSentences soft-breaks very long unpunctuated monologues cleanly', () => {
+  const { groupCuesIntoSentences } = subtitles;
+  const longText = Array.from({ length: 34 }, (_, i) => (i === 17 ? `word${i},` : `word${i}`)).join(' ');
+  const out = groupCuesIntoSentences([{ start: 0.0, end: 10.0, text: longText, words: [] }]);
+  assert.ok(out.length >= 2, `expected long unpunctuated monologue to split, got ${out.length}`);
+  assert.ok(out[0].text.endsWith(','), `expected clean comma break, got: ${out[0].text}`);
+});
+
+

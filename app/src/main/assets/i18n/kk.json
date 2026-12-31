@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Аудио сығылуда: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Аудио Groq-қа жіберілуде ({mb} МБ)...",
   "status.transcribedSingle": "🚀 Аудио танылды!",
-  "status.rateLimitTooLong": "⏳ Groq сағаттық аудио лимитіне жетті (~{min} мин күту). Баптауларда екінші Groq API кілтін қосыңыз немесе кейінірек қайталаңыз."
+  "status.rateLimitTooLong": "⏳ Groq сағаттық аудио лимитіне жетті (~{min} мин күту). Баптауларда екінші Groq API кілтін қосыңыз немесе кейінірек қайталаңыз.",
+  "status.remuxingAudio": "Аудио алу",
+  "status.compressingAudio": "Аудио сығу",
+  "status.uploadingAudio": "Groq-та тану",
+  "status.syncingWords": "Сөздерді синхрондау",
+  "status.etaSec": "~{sec} сек",
+  "status.etaMinSec": "~{min} мин {sec} сек",
+  "status.metaEta": "{eta} қалды",
+  "status.unitMb": "МБ",
+  "status.metaBatch": "Пакет {done} / {total}"
 }

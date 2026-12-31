@@ -387,6 +387,112 @@
     return normalizeCueSequence(result);
   }
 
+  const SENTENCE_ABBR_SET = new Set([
+    'mr.', 'mrs.', 'ms.', 'dr.', 'prof.', 'sr.', 'jr.', 'st.', 'vs.', 'etc.',
+    'e.g.', 'i.e.', 'fig.', 'no.', 'т.д.', 'т.п.', 'т.е.', 'г.', 'ул.', 'стр.',
+    'рис.', 'др.', 'пр.', 'см.', 'тыс.', 'млн.', 'млрд.'
+  ]);
+
+  function isSentenceEndToken(word, nextWord) {
+    const raw = String(word || '').trim();
+    if (!raw) return false;
+    const core = raw.replace(/["'»”’)\]]+$/g, '');
+    if (!/[.!?…。！？؟]$/.test(core)) return false;
+    if (core.endsWith('...') || core.endsWith('…')) return true;
+    if (!core.endsWith('.')) return true;
+    const lower = core.toLowerCase();
+    if (SENTENCE_ABBR_SET.has(lower)) return false;
+    if (/^\p{L}\.$/u.test(core)) return false;
+    if (/^\d+\.$/.test(core) && nextWord && /^\d/.test(String(nextWord).trim())) return false;
+    return true;
+  }
+
+  function groupCuesIntoSentences(cueList, opts = {}) {
+    if (!Array.isArray(cueList) || !cueList.length) return [];
+    const maxWords = Number(opts.maxWords) > 0 ? Number(opts.maxWords) : 26;
+    const maxChars = Number(opts.maxChars) > 0 ? Number(opts.maxChars) : 165;
+    const maxGapSec = Number(opts.maxGapSec) > 0 ? Number(opts.maxGapSec) : 1.6;
+    const maxDurationSec = Number(opts.maxDurationSec) > 0 ? Number(opts.maxDurationSec) : 12;
+
+    const tokens = [];
+    for (let i = 0; i < cueList.length; i++) {
+      const cue = cueList[i];
+      if (!cue) continue;
+      const cueSpk = typeof cue.speaker === 'number' && isFinite(cue.speaker) ? cue.speaker : undefined;
+      if (Array.isArray(cue.words) && cue.words.length) {
+        for (let j = 0; j < cue.words.length; j++) {
+          const w = cue.words[j];
+          const text = String((w && w.word) || '').trim();
+          if (!text) continue;
+          const ws = Number(w.start);
+          const we = Number(w.end);
+          const tok = {
+            word: text,
+            start: isFinite(ws) ? ws : (Number(cue.start) || 0),
+            end: isFinite(we) && we > (isFinite(ws) ? ws : 0) ? we : ((isFinite(ws) ? ws : (Number(cue.start) || 0)) + 0.05)
+          };
+          const spk = (typeof w.speaker === 'number' && isFinite(w.speaker)) ? w.speaker : cueSpk;
+          if (spk !== undefined) tok.speaker = spk;
+          tokens.push(tok);
+        }
+      } else {
+        const text = String(cue.text || '').trim();
+        if (!text) continue;
+        const tmp = { start: Number(cue.start) || 0, end: Number(cue.end) || (Number(cue.start) || 0) + 0.1, text, words: [] };
+        distributeWords(tmp);
+        for (let j = 0; j < tmp.words.length; j++) {
+          const w = tmp.words[j];
+          const tok = { word: w.word, start: w.start, end: w.end };
+          if (cueSpk !== undefined) tok.speaker = cueSpk;
+          tokens.push(tok);
+        }
+      }
+    }
+    if (!tokens.length) return [];
+
+    const out = [];
+    let buf = [];
+    let bufChars = 0;
+
+    const flush = () => {
+      if (!buf.length) return;
+      const start = buf[0].start;
+      const end = Math.max(buf[buf.length - 1].end, start + 0.05);
+      const text = buf.map((w) => w.word).join(' ');
+      const spWord = buf.find((w) => typeof w.speaker === 'number');
+      const item = { start, end, text, words: buf };
+      if (spWord) item.speaker = spWord.speaker;
+      out.push(item);
+      buf = [];
+      bufChars = 0;
+    };
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (buf.length > 0) {
+        const prev = buf[buf.length - 1];
+        const spkChanged = prev.speaker !== undefined && tok.speaker !== undefined && prev.speaker !== tok.speaker;
+        const longGap = (tok.start - prev.end) >= maxGapSec;
+        const tooLongDur = buf.length >= 4 && (tok.end - buf[0].start) > maxDurationSec;
+        if (spkChanged || longGap || tooLongDur) {
+          flush();
+        }
+      }
+      buf.push(tok);
+      bufChars += (buf.length > 1 ? 1 : 0) + tok.word.length;
+
+      const nextTok = i + 1 < tokens.length ? tokens[i + 1] : null;
+      const endSent = isSentenceEndToken(tok.word, nextTok ? nextTok.word : '');
+      const clauseBreak = (buf.length >= 16 || bufChars >= 110) && /[,;:—–-]$/.test(tok.word);
+      const hardCap = buf.length >= maxWords || bufChars >= maxChars;
+      if (endSent || clauseBreak || hardCap) {
+        flush();
+      }
+    }
+    flush();
+    return normalizeCueSequence(out);
+  }
+
   function normalizeCueSequence(cueList) {
     if (!Array.isArray(cueList) || !cueList.length) return [];
     const list = [];
@@ -1407,6 +1513,7 @@
     extractSpeechSpans,
     distributeWords,
     smartSplitLongCues,
+    groupCuesIntoSentences,
     buildCues,
     normalizeCueSequence,
     findActiveCueIndex,

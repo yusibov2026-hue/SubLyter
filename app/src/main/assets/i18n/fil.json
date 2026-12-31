@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Kino-compress ang audio: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Ipinapadala ang audio sa Groq ({mb} MB)...",
   "status.transcribedSingle": "🚀 Na-transcribe na ang audio!",
-  "status.rateLimitTooLong": "⏳ Naabot na ang hourly audio limit ng Groq (~{min} min ang paghihintay). Magdagdag ng pangalawang Groq API key sa Mga Setting o subukan muli mamaya."
+  "status.rateLimitTooLong": "⏳ Naabot na ang hourly audio limit ng Groq (~{min} min ang paghihintay). Magdagdag ng pangalawang Groq API key sa Mga Setting o subukan muli mamaya.",
+  "status.remuxingAudio": "Kinukuha ang audio",
+  "status.compressingAudio": "Kino-compress ang audio",
+  "status.uploadingAudio": "Tina-transcribe sa Groq",
+  "status.syncingWords": "Sini-sync ang mga salita",
+  "status.etaSec": "~{sec}s",
+  "status.etaMinSec": "~{min}m {sec}s",
+  "status.metaEta": "{eta} na lang",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Batch {done} / {total}"
 }

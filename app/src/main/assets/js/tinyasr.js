@@ -1078,6 +1078,16 @@
   }
 
   // ---- High-level transcription ----
+  let activeNativeTranscribeProgress = null;
+  global.__onTinyAsrTranscribeProgress = (_reqId, pct) => {
+    if (activeNativeTranscribeProgress) {
+      try {
+        const p = Math.max(0, Math.min(100, Number(pct) || 0));
+        activeNativeTranscribeProgress({ percent: p, progress: p / 100 });
+      } catch (_) {}
+    }
+  };
+
   async function resolvePackListForRun(downloadedPacks, session) {
     const valid = downloadedPacks.filter((f) => Boolean(PACK_BY_FILE[f]));
     if (!valid.length) throw new Error('No TinyASR language packs downloaded');
@@ -1105,17 +1115,29 @@
     const ordered = await resolvePackListForRun(downloaded, session);
     const packEntries = ordered.map((f) => ({ file: f, langs: PACK_BY_FILE[f].langs }));
     const candidates = buildCandidatesForPacks(ordered).join(',');
-
-    const raw = await callNativeAsync(
-      'transcribeTinyAsrChunkAsync',
-      null,
-      120000,
-      chunkObj.path,
-      JSON.stringify(packEntries),
-      reqLang,
-      candidates,
-      glossary
+    const chunkDurSec = Math.max(
+      0,
+      (Number(chunkObj && (chunkObj.endSec ?? chunkObj.chunkEnd)) || 0) -
+      (Number(chunkObj && (chunkObj.startSec ?? chunkObj.pos)) || 0)
     );
+    const timeoutMs = Math.max(120000, Math.min(25 * 60 * 1000, Math.round(chunkDurSec * 1500) + 120000));
+
+    let raw = null;
+    activeNativeTranscribeProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+    try {
+      raw = await callNativeAsync(
+        'transcribeTinyAsrChunkAsync',
+        null,
+        timeoutMs,
+        chunkObj.path,
+        JSON.stringify(packEntries),
+        reqLang,
+        candidates,
+        glossary
+      );
+    } finally {
+      activeNativeTranscribeProgress = null;
+    }
     const bridge = getBridge();
     if (!options.keepFile && bridge && typeof bridge.deleteChunkFile === 'function') {
       try { bridge.deleteChunkFile(chunkObj.path); } catch (_) {}
@@ -1236,19 +1258,63 @@
     await ensureWasmModelLoaded(chosenPack);
     if (signal && signal.aborted) throw new Error('Cancelled');
 
-    const pcmCopy = pcm.slice();
-    const out = await workerRpc(
-      {
-        type: 'transcribe',
-        file: chosenPack,
-        lang: chosenLang,
-        pcm: pcmCopy,
-        glossary,
-        beam: 1
-      },
-      [pcmCopy.buffer],
-      onProgress ? (frac) => onProgress({ progress: frac, percent: Math.round(frac * 100) }) : null
-    );
+    const WIN = 90 * 16000;
+    let out = { words: [], lang: chosenLang, threads: workerThreads };
+    if (pcm.length > WIN) {
+      const mergedWords = [];
+      const totalWindows = Math.ceil(pcm.length / WIN);
+      for (let wIdx = 0; wIdx < totalWindows; wIdx++) {
+        if (signal && signal.aborted) throw new Error('Cancelled');
+        const startPos = wIdx * WIN;
+        const endPos = Math.min(pcm.length, startPos + WIN);
+        const slice = pcm.slice(startPos, endPos);
+        const winStartSec = startPos / 16000;
+        const winOut = await workerRpc(
+          {
+            type: 'transcribe',
+            file: chosenPack,
+            lang: chosenLang,
+            pcm: slice,
+            glossary,
+            beam: 1
+          },
+          [slice.buffer],
+          onProgress
+            ? (frac) => {
+                const overall = (wIdx + Math.max(0, Math.min(1, Number(frac) || 0))) / totalWindows;
+                onProgress({ progress: overall, percent: Math.round(overall * 100) });
+              }
+            : null
+        );
+        if (Array.isArray(winOut.words)) {
+          for (let j = 0; j < winOut.words.length; j++) {
+            const w = winOut.words[j];
+            if (!w) continue;
+            mergedWords.push(Object.assign({}, w, {
+              start: (Number(w.start) || 0) + winStartSec,
+              end: (Number(w.end) || 0) + winStartSec
+            }));
+          }
+        }
+        out.threads = winOut.threads || out.threads;
+        if (winOut.lang) out.lang = winOut.lang;
+      }
+      out.words = mergedWords;
+    } else {
+      const pcmCopy = pcm.slice();
+      out = await workerRpc(
+        {
+          type: 'transcribe',
+          file: chosenPack,
+          lang: chosenLang,
+          pcm: pcmCopy,
+          glossary,
+          beam: 1
+        },
+        [pcmCopy.buffer],
+        onProgress ? (frac) => onProgress({ progress: frac, percent: Math.round(frac * 100) }) : null
+      );
+    }
 
     scheduleIdleDispose();
     const res = normalizeTinyAsrWordsToResult(out.words, offsetSec, out.lang || chosenLang);

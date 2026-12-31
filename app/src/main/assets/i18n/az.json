@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Səs sıxılır: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Səs Groq-a göndərilir ({mb} MB)...",
   "status.transcribedSingle": "🚀 Səs tanındı!",
-  "status.rateLimitTooLong": "⏳ Groq saatlıq səs limitinə çatıldı (~{min} dəq gözləmə). Ayarlarda ikinci Groq API açarı əlavə edin və ya sonra yenidən cəhd edin."
+  "status.rateLimitTooLong": "⏳ Groq saatlıq səs limitinə çatıldı (~{min} dəq gözləmə). Ayarlarda ikinci Groq API açarı əlavə edin və ya sonra yenidən cəhd edin.",
+  "status.remuxingAudio": "Səs çıxarılır",
+  "status.compressingAudio": "Səs sıxılır",
+  "status.uploadingAudio": "Groq ilə tanınır",
+  "status.syncingWords": "Söz vaxtları sinxronlaşdırılır",
+  "status.etaSec": "~{sec} san",
+  "status.etaMinSec": "~{min} dəq {sec} san",
+  "status.metaEta": "{eta} qaldı",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Paket {done} / {total}"
 }

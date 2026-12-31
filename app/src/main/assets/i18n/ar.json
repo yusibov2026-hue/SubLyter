@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ جارٍ ضغط الصوت: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 جارٍ إرسال الصوت إلى Groq ({mb} ميجابايت)...",
   "status.transcribedSingle": "🚀 تم تفريغ الصوت!",
-  "status.rateLimitTooLong": "⏳ تم بلوغ الحد الساعي لـ Groq (انتظار ~{min} د). أضف مفتاح Groq API ثانٍ في الإعدادات أو حاول لاحقًا."
+  "status.rateLimitTooLong": "⏳ تم بلوغ الحد الساعي لـ Groq (انتظار ~{min} د). أضف مفتاح Groq API ثانٍ في الإعدادات أو حاول لاحقًا.",
+  "status.remuxingAudio": "استخراج الصوت",
+  "status.compressingAudio": "ضغط الصوت",
+  "status.uploadingAudio": "التفريغ عبر Groq",
+  "status.syncingWords": "مزامنة توقيت الكلمات",
+  "status.etaSec": "~{sec} ث",
+  "status.etaMinSec": "~{min} د {sec} ث",
+  "status.metaEta": "المتبقي {eta}",
+  "status.unitMb": "ميجابايت",
+  "status.metaBatch": "دفعة {done} / {total}"
 }

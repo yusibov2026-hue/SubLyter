@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ Audio siqilmoqda: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Audio Groq ga yuborilmoqda ({mb} MB)...",
   "status.transcribedSingle": "🚀 Audio tanildi!",
-  "status.rateLimitTooLong": "⏳ Groq soatlik audio chegarasiga yetdi (~{min} daq kutish). Sozlamalarda ikkinchi Groq API kalitini qoʻshing yoki keyinroq urinib koʻring."
+  "status.rateLimitTooLong": "⏳ Groq soatlik audio chegarasiga yetdi (~{min} daq kutish). Sozlamalarda ikkinchi Groq API kalitini qoʻshing yoki keyinroq urinib koʻring.",
+  "status.remuxingAudio": "Audio ajratish",
+  "status.compressingAudio": "Audio siqish",
+  "status.uploadingAudio": "Groq bilan tanish",
+  "status.syncingWords": "Soʻz vaqtlarini moslash",
+  "status.etaSec": "~{sec} soniya",
+  "status.etaMinSec": "~{min} daq {sec} s",
+  "status.metaEta": "{eta} qoldi",
+  "status.unitMb": "MB",
+  "status.metaBatch": "Paket {done} / {total}"
 }

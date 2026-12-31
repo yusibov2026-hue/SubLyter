@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ অডিও সংকুচিত করা হচ্ছে: {pct}% ({cur} / {total})...",
   "status.uploadingAudioSize": "🚀 Groq-এ অডিও পাঠানো হচ্ছে ({mb} MB)...",
   "status.transcribedSingle": "🚀 অডিও প্রতিলিপি সম্পন্ন!",
-  "status.rateLimitTooLong": "⏳ Groq-এর ঘণ্টাভিত্তিক অডিও সীমা পূর্ণ (~{min} মিনিট অপেক্ষা)। সেটিংসে দ্বিতীয় Groq API কী যোগ করুন অথবা পরে চেষ্টা করুন।"
+  "status.rateLimitTooLong": "⏳ Groq-এর ঘণ্টাভিত্তিক অডিও সীমা পূর্ণ (~{min} মিনিট অপেক্ষা)। সেটিংসে দ্বিতীয় Groq API কী যোগ করুন অথবা পরে চেষ্টা করুন।",
+  "status.remuxingAudio": "অডিও বের করা হচ্ছে",
+  "status.compressingAudio": "অডিও সংকুচিত হচ্ছে",
+  "status.uploadingAudio": "Groq দিয়ে প্রতিলিপি",
+  "status.syncingWords": "শব্দের সময় মেলানো হচ্ছে",
+  "status.etaSec": "~{sec} সে.",
+  "status.etaMinSec": "~{min} মি. {sec} সে.",
+  "status.metaEta": "{eta} বাকি",
+  "status.unitMb": "MB",
+  "status.metaBatch": "ব্যাচ {done} / {total}"
 }

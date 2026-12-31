@@ -402,5 +402,14 @@
   "status.compressingAudioTimePct": "⚡ 正在压缩音频：{pct}%（{cur} / {total}）...",
   "status.uploadingAudioSize": "🚀 正在将音频发送至 Groq（{mb} MB）...",
   "status.transcribedSingle": "🚀 音频转录完成！",
-  "status.rateLimitTooLong": "⏳ 已达到 Groq 每小时音频限额（需等待约 {min} 分钟）。请在设置中添加第二个 Groq API 密钥，或稍后再试。"
+  "status.rateLimitTooLong": "⏳ 已达到 Groq 每小时音频限额（需等待约 {min} 分钟）。请在设置中添加第二个 Groq API 密钥，或稍后再试。",
+  "status.remuxingAudio": "提取音频",
+  "status.compressingAudio": "压缩音频",
+  "status.uploadingAudio": "Groq 转录中",
+  "status.syncingWords": "同步词级时间轴",
+  "status.etaSec": "约 {sec} 秒",
+  "status.etaMinSec": "约 {min} 分 {sec} 秒",
+  "status.metaEta": "剩余 {eta}",
+  "status.unitMb": "MB",
+  "status.metaBatch": "批次 {done} / {total}"
 }
