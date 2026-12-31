@@ -1862,17 +1862,6 @@ class AudioChunkExtractor(
                                 stopCheck = { !isSessionActive(sessionId) },
                                 onSample = ::pushMonoSample
                             )
-                            val nowNs = System.nanoTime()
-                            if (nowNs - lastProgressNs >= 350_000_000L) {
-                                lastProgressNs = nowNs
-                                val processedSec = totalWrittenMonoSamples.toDouble() / targetSampleRate.toDouble()
-                                val pct = if (expectedRemainingSec > 0.0) {
-                                    ((processedSec / expectedRemainingSec) * 100.0).toInt().coerceIn(0, 99)
-                                } else {
-                                    50
-                                }
-                                emitExtractProgress(sessionId, pct, processedSec, expectedRemainingSec, "compress")
-                            }
                         }
                         codec.releaseOutputBuffer(outIndex, false)
                         if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
