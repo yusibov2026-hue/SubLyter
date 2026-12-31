@@ -545,10 +545,21 @@ body[data-m3-mode="light"] .m3-model-option.active .m3-tinyasr-pack-chip.selecte
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  font-size: 13px;
-  line-height: 1;
+  flex-shrink: 0;
   opacity: 0.85;
   background: rgba(0, 0, 0, 0.18);
+}
+
+.m3-tinyasr-pack-rm svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .m3-tinyasr-lang-row {

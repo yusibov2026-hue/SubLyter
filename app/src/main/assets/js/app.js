@@ -3000,7 +3000,7 @@
       if (isDl) {
         const rm = document.createElement('span');
         rm.className = 'm3-tinyasr-pack-rm';
-        rm.textContent = '×';
+        rm.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
         rm.dataset.rmPack = p.file;
         rm.setAttribute('role', 'button');
         rm.setAttribute('aria-label', t('model.delete'));
