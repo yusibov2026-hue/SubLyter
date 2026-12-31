@@ -8,13 +8,19 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (subLyterRoot) {
   'use strict';
 
+  // gemini-4-argon и gemini-2.0-flash отвечают 404 (сняты Google) — убраны.
+  // gemini-2.5-flash стоит раньше: под нагрузкой он отвечает за 1–4 с, когда
+  // Hydrogen / 3.8 Flash висят 30–60 с без единого байта.
   const FALLBACK_MODELS = [
     'gemini-4-hydrogen',
-    'gemini-4-argon',
-    'gemini-3.8-flash',
     'gemini-2.5-flash',
-    'gemini-2.0-flash'
+    'gemini-3.8-flash',
+    'gemini-flash-latest'
   ];
+
+  // Сколько ждать первый ответ сервера (заголовки) и паузу между кусками стрима.
+  const FIRST_BYTE_TIMEOUT_MS = 25000;
+  const STREAM_IDLE_TIMEOUT_MS = 30000;
 
   const VISUAL_QUESTION_RE = /\b(frame|screen|see|look|show|color|wear|wearing|written|read|scene|image|picture|photo|appear|happening|on\s+screen)\b|(?:кадр|экран|видиш|видно|показ|цвет|одет|написан|картинк|изображ|сцен|сейчас\s+в)/i;
 
@@ -258,16 +264,36 @@
           method: 'POST',
           headers,
           body: JSON.stringify(requestBody)
-        }, 45000);
+        }, FIRST_BYTE_TIMEOUT_MS);
 
         if (res.ok && res.body && typeof res.body.getReader === 'function') {
           const reader = res.body.getReader();
           const decoder = new TextDecoder('utf-8');
           let buffer = '';
           let fullText = '';
+          // fetchWithTimeout отцепляет внешний signal после заголовков, поэтому
+          // кнопка «Стоп» сама по себе не прерывает чтение стрима — гасим reader вручную.
+          const onAbort = () => { try { reader.cancel(); } catch (_) {} };
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          const readWithIdleTimeout = () => new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              try { reader.cancel(); } catch (_) {}
+              reject(new Error(`Stream stalled for ${Math.round(STREAM_IDLE_TIMEOUT_MS / 1000)}s`));
+            }, STREAM_IDLE_TIMEOUT_MS);
+            reader.read().then(
+              (r) => { clearTimeout(timer); resolve(r); },
+              (e) => { clearTimeout(timer); reject(e); }
+            );
+          });
 
+          try {
           while (true) {
-            const { value, done } = await reader.read();
+            const { value, done } = await readWithIdleTimeout();
+            if (signal && signal.aborted) {
+              const abortErr = new Error('Cancelled by user.');
+              abortErr.name = 'AbortError';
+              throw abortErr;
+            }
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
@@ -287,6 +313,14 @@
               } catch (_) {}
             }
           }
+          } catch (streamErr) {
+            if ((signal && signal.aborted) || (streamErr && streamErr.name === 'AbortError')) throw streamErr;
+            // Обрыв посреди стрима: отдаём то, что уже пришло, иначе — к следующей модели.
+            if (fullText.trim()) return { ok: true, text: fullText.trim() };
+            return { ok: false, status: 0, message: (streamErr && streamErr.message) || String(streamErr) };
+          } finally {
+            if (signal) signal.removeEventListener('abort', onAbort);
+          }
           if (fullText.trim()) return { ok: true, text: fullText.trim() };
         } else if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));
@@ -297,16 +331,27 @@
           return { ok: false, status: res.status, message: errMsg };
         }
       } catch (e) {
-        if ((signal && signal.aborted) || (e && e.name === 'AbortError')) throw e;
-        diag.logWarn('gemini.sseFallback', e);
+        if (signal && signal.aborted) throw e;
+        // Модель не ответила вовремя / сеть упала. Раньше тут шёл повтор той же
+        // модели без стрима (+45 с), а его исключение обрывало весь перебор моделей.
+        // Теперь сразу сообщаем неудачу — вызывающий код перейдёт к следующей модели.
+        diag.logWarn('gemini.sse', e);
+        return { ok: false, status: 0, message: (e && e.message) || String(e) };
       }
 
+      // Сюда попадаем только если стрим ответил 200, но без текста / без body.
       const jsonUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-      const res = await doFetch(jsonUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(requestBody)
-      }, 45000);
+      let res;
+      try {
+        res = await doFetch(jsonUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(requestBody)
+        }, FIRST_BYTE_TIMEOUT_MS);
+      } catch (e) {
+        if (signal && signal.aborted) throw e;
+        return { ok: false, status: 0, message: (e && e.message) || String(e) };
+      }
 
       if (res.ok) {
         const data = await res.json();
@@ -413,13 +458,20 @@
           for (const modelId of candidateModels) {
             if (ctrl.signal.aborted) throw new Error('Cancelled by user.');
             const body = buildGeminiRequestBody(modelId, systemPrompt, contents);
-            const result = await callModelStreamingOrJson(apiKey, modelId, body, ctrl.signal, scheduleChunkPaint);
+            let result;
+            try {
+              result = await callModelStreamingOrJson(apiKey, modelId, body, ctrl.signal, scheduleChunkPaint);
+            } catch (callErr) {
+              if (ctrl.signal.aborted) throw callErr;
+              result = { ok: false, status: 0, message: (callErr && callErr.message) || String(callErr) };
+            }
             if (result.ok) {
               answerText = result.text;
               updateActiveBadgeLabel(modelId);
               break;
             }
-            lastErr = result.message || lastErr;
+            lastErr = `${modelId}: ${result.message || 'error'}`;
+            diag.logWarn('gemini.model', lastErr);
             const invalidKey = (result.status === 400 && /API_KEY_INVALID|API key not valid/i.test(lastErr)) ||
               result.status === 401 ||
               result.status === 403;
