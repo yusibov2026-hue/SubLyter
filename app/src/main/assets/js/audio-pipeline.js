@@ -10,7 +10,6 @@
   const storageMod = root.storage;
   const localWhisperMod = root.tinyasr || root.localWhisper;
 
-  const PARALLEL_CHUNK_CONCURRENCY = 4;
   const BATCH_1024_CONCURRENCY = 4;
 
   function extractMonoChannelData(audioBuffer) {
@@ -828,7 +827,7 @@
               skipNormalize: isBatchMode
             };
 
-            const streamingTranslate = !isBatchMode && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
+            const streamingTranslate = !isBatchMode && !useNativeAacForGroq && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
             const livePipeline = createLivePipeline({
               file,
               isBatchMode: isBatchMode,
@@ -857,6 +856,12 @@
             const runNativeExtractorFlow = async () => {
               if (isLocalModel) {
                 setStatus(t('status.offlineExtracting', { model }));
+              } else if (useNativeAacForGroq) {
+                setStatus(
+                  startFromSec > 0
+                    ? t('status.preparingAudioFrom', { from: formatTime(startFromSec) })
+                    : t('status.preparingAudio')
+                );
               } else if (isBatchMode) {
                 setStatus(
                   startFromSec > 0
@@ -901,6 +906,26 @@
                 while (chunkWaiters.length > 0 && incomingQueue.length > 0) {
                   const w = chunkWaiters.shift();
                   if (w) w();
+                }
+              };
+
+              window.__onNativeExtractProgress = (pct, curSec, totalSec, phase) => {
+                if (signal.aborted) return;
+                const clampedPct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                const barPct = 5 + Math.round((clampedPct / 100) * 37);
+                if (phase === 'remux') {
+                  setStatus(t('status.remuxingAudioPct', { pct: clampedPct }), barPct);
+                } else if (Number(totalSec) > 0) {
+                  setStatus(
+                    t('status.compressingAudioTimePct', {
+                      pct: clampedPct,
+                      cur: formatTime(Number(curSec) || 0),
+                      total: formatTime(Number(totalSec))
+                    }),
+                    barPct
+                  );
+                } else {
+                  setStatus(t('status.compressingAudioPct', { pct: clampedPct }), barPct);
                 }
               };
 
@@ -1031,6 +1056,10 @@
                     } else {
                       const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
                       const groqFileName = chunkObj.fileName || `chunk_${chunkObj.index}.${isM4aChunk ? 'm4a' : 'wav'}`;
+                      if (isM4aChunk) {
+                        const sizeMb = (wavBlob.size / (1024 * 1024)).toFixed(1);
+                        setStatus(t('status.uploadingAudioSize', { mb: sizeMb }), 46);
+                      }
                       const groqPromise = groqMod.sendToGroq(
                         wavBlob,
                         groqFileName,
@@ -1102,12 +1131,16 @@
                 const cutoffSec = chunkObj.cutoff !== undefined ? chunkObj.cutoff : chunkObj.cutoffSec;
                 const nextCutoffSec = chunkObj.nextCutoff !== undefined ? chunkObj.nextCutoff : chunkObj.nextCutoffSec;
 
-                setStatus(
-                  isLocalModel
-                    ? t('status.offlineProgress', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
-                    : t('status.transcribedChunks', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
-                );
-                updateNativeProgress(completedChunks);
+                if (useNativeAacForGroq && completedChunks === 1 && nativeExtractionFinished) {
+                  setStatus(t('status.transcribedSingle'), targetLang ? 54 : 90);
+                } else {
+                  setStatus(
+                    isLocalModel
+                      ? t('status.offlineProgress', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
+                      : t('status.transcribedChunks', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
+                  );
+                  updateNativeProgress(completedChunks);
+                }
 
                 const resItem = {
                   index: chunkObj.index,
@@ -1137,7 +1170,7 @@
                 const workerCount = isLocalModel
                   ? 1
                   : (useNativeAacForGroq
-                    ? Math.min(3, Math.max(1, getApiKeys().length))
+                    ? Math.min(2, Math.max(1, getApiKeys().length))
                     : (isBatchMode ? getBatchConcurrency() : getProgressiveConcurrency()));
                 const staggerMs = (isBatchMode || isLocalModel) ? 0 : 25;
                 const workers = Array.from({ length: workerCount }, async (_, workerSlot) => {
@@ -1158,6 +1191,7 @@
                 allWords = merged.allWords;
                 nativeOrderedResults.length = 0;
               } finally {
+                window.__onNativeExtractProgress = null;
                 window.__onNativeChunkReady = null;
                 window.__onNativeChunkDone = null;
                 window.__onNativeChunkError = null;
@@ -1480,7 +1514,43 @@
         } else {
           const translateConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
           const freshCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
-          const failed = await groqMod.translateSegments(freshCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
+          let translateCtx = groqCtx;
+          if (!isBatchMode) {
+            if (typeof setLiveOriginalCues === 'function') {
+              setLiveOriginalCues(subtitlesMod.cloneCues(freshCues));
+            }
+            const BATCH_SIZE = 50;
+            const doneBatchSet = new Set();
+            let contiguousBatches = 0;
+            let livePublishedOnce = false;
+            translateCtx = Object.assign({}, groqCtx, {
+              onBatchTranslated: (batchIndex) => {
+                if (signal.aborted) return;
+                doneBatchSet.add(batchIndex);
+                let advanced = false;
+                while (doneBatchSet.has(contiguousBatches)) {
+                  contiguousBatches++;
+                  advanced = true;
+                }
+                if (!advanced) return;
+                const endIdx = Math.min(contiguousBatches * BATCH_SIZE, freshCues.length);
+                if (endIdx <= 0) return;
+                const slice = subtitlesMod.cloneCues(freshCues.slice(0, endIdx));
+                const published = typeof subtitlesMod.normalizeCueSequence === 'function'
+                  ? subtitlesMod.normalizeCueSequence(slice)
+                  : slice;
+                setCues(published);
+                if (!livePublishedOnce) {
+                  livePublishedOnce = true;
+                  setupPlayer(file);
+                  if (autoPlayToggle.checked) videoEl.play().catch(() => {});
+                }
+                refreshAllExports();
+                updateSubtitleFrame();
+              }
+            });
+          }
+          const failed = await groqMod.translateSegments(freshCues, targetLang, statusEl, signal, translateConcurrency, translateCtx);
           if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });
           if (failed < freshCues.length) {
             latestCached.translations[targetLang] = subtitlesMod.cloneCues(freshCues);

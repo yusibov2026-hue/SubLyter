@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Audiospoor voorbereiden...",
+  "status.preparingAudioFrom": "⚡ Audio voorbereiden vanaf {from}...",
+  "status.remuxingAudioPct": "⚡ Audio extraheren: {pct}%...",
+  "status.compressingAudioPct": "⚡ Audio comprimeren: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Audio comprimeren: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Audio verzenden naar Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Audio getranscribeerd!",
+  "status.rateLimitTooLong": "⏳ Uurlimiet van Groq bereikt (~{min} min wachten). Voeg een tweede Groq API-sleutel toe in Instellingen of probeer het later opnieuw."
 }

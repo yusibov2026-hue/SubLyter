@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Sagatavo audio celiņu...",
+  "status.preparingAudioFrom": "⚡ Sagatavo audio no {from}...",
+  "status.remuxingAudioPct": "⚡ Izvelk audio: {pct}%...",
+  "status.compressingAudioPct": "⚡ Saspiež audio: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Saspiež audio: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Nosūta audio uz Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Audio transkribēts!",
+  "status.rateLimitTooLong": "⏳ Sasniegts Groq stundas audio limits (~{min} min gaidīšana). Pievienojiet otru Groq API atslēgu Iestatījumos vai mēģiniet vēlāk."
 }

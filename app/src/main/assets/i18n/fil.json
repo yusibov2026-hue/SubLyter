@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Inihahanda ang audio track...",
+  "status.preparingAudioFrom": "⚡ Inihahanda ang audio mula sa {from}...",
+  "status.remuxingAudioPct": "⚡ Kinukuha ang audio: {pct}%...",
+  "status.compressingAudioPct": "⚡ Kino-compress ang audio: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Kino-compress ang audio: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Ipinapadala ang audio sa Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Na-transcribe na ang audio!",
+  "status.rateLimitTooLong": "⏳ Naabot na ang hourly audio limit ng Groq (~{min} min ang paghihintay). Magdagdag ng pangalawang Groq API key sa Mga Setting o subukan muli mamaya."
 }

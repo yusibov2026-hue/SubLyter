@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Příprava zvukové stopy...",
+  "status.preparingAudioFrom": "⚡ Příprava zvuku od {from}...",
+  "status.remuxingAudioPct": "⚡ Extrakce zvuku: {pct}%...",
+  "status.compressingAudioPct": "⚡ Komprese zvuku: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Komprese zvuku: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Odesílání zvuku do Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Zvuk přepsán!",
+  "status.rateLimitTooLong": "⏳ Dosažen hodinový limit Groq (~{min} min čekání). Přidejte druhý Groq API klíč v Nastavení nebo to zkuste později."
 }

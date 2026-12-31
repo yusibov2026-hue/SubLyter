@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Inatayarisha wimbo wa sauti...",
+  "status.preparingAudioFrom": "⚡ Inatayarisha sauti kuanzia {from}...",
+  "status.remuxingAudioPct": "⚡ Inatoa sauti: {pct}%...",
+  "status.compressingAudioPct": "⚡ Inabana sauti: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Inabana sauti: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Inatuma sauti kwa Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Sauti imenakiliwa!",
+  "status.rateLimitTooLong": "⏳ Kikomo cha sauti cha saa cha Groq kimefikiwa (~dakika {min} za kusubiri). Ongeza ufunguo wa pili wa Groq API kwenye Mipangilio au jaribu tena baadaye."
 }

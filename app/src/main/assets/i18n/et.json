@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Heliraja ettevalmistamine...",
+  "status.preparingAudioFrom": "⚡ Heli ettevalmistamine alates {from}...",
+  "status.remuxingAudioPct": "⚡ Heli eraldamine: {pct}%...",
+  "status.compressingAudioPct": "⚡ Heli tihendamine: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Heli tihendamine: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Heli saatmine Groq-i ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Heli transkribeeritud!",
+  "status.rateLimitTooLong": "⏳ Groq tunnilimiit on täis (~{min} min ootamist). Lisa seadetes teine Groq API võti või proovi hiljem uuesti."
 }

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ กำลังเตรียมแทร็กเสียง...",
+  "status.preparingAudioFrom": "⚡ กำลังเตรียมเสียงตั้งแต่ {from}...",
+  "status.remuxingAudioPct": "⚡ กำลังแยกเสียง: {pct}%...",
+  "status.compressingAudioPct": "⚡ กำลังบีบอัดเสียง: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ กำลังบีบอัดเสียง: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 กำลังส่งเสียงไปยัง Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 ถอดเสียงเรียบร้อย!",
+  "status.rateLimitTooLong": "⏳ ถึงขีดจำกัดเสียงรายชั่วโมงของ Groq แล้ว (รอ ~{min} นาที) เพิ่มคีย์ Groq API ที่สองในการตั้งค่าหรือลองใหม่ภายหลัง"
 }

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} Paket(e) · {threads}T",
   "model.tinyasr.recLang": "Sprache",
   "model.tinyasr.autoLang": "Automatisch",
-  "model.tinyasr.deleteAll": "Alle löschen"
+  "model.tinyasr.deleteAll": "Alle löschen",
+  "status.preparingAudio": "⚡ Audiospur wird vorbereitet...",
+  "status.preparingAudioFrom": "⚡ Audio ab {from} wird vorbereitet...",
+  "status.remuxingAudioPct": "⚡ Audio wird extrahiert: {pct}%...",
+  "status.compressingAudioPct": "⚡ Audio wird komprimiert: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Audio wird komprimiert: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Audio wird an Groq gesendet ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Audio transkribiert!",
+  "status.rateLimitTooLong": "⏳ Stündliches Groq-Audiolimit erreicht (~{min} Min. Wartezeit). Füge in den Einstellungen einen zweiten Groq-API-Schlüssel hinzu oder versuche es später erneut."
 }

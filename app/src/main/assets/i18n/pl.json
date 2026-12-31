@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Przygotowywanie ścieżki audio...",
+  "status.preparingAudioFrom": "⚡ Przygotowywanie audio od {from}...",
+  "status.remuxingAudioPct": "⚡ Wyodrębnianie audio: {pct}%...",
+  "status.compressingAudioPct": "⚡ Kompresowanie audio: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Kompresowanie audio: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Wysyłanie audio do Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Audio przepisane!",
+  "status.rateLimitTooLong": "⏳ Osiągnięto godzinny limit audio Groq (~{min} min czekania). Dodaj drugi klucz API Groq w Ustawieniach lub spróbuj ponownie później."
 }

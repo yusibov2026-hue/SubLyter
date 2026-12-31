@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Səs treki hazırlanır...",
+  "status.preparingAudioFrom": "⚡ Səs hazırlanır ({from} vaxtından)...",
+  "status.remuxingAudioPct": "⚡ Səs çıxarılır: {pct}%...",
+  "status.compressingAudioPct": "⚡ Səs sıxılır: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Səs sıxılır: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Səs Groq-a göndərilir ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Səs tanındı!",
+  "status.rateLimitTooLong": "⏳ Groq saatlıq səs limitinə çatıldı (~{min} dəq gözləmə). Ayarlarda ikinci Groq API açarı əlavə edin və ya sonra yenidən cəhd edin."
 }

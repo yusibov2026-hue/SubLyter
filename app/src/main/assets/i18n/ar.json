@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} حزم · {threads}T",
   "model.tinyasr.recLang": "اللغة",
   "model.tinyasr.autoLang": "كشف تلقائي",
-  "model.tinyasr.deleteAll": "حذف الكل"
+  "model.tinyasr.deleteAll": "حذف الكل",
+  "status.preparingAudio": "⚡ جارٍ تحضير المسار الصوتي...",
+  "status.preparingAudioFrom": "⚡ جارٍ تحضير الصوت من {from}...",
+  "status.remuxingAudioPct": "⚡ جارٍ استخراج الصوت: {pct}%...",
+  "status.compressingAudioPct": "⚡ جارٍ ضغط الصوت: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ جارٍ ضغط الصوت: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 جارٍ إرسال الصوت إلى Groq ({mb} ميجابايت)...",
+  "status.transcribedSingle": "🚀 تم تفريغ الصوت!",
+  "status.rateLimitTooLong": "⏳ تم بلوغ الحد الساعي لـ Groq (انتظار ~{min} د). أضف مفتاح Groq API ثانٍ في الإعدادات أو حاول لاحقًا."
 }

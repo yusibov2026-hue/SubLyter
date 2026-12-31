@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Омодасозии садо...",
+  "status.preparingAudioFrom": "⚡ Омодасозии садо аз {from}...",
+  "status.remuxingAudioPct": "⚡ Баровардани садо: {pct}%...",
+  "status.compressingAudioPct": "⚡ Фишурдани садо: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Фишурдани садо: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Ирсоли садо ба Groq ({mb} МБ)...",
+  "status.transcribedSingle": "🚀 Садо шинохта шуд!",
+  "status.rateLimitTooLong": "⏳ Ҳадди соатии Groq пур шуд (~{min} дақ интизорӣ). Калиди дуюми Groq API-ро дар Танзимот илова кунед ё баъдтар кӯшиш кунед."
 }

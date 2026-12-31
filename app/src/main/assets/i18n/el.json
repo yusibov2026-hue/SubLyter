@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Προετοιμασία κομματιού ήχου...",
+  "status.preparingAudioFrom": "⚡ Προετοιμασία ήχου από {from}...",
+  "status.remuxingAudioPct": "⚡ Εξαγωγή ήχου: {pct}%...",
+  "status.compressingAudioPct": "⚡ Συμπίεση ήχου: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Συμπίεση ήχου: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Αποστολή ήχου στο Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Ο ήχος μεταγράφηκε!",
+  "status.rateLimitTooLong": "⏳ Συμπληρώθηκε το ωριαίο όριο Groq (~{min} λεπτά αναμονή). Προσθέστε ένα δεύτερο κλειδί API Groq στις Ρυθμίσεις ή δοκιμάστε αργότερα."
 }

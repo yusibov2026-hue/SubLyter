@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} 个包 · {threads}T",
   "model.tinyasr.recLang": "语言",
   "model.tinyasr.autoLang": "自动检测",
-  "model.tinyasr.deleteAll": "全部删除"
+  "model.tinyasr.deleteAll": "全部删除",
+  "status.preparingAudio": "⚡ 正在准备音轨...",
+  "status.preparingAudioFrom": "⚡ 正在从 {from} 准备音频...",
+  "status.remuxingAudioPct": "⚡ 正在提取音频：{pct}%...",
+  "status.compressingAudioPct": "⚡ 正在压缩音频：{pct}%...",
+  "status.compressingAudioTimePct": "⚡ 正在压缩音频：{pct}%（{cur} / {total}）...",
+  "status.uploadingAudioSize": "🚀 正在将音频发送至 Groq（{mb} MB）...",
+  "status.transcribedSingle": "🚀 音频转录完成！",
+  "status.rateLimitTooLong": "⏳ 已达到 Groq 每小时音频限额（需等待约 {min} 分钟）。请在设置中添加第二个 Groq API 密钥，或稍后再试。"
 }

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Подготовка на аудио пътечката...",
+  "status.preparingAudioFrom": "⚡ Подготовка на аудио от {from}...",
+  "status.remuxingAudioPct": "⚡ Извличане на аудио: {pct}%...",
+  "status.compressingAudioPct": "⚡ Компресиране на аудио: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Компресиране на аудио: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Изпращане на аудио към Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Аудиото е разпознато!",
+  "status.rateLimitTooLong": "⏳ Достигнат е часовият лимит на Groq (~{min} мин изчакване). Добавете втори Groq API ключ в Настройки или опитайте по-късно."
 }

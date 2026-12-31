@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Ruošiamas garso takelis...",
+  "status.preparingAudioFrom": "⚡ Ruošiamas garsas nuo {from}...",
+  "status.remuxingAudioPct": "⚡ Išgaunamas garsas: {pct}%...",
+  "status.compressingAudioPct": "⚡ Glaudinamas garsas: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Glaudinamas garsas: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Garsas siunčiamas į Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Garsas atpažintas!",
+  "status.rateLimitTooLong": "⏳ Pasiektas Groq valandinis garso limitas (~{min} min. laukimo). Nustatymuose pridėkite antrą Groq API raktą arba bandykite vėliau."
 }

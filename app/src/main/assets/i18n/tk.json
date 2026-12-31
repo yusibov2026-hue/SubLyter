@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Ses ýodasy taýýarlanýar...",
+  "status.preparingAudioFrom": "⚡ Ses {from} wagtyndan taýýarlanýar...",
+  "status.remuxingAudioPct": "⚡ Ses çykarylýar: {pct}%...",
+  "status.compressingAudioPct": "⚡ Ses gysylýar: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Ses gysylýar: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Ses Groq-a iberilýär ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Ses tanaldy!",
+  "status.rateLimitTooLong": "⏳ Groq sagatlyk ses çägine ýetildi (~{min} min garaşmak). Sazlamalarda ikinji Groq API açaryny goşuň ýa-da soňrak synanyşyň."
 }

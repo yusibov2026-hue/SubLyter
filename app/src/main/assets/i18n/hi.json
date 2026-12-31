@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ ऑडियो ट्रैक तैयार हो रहा है...",
+  "status.preparingAudioFrom": "⚡ {from} से ऑडियो तैयार हो रहा है...",
+  "status.remuxingAudioPct": "⚡ ऑडियो निकाला जा रहा है: {pct}%...",
+  "status.compressingAudioPct": "⚡ ऑडियो संपीड़ित किया जा रहा है: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ ऑडियो संपीड़ित किया जा रहा है: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Groq को ऑडियो भेजा जा रहा है ({mb} MB)...",
+  "status.transcribedSingle": "🚀 ऑडियो ट्रांसक्राइब हो गया!",
+  "status.rateLimitTooLong": "⏳ Groq की प्रति घंटा ऑडियो सीमा पूरी हो गई (~{min} मिनट प्रतीक्षा)। सेटिंग्स में दूसरा Groq API कुंजी जोड़ें या बाद में प्रयास करें।"
 }

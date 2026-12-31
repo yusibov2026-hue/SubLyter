@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Падрыхтоўка аўдыядарожкі...",
+  "status.preparingAudioFrom": "⚡ Падрыхтоўка аўдыя з {from}...",
+  "status.remuxingAudioPct": "⚡ Выманне аўдыя: {pct}%...",
+  "status.compressingAudioPct": "⚡ Сцісканне аўдыя: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Сцісканне аўдыя: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Адпраўка аўдыя ў Groq ({mb} МБ)...",
+  "status.transcribedSingle": "🚀 Аўдыя распазнана!",
+  "status.rateLimitTooLong": "⏳ Дасягнуты гадзінны ліміт Groq (~{min} хв чакання). Дадайце другі API-ключ Groq у Наладах або паспрабуйце пазней."
 }

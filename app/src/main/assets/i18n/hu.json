@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Hangsáv előkészítése...",
+  "status.preparingAudioFrom": "⚡ Hang előkészítése innentől: {from}...",
+  "status.remuxingAudioPct": "⚡ Hang kinyerése: {pct}%...",
+  "status.compressingAudioPct": "⚡ Hang tömörítése: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Hang tömörítése: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Hang küldése a Groq-ra ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Hang átírva!",
+  "status.rateLimitTooLong": "⏳ Elérte a Groq óránkénti hangkorlátját (~{min} perc várakozás). Adjon hozzá egy második Groq API-kulcsot a Beállításokban, vagy próbálja később."
 }

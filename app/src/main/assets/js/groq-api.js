@@ -233,6 +233,8 @@
     return Math.round(baseMs * factor);
   }
 
+  const MAX_AUTO_RATE_LIMIT_WAIT_SEC = 65;
+
   async function fetchGroqWithRotation(url, makeOptionsFn, signal, retries = 5, ctx = {}) {
     let lastErr = null;
     const keyPool = ctx.keyPool || new KeyPool(ctx.getKeys || (() => []));
@@ -243,6 +245,17 @@
     let rotatedCount = 0;
     let invalidSwitches = 0;
 
+    const makeFatalRateLimitError = (waitSec) => {
+      const mins = Math.max(1, Math.ceil(waitSec / 60));
+      const err = new Error(tr(
+        'status.rateLimitTooLong',
+        { min: mins },
+        `⏳ Groq hourly audio limit reached (~${mins} min wait). Add a second Groq API key in Settings or try again later.`
+      ));
+      err.fatalRateLimit = true;
+      return err;
+    };
+
     for (let i = 0; i <= retries; i++) {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       let picked = keyPool.pickKey();
@@ -252,6 +265,9 @@
       try {
         if (picked.allLimited && picked.waitMs > 0) {
           const waitSec = Math.max(1, Math.ceil(picked.waitMs / 1000));
+          if (waitSec > MAX_AUTO_RATE_LIMIT_WAIT_SEC) {
+            throw makeFatalRateLimitError(waitSec);
+          }
           onStatus(tr('status.rateLimitAll', { sec: waitSec }, `⏳ Rate limit on all keys. Waiting ${waitSec}s...`));
           await abortableDelay(picked.waitMs, signal);
           picked = keyPool.pickKey();
@@ -286,9 +302,15 @@
             onStatus(tr('status.keyRateLimitedSwitch', null, '🔄 Key rate-limited. Trying another key...'));
             continue;
           }
+          const nextPick = keyPool.pickKey();
+          const waitSec = nextPick.allLimited && nextPick.waitMs > 0
+            ? Math.max(1, Math.ceil(nextPick.waitMs / 1000))
+            : Math.max(1, cooldownSec);
+          if (waitSec > MAX_AUTO_RATE_LIMIT_WAIT_SEC) {
+            throw makeFatalRateLimitError(waitSec);
+          }
           if (i < retries) {
             rotatedCount = 0;
-            const waitSec = Math.max(1, cooldownSec);
             onStatus(tr('status.rateLimitWait', { sec: waitSec, attempt: i + 1, max: retries }, `⏳ Rate limit. Waiting ${waitSec}s... (Attempt ${i + 1}/${retries})`));
             await abortableDelay(jitterMs(waitSec * 1000), signal);
             continue;
@@ -307,6 +329,7 @@
         if ((signal && signal.aborted) || (e && e.name === 'AbortError')) {
           throw new Error('Cancelled by user.');
         }
+        if (e && e.fatalRateLimit) throw e;
         diag.logWarn('groq.fetch', e);
         lastErr = e;
         if (i < retries) {
@@ -348,7 +371,7 @@
       },
       signal,
       5,
-      Object.assign({ timeoutMs: isCompressedAudio ? 180000 : 90000 }, ctx)
+      Object.assign({ timeoutMs: isCompressedAudio ? 240000 : 90000 }, ctx)
     );
 
     if (!res.ok) {
@@ -619,17 +642,20 @@
     for (let i = 0; i < cueArr.length; i += batchSize) {
       const batch = cueArr.slice(i, i + batchSize);
       const prevContext = i >= 2 ? cueArr.slice(i - 2, i).map((c) => c.text) : [];
-      batches.push({ startLine: i, batch, prevContext });
+      batches.push({ batchIndex: batches.length, startLine: i, batch, prevContext });
     }
 
     let completedBatches = 0;
     const tr = (key, vars, fallback) => (typeof ctx.t === 'function' ? ctx.t(key, vars) : fallback);
     await runWithConcurrency(batches, Math.max(1, Number(concurrency) || 6), async (bObj) => {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
-      const { startLine, batch, prevContext } = bObj;
+      const { batchIndex, startLine, batch, prevContext } = bObj;
       const failed = await translateCuesDirect(batch, prevContext, targetLang, signal, ctx);
       failedLines += failed;
       completedBatches++;
+      if (typeof ctx.onBatchTranslated === 'function') {
+        ctx.onBatchTranslated(batchIndex, completedBatches, batches.length);
+      }
       const pct = 55 + Math.round((completedBatches / Math.max(1, batches.length)) * 43);
       const fromLine = startLine + 1;
       const toLine = Math.min(startLine + batchSize, cueArr.length);

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} paket · {threads}T",
   "model.tinyasr.recLang": "Dil",
   "model.tinyasr.autoLang": "Otomatik algıla",
-  "model.tinyasr.deleteAll": "Tümünü sil"
+  "model.tinyasr.deleteAll": "Tümünü sil",
+  "status.preparingAudio": "⚡ Ses parçası hazırlanıyor...",
+  "status.preparingAudioFrom": "⚡ Ses hazırlanıyor ({from} itibaren)...",
+  "status.remuxingAudioPct": "⚡ Ses çıkarılıyor: {pct}%...",
+  "status.compressingAudioPct": "⚡ Ses sıkıştırılıyor: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Ses sıkıştırılıyor: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Ses Groq’a gönderiliyor ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Ses yazıya döküldü!",
+  "status.rateLimitTooLong": "⏳ Groq saatlik ses sınırına ulaşıldı (~{min} dk bekleme). Ayarlar’dan ikinci bir Groq API anahtarı ekleyin veya daha sonra tekrar deneyin."
 }

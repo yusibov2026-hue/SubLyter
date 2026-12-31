@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Đang chuẩn bị rãnh âm thanh...",
+  "status.preparingAudioFrom": "⚡ Đang chuẩn bị âm thanh từ {from}...",
+  "status.remuxingAudioPct": "⚡ Đang trích xuất âm thanh: {pct}%...",
+  "status.compressingAudioPct": "⚡ Đang nén âm thanh: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Đang nén âm thanh: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Đang gửi âm thanh đến Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Đã chép lời âm thanh!",
+  "status.rateLimitTooLong": "⏳ Đã đạt giới hạn âm thanh theo giờ của Groq (~{min} phút chờ). Hãy thêm khóa API Groq thứ hai trong Cài đặt hoặc thử lại sau."
 }

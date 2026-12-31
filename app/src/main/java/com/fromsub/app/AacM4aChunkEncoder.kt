@@ -188,31 +188,36 @@ internal class AacM4aChunkEncoder private constructor(
             preferredSampleRate: Int = 16000,
             bitRate: Int = 32000
         ): AacM4aChunkEncoder {
-            val candidates = if (preferredSampleRate == 22050) {
-                intArrayOf(22050)
+            val sampleRateCandidates = if (preferredSampleRate == 22050) {
+                listOf(22050)
             } else {
-                intArrayOf(preferredSampleRate, 22050)
+                listOf(preferredSampleRate, 22050)
             }
+            val bitRateCandidates = listOf(bitRate, 24000, 32000)
+                .filter { it >= bitRate }
+                .distinct()
             var lastError: Throwable? = null
-            for (sr in candidates) {
-                var codec: MediaCodec? = null
-                try {
-                    outFile.parentFile?.let { if (!it.exists()) it.mkdirs() }
-                    if (outFile.exists()) outFile.delete()
-                    val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, 1).apply {
-                        setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                        setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
-                        setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+            for (br in bitRateCandidates) {
+                for (sr in sampleRateCandidates) {
+                    var codec: MediaCodec? = null
+                    try {
+                        outFile.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                        if (outFile.exists()) outFile.delete()
+                        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, 1).apply {
+                            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                            setInteger(MediaFormat.KEY_BIT_RATE, br)
+                            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+                        }
+                        codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        codec.start()
+                        return AacM4aChunkEncoder(outFile, sr, br, codec)
+                    } catch (t: Throwable) {
+                        lastError = t
+                        try { codec?.stop() } catch (_: Throwable) {}
+                        try { codec?.release() } catch (_: Throwable) {}
+                        try { outFile.delete() } catch (_: Exception) {}
                     }
-                    codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-                    codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    codec.start()
-                    return AacM4aChunkEncoder(outFile, sr, bitRate, codec)
-                } catch (t: Throwable) {
-                    lastError = t
-                    try { codec?.stop() } catch (_: Throwable) {}
-                    try { codec?.release() } catch (_: Throwable) {}
-                    try { outFile.delete() } catch (_: Exception) {}
                 }
             }
             throw IllegalStateException("Failed to initialize AAC encoder: ${lastError?.message ?: "unknown"}", lastError)

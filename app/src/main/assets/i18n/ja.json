@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} パック · {threads}T",
   "model.tinyasr.recLang": "言語",
   "model.tinyasr.autoLang": "自動検出",
-  "model.tinyasr.deleteAll": "すべて削除"
+  "model.tinyasr.deleteAll": "すべて削除",
+  "status.preparingAudio": "⚡ 音声トラックを準備中...",
+  "status.preparingAudioFrom": "⚡ {from} から音声を準備中...",
+  "status.remuxingAudioPct": "⚡ 音声を抽出中: {pct}%...",
+  "status.compressingAudioPct": "⚡ 音声を圧縮中: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ 音声を圧縮中: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Groq に音声を送信中 ({mb} MB)...",
+  "status.transcribedSingle": "🚀 音声の文字起こしが完了しました！",
+  "status.rateLimitTooLong": "⏳ Groq の1時間あたりの音声上限に達しました（約 {min} 分待ち）。設定で2つ目の Groq API キーを追加するか、後でお試しください。"
 }

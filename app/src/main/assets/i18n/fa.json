@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ در حال آماده‌سازی مسیر صوتی...",
+  "status.preparingAudioFrom": "⚡ در حال آماده‌سازی صدا از {from}...",
+  "status.remuxingAudioPct": "⚡ در حال استخراج صدا: {pct}%...",
+  "status.compressingAudioPct": "⚡ در حال فشرده‌سازی صدا: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ در حال فشرده‌سازی صدا: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 در حال ارسال صدا به Groq ({mb} مگابایت)...",
+  "status.transcribedSingle": "🚀 صدا رونویسی شد!",
+  "status.rateLimitTooLong": "⏳ محدودیت ساعتی صدای Groq پر شد (انتظار ~{min} دقیقه). یک کلید API دوم Groq در تنظیمات اضافه کنید یا بعداً دوباره تلاش کنید."
 }

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ აუდიო ბილიკის მომზადება...",
+  "status.preparingAudioFrom": "⚡ აუდიოს მომზადება {from}-დან...",
+  "status.remuxingAudioPct": "⚡ აუდიოს ამოღება: {pct}%...",
+  "status.compressingAudioPct": "⚡ აუდიოს შეკუმშვა: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ აუდიოს შეკუმშვა: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 აუდიო იგზავნება Groq-ში ({mb} მბ)...",
+  "status.transcribedSingle": "🚀 აუდიო ამოცნობილია!",
+  "status.rateLimitTooLong": "⏳ Groq-ის საათობრივი ლიმიტი ამოიწურა (~{min} წთ ლოდინი). დაამატეთ მეორე Groq API გასაღები პარამეტრებში ან სცადეთ მოგვიანებით."
 }

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Menyiapkan trek audio...",
+  "status.preparingAudioFrom": "⚡ Menyiapkan audio dari {from}...",
+  "status.remuxingAudioPct": "⚡ Mengekstrak audio: {pct}%...",
+  "status.compressingAudioPct": "⚡ Mengompresi audio: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Mengompresi audio: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Mengirim audio ke Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Audio berhasil ditranskripsi!",
+  "status.rateLimitTooLong": "⏳ Batas audio per jam Groq tercapai (~{min} mnt tunggu). Tambahkan kunci API Groq kedua di Pengaturan atau coba lagi nanti."
 }

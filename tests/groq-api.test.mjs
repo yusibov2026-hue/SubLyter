@@ -385,11 +385,112 @@ test('sendToGroq skips normalizeWavBlob for compressed .m4a audio and raises def
       keyPool: pool
     });
     assert.equal(arrayBufferCalls, 0, 'normalizeWavBlob must be skipped for compressed .m4a audio');
-    assert.ok(seenTimeouts.some((ms) => ms >= 180000), `expected >= 180000ms timeout for .m4a, got ${seenTimeouts}`);
+    assert.ok(seenTimeouts.some((ms) => ms >= 240000), `expected >= 240000ms timeout for .m4a, got ${seenTimeouts}`);
     assert.equal(res.language, 'russian');
     assert.equal(res.segments.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test('fetchGroqWithRotation fails fast on long 429 retry-after when all keys are limited', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    // 1) Single key with retry-after: 1800 must throw immediately with fatalRateLimit
+    globalThis.fetch = async () => new Response('hourly audio quota reached', {
+      status: 429,
+      headers: { 'retry-after': '1800' }
+    });
+    const singlePool = new KeyPool(() => ['gsk_exhausted']);
+    const startMs = Date.now();
+    await assert.rejects(
+      () => fetchGroqWithRotation(
+        'https://example.test/v1/audio',
+        (k) => ({ method: 'POST', headers: { Authorization: 'Bearer ' + k } }),
+        null,
+        5,
+        { keyPool: singlePool }
+      ),
+      (err) => {
+        assert.equal(err.fatalRateLimit, true);
+        assert.ok(err.message.includes('30'), `expected ~30 min wait in message, got: ${err.message}`);
+        return true;
+      }
+    );
+    assert.ok(Date.now() - startMs < 1500, 'should fail fast without sleeping');
+
+    // 2) Calling again while pool is still in long cooldown must also fail fast
+    await assert.rejects(
+      () => fetchGroqWithRotation(
+        'https://example.test/v1/audio',
+        (k) => ({ method: 'POST', headers: { Authorization: 'Bearer ' + k } }),
+        null,
+        5,
+        { keyPool: singlePool }
+      ),
+      (err) => err.fatalRateLimit === true && err.message.includes('30')
+    );
+
+    // 3) If a second healthy key exists, still switches immediately instead of failing
+    const attempts = [];
+    globalThis.fetch = async (_url, opts) => {
+      const key = opts.headers.Authorization.replace('Bearer ', '');
+      attempts.push(key);
+      if (key === 'gsk_exhausted') {
+        return new Response('hourly audio quota reached', {
+          status: 429,
+          headers: { 'retry-after': '1800' }
+        });
+      }
+      return new Response('{"ok":true}', { status: 200 });
+    };
+    const twoKeyPool = new KeyPool(() => ['gsk_exhausted', 'gsk_healthy']);
+    const res = await fetchGroqWithRotation(
+      'https://example.test/v1/audio',
+      (k) => ({ method: 'POST', headers: { Authorization: 'Bearer ' + k } }),
+      null,
+      5,
+      { keyPool: twoKeyPool }
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(attempts, ['gsk_exhausted', 'gsk_healthy']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateSegments invokes onBatchTranslated callback for every batch', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      const userPayload = JSON.parse(body.messages[1].content);
+      const translatedItems = userPayload.items.map((it) => ({ id: it.id, text: 'TR:' + it.text }));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ items: translatedItems }) } }]
+      }), { status: 200 });
+    };
+
+    const cues = Array.from({ length: 120 }, (_, i) => ({
+      start: i,
+      end: i + 0.8,
+      text: `Line ${i + 1}`
+    }));
+    const calls = [];
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const failed = await groqApi.translateSegments(cues, 'Russian', null, null, 2, {
+      keyPool: pool,
+      onBatchTranslated: (batchIndex, completed, total) => {
+        calls.push({ batchIndex, completed, total });
+      }
+    });
+    assert.equal(failed, 0);
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls.map((c) => c.batchIndex).sort((a, b) => a - b), [0, 1, 2]);
+    assert.deepEqual(calls.map((c) => c.completed), [1, 2, 3]);
+    assert.ok(calls.every((c) => c.total === 3));
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

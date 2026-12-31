@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Аудио жол даярдалууда...",
+  "status.preparingAudioFrom": "⚡ Аудио {from} убактысынан даярдалууда...",
+  "status.remuxingAudioPct": "⚡ Аудио алынууда: {pct}%...",
+  "status.compressingAudioPct": "⚡ Аудио кысылууда: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Аудио кысылууда: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Аудио Groq-ко жөнөтүлүүдө ({mb} МБ)...",
+  "status.transcribedSingle": "🚀 Аудио таанылды!",
+  "status.rateLimitTooLong": "⏳ Groq сааттык аудио чегине жетти (~{min} мин күтүү). Жөндөөлөрдө экинчи Groq API ачкычын кошуңуз же кийинчерээк кайра аракет кылыңыз."
 }

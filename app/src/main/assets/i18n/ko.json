@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n}개 팩 · {threads}T",
   "model.tinyasr.recLang": "언어",
   "model.tinyasr.autoLang": "자동 감지",
-  "model.tinyasr.deleteAll": "모두 삭제"
+  "model.tinyasr.deleteAll": "모두 삭제",
+  "status.preparingAudio": "⚡ 오디오 트랙 준비 중...",
+  "status.preparingAudioFrom": "⚡ {from}부터 오디오 준비 중...",
+  "status.remuxingAudioPct": "⚡ 오디오 추출 중: {pct}%...",
+  "status.compressingAudioPct": "⚡ 오디오 압축 중: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ 오디오 압축 중: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Groq로 오디오 전송 중 ({mb} MB)...",
+  "status.transcribedSingle": "🚀 오디오 인식 완료!",
+  "status.rateLimitTooLong": "⏳ Groq 시간당 오디오 한도에 도달했습니다(약 {min}분 대기). 설정에서 두 번째 Groq API 키를 추가하거나 나중에 다시 시도하세요."
 }

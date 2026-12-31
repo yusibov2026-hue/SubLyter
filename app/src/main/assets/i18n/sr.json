@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Припрема аудио записа...",
+  "status.preparingAudioFrom": "⚡ Припрема звука од {from}...",
+  "status.remuxingAudioPct": "⚡ Издвајање звука: {pct}%...",
+  "status.compressingAudioPct": "⚡ Компресовање звука: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Компресовање звука: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Слање звука у Groq ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Звук је транскрибован!",
+  "status.rateLimitTooLong": "⏳ Достигнуто је сатно ограничење за Groq (~{min} мин чекања). Додајте други Groq API кључ у Подешавањима или покушајте касније."
 }

@@ -394,5 +394,13 @@
   "model.tinyasr.downloadedThreads": "{n} pack(s) · {threads}T",
   "model.tinyasr.recLang": "Language",
   "model.tinyasr.autoLang": "Auto-detect",
-  "model.tinyasr.deleteAll": "Delete all"
+  "model.tinyasr.deleteAll": "Delete all",
+  "status.preparingAudio": "⚡ Audio trek tayyorlanmoqda...",
+  "status.preparingAudioFrom": "⚡ Audio {from} dan tayyorlanmoqda...",
+  "status.remuxingAudioPct": "⚡ Audio ajratib olinmoqda: {pct}%...",
+  "status.compressingAudioPct": "⚡ Audio siqilmoqda: {pct}%...",
+  "status.compressingAudioTimePct": "⚡ Audio siqilmoqda: {pct}% ({cur} / {total})...",
+  "status.uploadingAudioSize": "🚀 Audio Groq ga yuborilmoqda ({mb} MB)...",
+  "status.transcribedSingle": "🚀 Audio tanildi!",
+  "status.rateLimitTooLong": "⏳ Groq soatlik audio chegarasiga yetdi (~{min} daq kutish). Sozlamalarda ikkinchi Groq API kalitini qoʻshing yoki keyinroq urinib koʻring."
 }
