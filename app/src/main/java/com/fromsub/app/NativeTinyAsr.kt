@@ -724,25 +724,26 @@ class NativeTinyAsr(
                         break
                     }
                 }
-                if (trackIdx < 0 || audioFormat == null) {
+                val safeAudioFormat = audioFormat
+                if (trackIdx < 0 || safeAudioFormat == null) {
                     throw IllegalStateException("No audio track found in file")
                 }
-                if (audioFormat.containsKey(MediaFormat.KEY_DURATION)) {
-                    val durUs = audioFormat.getLong(MediaFormat.KEY_DURATION)
+                if (safeAudioFormat.containsKey(MediaFormat.KEY_DURATION)) {
+                    val durUs = safeAudioFormat.getLong(MediaFormat.KEY_DURATION)
                     if (durUs > 0L) totalExpectedSec = durUs.toDouble() / 1_000_000.0
                 }
                 extractor.selectTrack(trackIdx)
 
                 val localCodec = MediaCodec.createDecoderByType(mimeType)
                 codec = localCodec
-                localCodec.configure(audioFormat, null, null, 0)
+                localCodec.configure(safeAudioFormat, null, null, 0)
                 localCodec.start()
 
-                var srcSampleRate = if (audioFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                    audioFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+                var srcSampleRate = if (safeAudioFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                    safeAudioFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
                 } else 44100
-                var srcChannels = if (audioFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                    audioFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                var srcChannels = if (safeAudioFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                    safeAudioFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
                 } else 1
                 var channelWeights = FloatArray(srcChannels) { ch -> WavChunkWriter.channelWeight(ch, srcChannels) }
                 var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
