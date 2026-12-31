@@ -1530,7 +1530,7 @@
   <div id="welcomeBackdrop"></div>
   <div id="m3WelcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="m3-welcome-hero">
-      <span class="m3-welcome-eyebrow">SubLyter · 1.3.7</span>
+      <span class="m3-welcome-eyebrow">SubLyter · 1.6.1</span>
       <h3 class="m3-welcome-title" id="welcomeModalTitle" data-i18n="welcome.title">SubLyter Studio</h3>
       <p class="m3-welcome-sub" data-i18n="welcome.sub">Instant AI subtitles, live voice streaming, dual-language learning &amp; speaker separation.</p>
     </div>
@@ -1612,21 +1612,29 @@
 
   <div id="reviewBackdrop"></div>
   <div id="m3ReviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="m3-review-handle" aria-hidden="true"></div>
     <div class="m3-review-head">
       <div class="m3-review-head-left">
-        <div class="m3-review-star-badge small" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg>
+        <div class="m3-review-emblem compact" aria-hidden="true">
+          <svg class="m3-review-emblem-shape" viewBox="0 0 88 88" fill="none">
+            <path d="M44 4C48.8 4 52.2 8.9 56.8 10.4C61.4 11.9 67.1 9.8 70.9 12.6C74.8 15.4 74.6 21.4 77.4 25.3C80.2 29.1 84 32.6 84 37.4C84 42.2 80.2 45.7 77.4 49.5C74.6 53.4 74.8 59.4 70.9 62.2C67.1 65 61.4 62.9 56.8 64.4C52.2 65.9 48.8 70.8 44 70.8C39.2 70.8 35.8 65.9 31.2 64.4C26.6 62.9 20.9 65 17.1 62.2C13.2 59.4 13.4 53.4 10.6 49.5C7.8 45.7 4 42.2 4 37.4C4 32.6 7.8 29.1 10.6 25.3C13.4 21.4 13.2 15.4 17.1 12.6C20.9 9.8 26.6 11.9 31.2 10.4C35.8 8.9 39.2 4 44 4Z" transform="translate(0 6.6)"/>
+          </svg>
+          <svg class="m3-review-emblem-star" viewBox="0 0 24 24"><path d="M12 2.9l2.68 5.43 6 .87-4.34 4.23 1.02 5.98L12 16.58l-5.36 2.83 1.02-5.98L3.32 9.2l6-.87L12 2.9z"/></svg>
         </div>
-        <h3 class="m3-review-title" id="reviewModalTitle" data-i18n="review.title">Add review</h3>
+        <div class="m3-review-head-copy">
+          <h3 class="m3-review-title" id="reviewModalTitle" data-i18n="review.title">Add review</h3>
+          <p class="m3-review-sub m3-review-modal-sub" data-i18n="review.subtitle">Your feedback helps improve SubLyter. Share pros, cons, and new ideas.</p>
+        </div>
       </div>
-      <button type="button" class="m3-review-close" id="reviewCloseBtn" aria-label="Close" data-i18n-aria="review.close">✕</button>
+      <button type="button" class="m3-review-close" id="reviewCloseBtn" aria-label="Close" data-i18n-aria="review.close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
     </div>
-    <p class="m3-review-sub m3-review-modal-sub" data-i18n="review.subtitle">Your feedback helps improve SubLyter. Share pros, cons, and new ideas.</p>
 
-    <div class="m3-review-rating-card">
+    <div class="m3-review-rating-card" id="reviewRatingCard">
       <div class="m3-review-rating-top">
         <span class="m3-review-label" data-i18n="review.ratingLabel">Rating</span>
-        <span class="m3-review-rating-val" id="reviewRatingValue">0 / 5</span>
+        <span class="m3-review-rating-val" id="reviewRatingValue"></span>
       </div>
       <div class="m3-review-stars" id="reviewStarsGroup" role="radiogroup" aria-label="Rating" data-i18n-aria="review.ratingLabel">
         <button type="button" class="m3-review-star-btn" data-star="1" role="radio" aria-checked="false" aria-label="1 / 5"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.5l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.6z"/></svg></button>
@@ -1637,25 +1645,45 @@
       </div>
     </div>
 
-    <div class="m3-review-field">
-      <label for="reviewProsInput" data-i18n="review.prosLabel">Pros</label>
-      <textarea id="reviewProsInput" rows="2" placeholder="What did you like the most?" data-i18n-placeholder="review.prosPlaceholder"></textarea>
-    </div>
+    <div class="m3-review-fields-group">
+      <div class="m3-review-field m3-review-field-pros">
+        <div class="m3-review-field-head">
+          <span class="m3-review-field-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </span>
+          <label for="reviewProsInput" data-i18n="review.prosLabel">Pros</label>
+        </div>
+        <textarea id="reviewProsInput" rows="2" placeholder="What did you like the most?" data-i18n-placeholder="review.prosPlaceholder"></textarea>
+      </div>
 
-    <div class="m3-review-field">
-      <label for="reviewConsInput" data-i18n="review.consLabel">Cons</label>
-      <textarea id="reviewConsInput" rows="2" placeholder="What was inconvenient or didn't work well?" data-i18n-placeholder="review.consPlaceholder"></textarea>
-    </div>
+      <div class="m3-review-field m3-review-field-cons">
+        <div class="m3-review-field-head">
+          <span class="m3-review-field-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+          </span>
+          <label for="reviewConsInput" data-i18n="review.consLabel">Cons</label>
+        </div>
+        <textarea id="reviewConsInput" rows="2" placeholder="What was inconvenient or didn't work well?" data-i18n-placeholder="review.consPlaceholder"></textarea>
+      </div>
 
-    <div class="m3-review-field">
-      <label for="reviewIdeasInput" data-i18n="review.ideasLabel">What to add</label>
-      <textarea id="reviewIdeasInput" rows="2" placeholder="Features or improvements you'd like to see" data-i18n-placeholder="review.ideasPlaceholder"></textarea>
+      <div class="m3-review-field m3-review-field-ideas">
+        <div class="m3-review-field-head">
+          <span class="m3-review-field-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3.2Q13.3 10.7 20.8 12Q13.3 13.3 12 20.8Q10.7 13.3 3.2 12Q10.7 10.7 12 3.2Z"/></svg>
+          </span>
+          <label for="reviewIdeasInput" data-i18n="review.ideasLabel">What to add</label>
+        </div>
+        <textarea id="reviewIdeasInput" rows="2" placeholder="Features or improvements you'd like to see" data-i18n-placeholder="review.ideasPlaceholder"></textarea>
+      </div>
     </div>
 
     <div id="reviewStatusMsg" class="m3-review-status" aria-live="polite"></div>
 
     <div class="m3-review-actions">
-      <button type="button" class="m3-review-btn-primary" id="reviewSendBtn" data-i18n="review.sendBtn">Send review</button>
+      <button type="button" class="m3-review-btn-primary" id="reviewSendBtn">
+        <svg class="m3-review-send-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a1 1 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/></svg>
+        <span data-i18n="review.sendBtn">Send review</span>
+      </button>
     </div>
 
     <div id="reviewThanks" class="m3-review-thanks" aria-live="polite" hidden></div>

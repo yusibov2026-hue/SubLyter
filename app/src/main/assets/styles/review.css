@@ -5,13 +5,19 @@
   position: fixed;
   inset: 0;
   background: rgba(8, 11, 20, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   z-index: 100000;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.24s ease, visibility 0s linear 0.24s;
+}
+body[data-m3-mode="light"] #reviewPromptBackdrop,
+body[data-m3-mode="light"] #reviewBackdrop,
+body[data-m3-mode="light"] #donatePromptBackdrop,
+body[data-m3-mode="light"] #donateBackdrop {
+  background: rgba(15, 23, 42, 0.40);
 }
 #reviewPromptBackdrop.show,
 #reviewBackdrop.show,
@@ -30,23 +36,25 @@
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate3d(-50%, calc(-50% + 26px), 0) scale(0.92);
-  width: 92%;
-  max-width: 404px;
-  max-height: 88vh;
+  transform: translate3d(-50%, calc(-50% + 28px), 0) scale(0.92);
+  width: 93%;
+  max-width: 424px;
+  max-height: 90vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   background: var(--bg-surface);
   color: var(--md-on-surface);
-  border: 1px solid color-mix(in srgb, var(--border-soft) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-soft) 50%, transparent);
   border-radius: 32px;
   padding: 20px 18px 18px;
   z-index: 100002;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.56);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -56,10 +64,15 @@
     transform 0.22s cubic-bezier(0.4, 0, 1, 1),
     visibility 0s linear 0.22s;
 }
-#m3ReviewPromptModal {
+#m3ReviewPromptModal,
+#m3ReviewModal {
   background:
-    radial-gradient(95% 55% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
-    var(--bg-surface);
+    radial-gradient(110% 42% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
+    var(--bg-main);
+}
+#m3ReviewModal {
+  padding: 12px 18px 18px;
+  gap: 12px;
 }
 #m3ReviewPromptModal::-webkit-scrollbar,
 #m3ReviewModal::-webkit-scrollbar,
@@ -72,13 +85,16 @@ body[data-m3-mode="light"] #m3ReviewModal,
 body[data-m3-mode="light"] #m3DonatePromptModal,
 body[data-m3-mode="light"] #m3DonateModal {
   background: #ffffff;
-  border-color: color-mix(in srgb, var(--md-outline-variant) 35%, transparent);
-  box-shadow: 0 26px 56px rgba(15, 23, 42, 0.20);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 26px 56px rgba(15, 23, 42, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
-body[data-m3-mode="light"] #m3ReviewPromptModal {
+body[data-m3-mode="light"] #m3ReviewPromptModal,
+body[data-m3-mode="light"] #m3ReviewModal {
   background:
-    radial-gradient(95% 55% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
-    #ffffff;
+    radial-gradient(110% 42% at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%),
+    var(--bg-main);
 }
 #m3ReviewPromptModal.show,
 #m3ReviewModal.show,
@@ -95,7 +111,7 @@ body[data-m3-mode="light"] #m3ReviewPromptModal {
 }
 #m3ReviewModal.show {
   transform: translate3d(-50%, calc(-50% - var(--ime-inset, 0px) * 0.5), 0) scale(1);
-  max-height: calc(100vh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 24px);
+  max-height: calc(100dvh - var(--ime-inset, 0px) - var(--status-bar-inset, 24px) - 20px);
 }
 body.ime-open #m3ReviewModal.show {
   transition: opacity 0.18s ease, transform 0.06s linear;
@@ -104,13 +120,23 @@ body.ime-animating #m3ReviewModal.show {
   transition: none !important;
 }
 
+.m3-review-handle {
+  width: 34px;
+  height: 3.5px;
+  border-radius: 999px;
+  margin: 0 auto 2px;
+  background: color-mix(in srgb, var(--md-on-surface-variant) 42%, transparent);
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
 .m3-review-prompt-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 10px;
-  padding: 8px 10px 4px;
+  padding: 10px 8px 4px;
   border-radius: 24px;
   background: transparent;
 }
@@ -118,12 +144,18 @@ body.ime-animating #m3ReviewModal.show {
 /* Material 3 Expressive scalloped star emblem */
 .m3-review-emblem {
   position: relative;
-  width: 76px;
-  height: 76px;
+  width: 78px;
+  height: 78px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 2px;
+  flex-shrink: 0;
+}
+.m3-review-emblem.compact {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0;
 }
 .m3-review-emblem-shape {
   position: absolute;
@@ -131,10 +163,14 @@ body.ime-animating #m3ReviewModal.show {
   width: 100%;
   height: 100%;
   fill: var(--md-primary-container);
-  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent) 24%, transparent));
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent) 26%, transparent));
   transition: transform 0.45s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
-#m3ReviewPromptModal.show .m3-review-emblem-shape {
+.m3-review-emblem.compact .m3-review-emblem-shape {
+  filter: drop-shadow(0 5px 12px color-mix(in srgb, var(--accent) 22%, transparent));
+}
+#m3ReviewPromptModal.show .m3-review-emblem-shape,
+#m3ReviewModal.show .m3-review-emblem-shape {
   animation: m3ReviewBadgeSpin 0.72s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 @keyframes m3ReviewBadgeSpin {
@@ -148,6 +184,10 @@ body.ime-animating #m3ReviewModal.show {
   height: 30px;
   fill: var(--md-on-primary-container);
   transition: transform 0.3s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+.m3-review-emblem.compact .m3-review-emblem-star {
+  width: 21px;
+  height: 21px;
 }
 body[data-m3-mode="light"] .m3-review-emblem-star {
   fill: var(--md-primary);
@@ -182,18 +222,21 @@ body[data-m3-mode="light"] .m3-review-emblem-star {
   margin-top: 6px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--border-soft) 36%, transparent);
 }
 body[data-m3-mode="light"] .m3-review-quick-stars {
-  background: var(--md-surface-container-low);
+  background: var(--bg-surface);
+  border-color: rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
 }
 .m3-review-qstar {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: color-mix(in srgb, var(--md-primary) 52%, var(--md-on-surface-variant));
+  color: color-mix(in srgb, var(--md-primary) 48%, var(--md-on-surface-variant));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -202,17 +245,21 @@ body[data-m3-mode="light"] .m3-review-quick-stars {
   transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
 }
 .m3-review-qstar svg {
-  width: 22px;
-  height: 22px;
+  width: 23px;
+  height: 23px;
   fill: currentColor;
 }
 .m3-review-qstar:hover,
 .m3-review-qstar.active {
-  background: color-mix(in srgb, var(--md-primary-container) 78%, transparent);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+body[data-m3-mode="light"] .m3-review-qstar:hover,
+body[data-m3-mode="light"] .m3-review-qstar.active {
   color: var(--md-primary);
 }
 .m3-review-qstar:active {
-  transform: scale(0.88);
+  transform: scale(0.86);
 }
 
 .m3-review-star-badge {
@@ -246,45 +293,53 @@ body[data-m3-mode="light"] .m3-review-star-badge {
 
 .m3-review-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 2px;
+  padding: 2px 2px 0;
 }
 .m3-review-head-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.m3-review-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 
 .m3-review-title {
   margin: 0;
   font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.025em;
-  line-height: 1.18;
+  line-height: 1.15;
   color: var(--md-on-surface);
 }
 .m3-review-sub {
   margin: 0;
-  max-width: 290px;
-  font-size: 13.5px;
-  line-height: 1.48;
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 1.44;
   color: var(--md-on-surface-variant);
 }
 .m3-review-modal-sub {
   max-width: none;
-  padding-inline: 2px;
+  font-size: 12.5px;
+  line-height: 1.38;
 }
 
 .m3-review-close {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: none;
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   color: var(--md-on-surface-variant);
   font-size: 15px;
   font-weight: 700;
@@ -293,126 +348,255 @@ body[data-m3-mode="light"] .m3-review-star-badge {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease;
+  transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease;
+}
+.m3-review-close svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
 }
 body[data-m3-mode="light"] .m3-review-close {
-  background: var(--md-surface-container-low);
+  background: var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
 }
 .m3-review-close:active {
-  transform: scale(0.92);
+  transform: scale(0.90);
 }
 
+/* Expressive Material You Rating Card */
 .m3-review-rating-card {
-  padding: 13px 14px;
-  border-radius: 22px;
-  background: var(--bg-elevated);
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--border-soft) 36%, transparent);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 11px;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+.m3-review-rating-card.has-rating {
+  background: color-mix(in srgb, var(--md-primary-container) 24%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 body[data-m3-mode="light"] .m3-review-rating-card {
-  background: var(--md-surface-container-low);
+  background: var(--bg-surface);
+  border-color: rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+body[data-m3-mode="light"] .m3-review-rating-card.has-rating {
+  background: color-mix(in srgb, var(--md-primary-container) 34%, #ffffff);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .m3-review-rating-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 22px;
 }
 .m3-review-label {
   font-size: 12.5px;
   font-weight: 700;
+  letter-spacing: 0.01em;
   color: var(--md-on-surface);
 }
 .m3-review-rating-val {
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  font-size: 11.5px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transform: scale(0.84);
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+.m3-review-rating-val.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+body[data-m3-mode="light"] .m3-review-rating-val {
   color: var(--md-primary);
 }
 .m3-review-stars {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
 }
 .m3-review-star-btn {
-  flex: 1 1 0;
-  height: 44px;
-  border-radius: 16px;
+  height: 46px;
+  border-radius: 18px;
   border: none;
-  background: var(--bg-surface);
-  color: color-mix(in srgb, var(--md-on-surface-variant) 50%, transparent);
+  background: var(--bg-elevated);
+  color: color-mix(in srgb, var(--md-on-surface-variant) 54%, transparent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background 0.2s ease, color 0.2s ease;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1),
+    border-radius 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 body[data-m3-mode="light"] .m3-review-star-btn {
-  background: #ffffff;
+  background: var(--bg-elevated);
 }
 .m3-review-star-btn svg {
-  width: 22px;
-  height: 22px;
+  width: 23px;
+  height: 23px;
   fill: currentColor;
+  transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 .m3-review-star-btn.active {
+  border-radius: 14px;
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.m3-review-star-btn.active svg {
+  transform: scale(1.08);
+}
+.m3-review-star-btn.just-selected svg {
+  animation: m3StarPop 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes m3StarPop {
+  0% { transform: scale(0.75) rotate(-14deg); }
+  55% { transform: scale(1.26) rotate(8deg); }
+  100% { transform: scale(1.08) rotate(0deg); }
 }
 body[data-m3-mode="light"] .m3-review-star-btn.active {
   color: var(--md-primary);
 }
 .m3-review-star-btn:active {
-  transform: scale(0.9);
+  transform: scale(0.88);
 }
 
+/* Expressive Material You Filled Field Cards */
+.m3-review-fields-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .m3-review-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: 12px 14px 10px;
+  border-radius: 22px;
+  background: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--border-soft) 34%, transparent);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+body[data-m3-mode="light"] .m3-review-field {
+  background: var(--bg-surface);
+  border-color: rgba(15, 23, 42, 0.06);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.045);
+}
+.m3-review-field:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.m3-review-field-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m3-review-field-ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.m3-review-field-ic svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.m3-review-field-pros .m3-review-field-ic {
+  background: color-mix(in srgb, #22c55e 20%, var(--bg-elevated));
+  color: #4ade80;
+}
+.m3-review-field-cons .m3-review-field-ic {
+  background: color-mix(in srgb, #f59e0b 20%, var(--bg-elevated));
+  color: #fbbf24;
+}
+.m3-review-field-ideas .m3-review-field-ic svg {
+  fill: currentColor;
+  stroke: none;
+  width: 15px;
+  height: 15px;
+}
+body[data-m3-mode="light"] .m3-review-field-pros .m3-review-field-ic {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+body[data-m3-mode="light"] .m3-review-field-cons .m3-review-field-ic {
+  background: rgba(217, 119, 6, 0.15);
+  color: #b45309;
+}
+body[data-m3-mode="light"] .m3-review-field-ideas .m3-review-field-ic {
+  color: var(--md-primary);
 }
 .m3-review-field label {
   font-size: 12.5px;
   font-weight: 700;
+  letter-spacing: 0.005em;
   color: var(--md-on-surface);
-  padding-inline: 4px;
+  cursor: pointer;
 }
 .m3-review-field textarea {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 18px;
-  border: 1.5px solid color-mix(in srgb, var(--border-soft) 60%, transparent);
-  background: var(--bg-elevated);
+  border-radius: 12px;
+  border: none;
+  background: transparent;
   color: var(--md-on-surface);
   font-family: inherit;
   font-size: 14px;
-  line-height: 1.4;
-  padding: 10px 13px;
-  resize: vertical;
-  min-height: 58px;
+  line-height: 1.44;
+  padding: 2px 2px 0;
+  margin: 0;
+  resize: none;
+  min-height: 44px;
+  max-height: 124px;
   outline: none;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-body[data-m3-mode="light"] .m3-review-field textarea {
-  background: var(--md-surface-container-low);
-  border-color: color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
 }
 .m3-review-field textarea::placeholder {
   color: var(--md-on-surface-variant);
-  opacity: 0.72;
-}
-.m3-review-field textarea:focus {
-  border-color: var(--accent);
+  opacity: 0.68;
 }
 
 .m3-review-status {
-  min-height: 18px;
+  min-height: 0;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
   color: var(--accent);
+}
+.m3-review-status:empty {
+  display: none;
 }
 .m3-review-status.error {
   color: #f87171;
@@ -427,7 +611,7 @@ body[data-m3-mode="light"] .m3-review-field textarea {
 .m3-review-btn-primary,
 .m3-review-btn-tonal {
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
   padding: 13px 18px;
   border-radius: 999px;
   border: none;
@@ -436,23 +620,34 @@ body[data-m3-mode="light"] .m3-review-field textarea {
   font-weight: 700;
   letter-spacing: -0.005em;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   transition: transform 0.14s ease, opacity 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 .m3-review-btn-primary {
   background: var(--accent);
   color: var(--on-accent, #ffffff);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.m3-review-send-ic {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+  flex-shrink: 0;
 }
 .m3-review-btn-tonal {
-  min-height: 44px;
+  min-height: 46px;
   padding: 11px 18px;
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   color: var(--md-on-surface-variant);
   font-weight: 600;
 }
 body[data-m3-mode="light"] .m3-review-btn-tonal {
-  background: var(--md-surface-container-low);
+  background: var(--bg-surface);
   color: var(--md-on-surface-variant);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
 .m3-review-btn-primary:active,
 .m3-review-btn-tonal:active {
@@ -473,7 +668,9 @@ body[data-m3-mode="light"] .m3-review-btn-tonal {
   gap: 0.16em;
   padding: 28px;
   text-align: center;
-  background: var(--bg-surface);
+  background:
+    radial-gradient(100% 60% at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+    var(--bg-main);
   color: var(--md-on-surface);
   font-family: var(--title-font, 'Outfit', 'Inter', sans-serif);
   font-size: 23px;
@@ -485,7 +682,11 @@ body[data-m3-mode="light"] .m3-review-btn-tonal {
 }
 .m3-review-thanks[hidden] { display: none; }
 .m3-review-thanks.show { opacity: 1; }
-body[data-m3-mode="light"] .m3-review-thanks { background: #ffffff; }
+body[data-m3-mode="light"] .m3-review-thanks {
+  background:
+    radial-gradient(100% 60% at 50% 40%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+    var(--bg-main);
+}
 .m3-review-thanks-word {
   display: inline-block;
   color: var(--accent);

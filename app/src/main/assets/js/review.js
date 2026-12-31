@@ -130,6 +130,7 @@
     const reviewBackdrop = document.getElementById('reviewBackdrop');
     const reviewModal = document.getElementById('m3ReviewModal');
     const closeBtn = document.getElementById('reviewCloseBtn');
+    const ratingCardEl = document.getElementById('reviewRatingCard');
     const ratingValEl = document.getElementById('reviewRatingValue');
     const starBtns = Array.from(document.querySelectorAll('#reviewStarsGroup .m3-review-star-btn'));
     const quickStarBtns = Array.from(document.querySelectorAll('#reviewPromptStars .m3-review-qstar'));
@@ -212,19 +213,43 @@
       statusEl.classList.toggle('error', Boolean(isError));
     }
 
-    function renderStars() {
+    function triggerHaptic(kind = 'tick') {
+      try {
+        if (appNs.bridge && typeof appNs.bridge.haptic === 'function') {
+          appNs.bridge.haptic(kind);
+        }
+      } catch (_) {}
+    }
+
+    function autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      const next = Math.min(124, Math.max(44, el.scrollHeight || 44));
+      el.style.height = next + 'px';
+    }
+
+    function renderStars(popStar = 0) {
       starBtns.forEach((btn) => {
         const val = Number(btn.dataset.star) || 0;
         const active = val <= selectedRating;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-checked', val === selectedRating ? 'true' : 'false');
+        btn.classList.remove('just-selected');
+        if (popStar && val === popStar && active) {
+          void btn.offsetWidth;
+          btn.classList.add('just-selected');
+        }
       });
       quickStarBtns.forEach((btn) => {
         const val = Number(btn.dataset.qstar) || 0;
         btn.classList.toggle('active', val <= selectedRating);
       });
+      if (ratingCardEl) {
+        ratingCardEl.classList.toggle('has-rating', selectedRating > 0);
+      }
       if (ratingValEl) {
-        ratingValEl.textContent = selectedRating > 0 ? `${selectedRating} / 5` : '';
+        ratingValEl.textContent = selectedRating > 0 ? `★ ${selectedRating} / 5` : '';
+        ratingValEl.classList.toggle('visible', selectedRating > 0);
       }
     }
 
@@ -284,6 +309,7 @@
       resetThanks();
       if (reviewBackdrop) reviewBackdrop.classList.add('show');
       reviewModal.classList.add('show');
+      [prosEl, consEl, ideasEl].forEach(autoGrowTextarea);
       syncBodyModalClass();
     }
 
@@ -305,7 +331,7 @@
         cons: consEl ? consEl.value.trim() : '',
         ideas: ideasEl ? ideasEl.value.trim() : '',
         lang: appNs.i18n && typeof appNs.i18n.getLang === 'function' ? appNs.i18n.getLang() : 'en',
-        appVersion: '1.6.3'
+        appVersion: '1.6.1'
       };
     }
 
@@ -331,8 +357,9 @@
         const val = Number(btn.dataset.qstar) || 0;
         if (val > 0) {
           selectedRating = val;
-          renderStars();
+          renderStars(val);
           saveDraft();
+          triggerHaptic('tick');
         }
         openReviewModal();
       });
@@ -347,15 +374,17 @@
       btn.addEventListener('click', () => {
         const val = Number(btn.dataset.star) || 0;
         selectedRating = selectedRating === val ? 0 : val;
-        renderStars();
+        renderStars(selectedRating);
         saveDraft();
         setStatus('');
+        triggerHaptic(selectedRating > 0 ? 'tick' : 'light');
       });
     });
 
     [prosEl, consEl, ideasEl].forEach((el) => {
       if (!el) return;
       el.addEventListener('input', () => {
+        autoGrowTextarea(el);
         saveDraft();
         setStatus('');
       });
