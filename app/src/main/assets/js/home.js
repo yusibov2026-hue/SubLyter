@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  // Home screen: compact video picker with a clear selected state.
+  // Home screen: compact video picker with a clear selected state & muted idle generate button.
   const root = window.SubLyter = window.SubLyter || {};
   const $ = (id) => document.getElementById(id);
 
@@ -25,19 +25,36 @@
     if (title) title.textContent = tr('choose');
     const drop = document.querySelector('#hubPanelVideo .file-box.home-drop');
     const name = $('fileName');
+    const btn = $('btn');
     if (!drop || !name) return;
-    const selected = name.textContent.trim() !== '' && name.textContent.trim() !== notSelectedText();
+    const raw = name.textContent.trim();
+    const notSel = notSelectedText();
+    const selected = raw !== '' && raw !== notSel && raw !== 'Not selected';
     drop.classList.toggle('has-file', selected);
+    if (btn) btn.classList.toggle('is-idle', !selected);
   }
 
+  let initialized = false;
   function init() {
+    if (initialized) {
+      syncPicker();
+      return;
+    }
+    initialized = true;
     const name = $('fileName');
     if (name) {
       new MutationObserver(syncPicker).observe(name, { childList: true, characterData: true, subtree: true });
     }
+    if (root.i18n && typeof root.i18n.onChange === 'function') {
+      root.i18n.onChange(syncPicker);
+    }
     syncPicker();
   }
 
-  // Let i18n apply first so the picker reflects the UI language.
-  window.addEventListener('load', () => setTimeout(init, 400));
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+  window.addEventListener('load', () => setTimeout(syncPicker, 250));
 })();

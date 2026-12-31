@@ -297,6 +297,7 @@
     'settings.tabSubtitles': 'Subtitles',
     'settings.tabStyle': 'Style',
     'settings.tabAdvanced': 'Advanced',
+    'settings.tabPremium': 'Premium',
     'settings.cardTheme': 'Material You & Theme',
     'settings.language': 'Language',
     'settings.langAuto': 'Auto ({lang})',

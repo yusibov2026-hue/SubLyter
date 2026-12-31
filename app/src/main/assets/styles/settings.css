@@ -163,9 +163,9 @@ body.ime-animating #globalSettings.show {
   transition: color 0.16s ease, transform 0.12s ease;
 }
 .m3-settings-tab[data-settings-tab="design"] { flex: 0.96 1 0; }
-.m3-settings-tab[data-settings-tab="subtitles"] { flex: 1.02 1 0; }
+.m3-settings-tab[data-settings-tab="subtitles"] { flex: 1.12 1 0; }
 .m3-settings-tab[data-settings-tab="style"] { flex: 0.88 1 0; }
-.m3-settings-tab[data-settings-tab="advanced"] { flex: 1.14 1 0; }
+.m3-settings-tab[data-settings-tab="advanced"] { flex: 1.04 1 0; }
 .m3-settings-tab:active {
   transform: scale(0.95);
 }
