@@ -99,10 +99,38 @@
     });
   }
 
+  let lastWebHapticMs = 0;
+
+  function haptic(kind = 'click') {
+    const now = Date.now();
+    const minGap = kind === 'slider' ? 32 : 22;
+    if (now - lastWebHapticMs < minGap && kind !== 'confirm' && kind !== 'reject') return;
+    lastWebHapticMs = now;
+    const b = getBridge();
+    if (b && typeof b.performHaptic === 'function') {
+      try {
+        b.performHaptic(kind);
+        return;
+      } catch (_) {}
+    }
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        if (kind === 'confirm') navigator.vibrate([16, 42, 24]);
+        else if (kind === 'reject') navigator.vibrate([22, 36, 22, 36, 26]);
+        else if (kind === 'heavy') navigator.vibrate(32);
+        else if (kind === 'slider') navigator.vibrate(9);
+        else if (kind === 'segment' || kind === 'tick') navigator.vibrate(12);
+        else navigator.vibrate(18);
+      }
+    } catch (_) {}
+  }
+
+  root.haptic = haptic;
   root.bridge = {
     getBridge,
     callNativeAsync,
     loadChunkBlob,
-    deactivateNativeExoFallback
+    deactivateNativeExoFallback,
+    haptic
   };
 })();

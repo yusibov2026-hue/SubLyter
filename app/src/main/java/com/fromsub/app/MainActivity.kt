@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -15,6 +16,10 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
@@ -197,15 +202,108 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    fun performHaptic(kind: String) {
-        runOnUiThread {
-            val code = when (kind) {
-                "click" -> HapticFeedbackConstants.CONTEXT_CLICK
-                "confirm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
-                "reject" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-                else -> HapticFeedbackConstants.CLOCK_TICK
+    private var lastHapticTimeMs: Long = 0L
+
+    @Suppress("DEPRECATION")
+    private fun resolveVibrator(): Vibrator? {
+        return try {
+            val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
-            window.decorView.performHapticFeedback(code)
+            if (v != null && v.hasVibrator()) v else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun triggerFallbackViewHaptic(kind: String) {
+        val code = when (kind) {
+            "click" -> HapticFeedbackConstants.CONTEXT_CLICK
+            "confirm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+            "reject" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+            "segment" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
+            "slider" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
+            "heavy" -> HapticFeedbackConstants.LONG_PRESS
+            else -> HapticFeedbackConstants.CLOCK_TICK
+        }
+        window.decorView.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
+    }
+
+    @Suppress("DEPRECATION")
+    fun performHaptic(kind: String) {
+        val now = SystemClock.uptimeMillis()
+        val minGap = if (kind == "slider") 30L else 20L
+        if (now - lastHapticTimeMs < minGap && kind != "confirm" && kind != "reject") return
+        lastHapticTimeMs = now
+
+        runOnUiThread {
+            val vibrator = resolveVibrator()
+            if (vibrator == null) {
+                runCatching { triggerFallbackViewHaptic(kind) }
+                return@runOnUiThread
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    // Use crisp hardware predefined effects when natively supported on API 30+ (LRA motors),
+                    // otherwise fall back to clean calibrated one-shot / waveform vibrations (works on ALL OEMs).
+                    val predefinedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        when (kind) {
+                            "click" -> VibrationEffect.EFFECT_CLICK
+                            "segment", "tick", "slider" -> VibrationEffect.EFFECT_TICK
+                            "confirm" -> VibrationEffect.EFFECT_DOUBLE_CLICK
+                            "heavy" -> VibrationEffect.EFFECT_HEAVY_CLICK
+                            else -> -1
+                        }
+                    } else -1
+
+                    val predefinedSupported = predefinedId != -1 &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                        runCatching {
+                            vibrator.areAllEffectsSupported(predefinedId) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES
+                        }.getOrDefault(false)
+
+                    val effect = if (predefinedSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        VibrationEffect.createPredefined(predefinedId)
+                    } else {
+                        val hasAmp = vibrator.hasAmplitudeControl()
+                        fun amp(v: Int): Int = if (hasAmp) v else VibrationEffect.DEFAULT_AMPLITUDE
+                        when (kind) {
+                            "confirm" -> {
+                                val timings = longArrayOf(0L, 16L, 42L, 24L)
+                                if (hasAmp) VibrationEffect.createWaveform(timings, intArrayOf(0, 160, 0, 220), -1)
+                                else VibrationEffect.createWaveform(timings, -1)
+                            }
+                            "reject" -> {
+                                val timings = longArrayOf(0L, 22L, 36L, 22L, 36L, 26L)
+                                if (hasAmp) VibrationEffect.createWaveform(timings, intArrayOf(0, 190, 0, 190, 0, 220), -1)
+                                else VibrationEffect.createWaveform(timings, -1)
+                            }
+                            "heavy" -> VibrationEffect.createOneShot(32L, amp(225))
+                            "click" -> VibrationEffect.createOneShot(18L, amp(165))
+                            "segment" -> VibrationEffect.createOneShot(13L, amp(125))
+                            "slider" -> VibrationEffect.createOneShot(9L, amp(85))
+                            else -> VibrationEffect.createOneShot(12L, amp(115))
+                        }
+                    }
+                    vibrator.vibrate(effect)
+                } else {
+                    when (kind) {
+                        "confirm" -> vibrator.vibrate(longArrayOf(0L, 16L, 42L, 24L), -1)
+                        "reject" -> vibrator.vibrate(longArrayOf(0L, 22L, 36L, 22L, 36L, 26L), -1)
+                        "heavy" -> vibrator.vibrate(32L)
+                        "click" -> vibrator.vibrate(18L)
+                        "segment" -> vibrator.vibrate(13L)
+                        "slider" -> vibrator.vibrate(9L)
+                        else -> vibrator.vibrate(12L)
+                    }
+                }
+            } catch (_: Exception) {
+                runCatching { triggerFallbackViewHaptic(kind) }
+            }
         }
     }
 

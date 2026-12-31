@@ -2623,6 +2623,65 @@
     });
   }
 
+  /* ---- Универсальная тактильная вибрация для всех элементов интерфейса ---- */
+  (function initGlobalHaptics() {
+    const fire = (kind) => {
+      try { bridgeMod.haptic ? bridgeMod.haptic(kind) : root.haptic?.(kind); } catch (_) {}
+    };
+    const SEGMENT_SEL = [
+      '.m3-hub-tab', '.m3-settings-tab', '.m3-seg-btn', '.m3-accent-dot',
+      '.m3-style-preset', '.m3-sub-option', '.m3-model-card', '.m3-review-star',
+      '.m3-chip', '.ai-chip', '.m3-style-swatch', '.m3-dual-opt', '.m3-filter-pill',
+      '.m3-voice-chip', '.sub-word'
+    ].join(',');
+    const CLICK_SEL = [
+      'button', '[role="button"]', 'label.file-pill', '.home-drop',
+      '.m3-source-option', '.m3-history-card', '.dl-item', '.close-btn',
+      '.m3-close-btn', '.m3-icon-btn', '.m3-card-action', 'a[href]'
+    ].join(',');
+
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (t.closest('input[type="checkbox"], input[type="radio"], select, input[type="range"]')) return;
+      const seg = t.closest(SEGMENT_SEL);
+      if (seg) {
+        if (!seg.disabled && seg.getAttribute('aria-disabled') !== 'true') fire('segment');
+        return;
+      }
+      const btn = t.closest(CLICK_SEL);
+      if (btn && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true') {
+        fire('click');
+      }
+    }, true);
+
+    document.addEventListener('change', (e) => {
+      const t = e.target;
+      if (!t) return;
+      if (t.matches && t.matches('input[type="checkbox"], input[type="radio"], select')) {
+        fire('segment');
+      }
+    }, true);
+
+    const lastRangeEdge = new WeakMap();
+    document.addEventListener('input', (e) => {
+      const t = e.target;
+      if (!t || t.type !== 'range') return;
+      const val = Number(t.value);
+      const minV = Number(t.min);
+      const maxV = Number(t.max);
+      const atEdge = (Number.isFinite(minV) && val <= minV) ? -1
+        : (Number.isFinite(maxV) && val >= maxV) ? 1 : 0;
+      const prevEdge = lastRangeEdge.get(t) || 0;
+      lastRangeEdge.set(t, atEdge);
+      if (atEdge !== 0 && atEdge !== prevEdge) {
+        fire('tick');
+      } else {
+        fire('slider');
+      }
+    }, true);
+  })();
+
   window.__onInstagramLoginSuccess = () => {
     setIgLoginVisible(false);
     if (mediaUrlInput && mediaUrlInput.value.trim()) {

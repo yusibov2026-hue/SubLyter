@@ -131,6 +131,10 @@
 
     function triggerHaptic(kind = 'tick') {
       try {
+        if (typeof bridgeMod.haptic === 'function') {
+          bridgeMod.haptic(kind);
+          return;
+        }
         const b = bridgeMod.getBridge();
         if (b && typeof b.performHaptic === 'function') {
           b.performHaptic(kind);
