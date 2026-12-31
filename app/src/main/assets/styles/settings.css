@@ -572,14 +572,19 @@ body[data-m3-mode="light"] #globalSettings .close-btn {
 }
 .global-row > span:first-child {
   flex: 1 1 0%;
-  min-width: 120px;
+  min-width: 96px;
   padding-right: 8px;
   word-break: break-word;
 }
 .global-row select {
   flex: 0 0 auto;
+  field-sizing: content;
   width: auto;
-  max-width: 205px;
+  min-width: 76px;
+  max-width: min(62%, 210px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   padding: 9px 32px 9px 13px;
   background-position: right 10px center;
@@ -596,7 +601,7 @@ body[data-m3-mode="light"] .global-row select {
 }
 .global-row.global-row-stack { flex-direction: column; align-items: stretch; gap: 6px; }
 .global-row.global-row-stack > span:first-child { flex: none; padding-right: 0; }
-.global-row.global-row-stack select { width: 100%; max-width: 100%; }
+.global-row.global-row-stack select { field-sizing: fixed; width: 100%; max-width: 100%; }
 
 .global-row.api-key-row {
   flex-wrap: nowrap;

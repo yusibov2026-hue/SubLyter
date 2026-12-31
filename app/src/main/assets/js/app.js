@@ -511,6 +511,39 @@
       try { ae.blur(); } catch (_) {}
     }
   }
+  let inlineSelectMeasureCtx = null;
+  function fitInlineSelectWidth(sel) {
+    if (!sel || !sel.options || sel.selectedIndex < 0) return;
+    const row = sel.closest ? sel.closest('.global-row') : null;
+    if (row && row.classList.contains('global-row-stack')) return;
+    const opt = sel.options[sel.selectedIndex];
+    const label = (opt && opt.textContent ? opt.textContent : '').trim();
+    if (!label) return;
+    if (!inlineSelectMeasureCtx) {
+      const c = document.createElement('canvas');
+      inlineSelectMeasureCtx = c.getContext ? c.getContext('2d') : null;
+    }
+    const cs = window.getComputedStyle ? window.getComputedStyle(sel) : null;
+    const padL = cs ? (parseFloat(cs.paddingLeft) || 13) : 13;
+    const padR = cs ? (parseFloat(cs.paddingRight) || 32) : 32;
+    let textW = label.length * 7.6;
+    if (inlineSelectMeasureCtx) {
+      const fStyle = (cs && cs.fontStyle) || 'normal';
+      const fWeight = (cs && cs.fontWeight) || '600';
+      const fSize = (cs && cs.fontSize) || '13px';
+      const fFamily = (cs && cs.fontFamily) || 'Inter, sans-serif';
+      inlineSelectMeasureCtx.font = `${fStyle} ${fWeight} ${fSize} ${fFamily}`;
+      textW = inlineSelectMeasureCtx.measureText(label).width;
+    }
+    const rowW = row && row.clientWidth > 0 ? row.clientWidth : 0;
+    const maxW = rowW > 0 ? Math.min(210, Math.max(120, Math.floor(rowW * 0.62))) : 205;
+    const targetW = Math.max(76, Math.min(maxW, Math.ceil(textW + padL + padR + 8)));
+    sel.style.width = `${targetW}px`;
+  }
+  function fitAllInlineSelects() {
+    if (!globalSettings) return;
+    globalSettings.querySelectorAll('.global-row:not(.global-row-stack) select').forEach(fitInlineSelectWidth);
+  }
   function openSettings(initialTab) {
     if (settingsViewport) settingsViewport.scrollLeft = 0;
     document.body.classList.add('global-settings-open');
@@ -526,6 +559,7 @@
       cacheSettingsTabMetrics();
       positionSettingsIndicator(SETTINGS_TABS.indexOf(activeSettingsTab), true);
       themeCtrl.syncAllM3Sliders();
+      fitAllInlineSelects();
     });
   }
   function closeSettings() {
@@ -3077,6 +3111,7 @@
   function syncAppLanguageUI() {
     populateAppLanguageSelect();
     i18nMod.applyTranslations();
+    fitAllInlineSelects();
     syncModelPickerUI();
     syncKeysBadge(getApiKeys());
     syncDgKeysBadge(getDeepgramApiKeys());
@@ -3102,6 +3137,15 @@
     });
   }
   syncAppLanguageUI();
+  if (globalSettings) {
+    globalSettings.querySelectorAll('.global-row:not(.global-row-stack) select').forEach((sel) => {
+      sel.addEventListener('change', () => fitInlineSelectWidth(sel));
+    });
+    fitAllInlineSelects();
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(fitAllInlineSelects).catch(() => {});
+    }
+  }
   if (typeof i18nMod.init === 'function') {
     i18nMod.init().then(syncAppLanguageUI).catch(() => {});
   }
