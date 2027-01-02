@@ -857,6 +857,31 @@
     const allSegments = [];
     const allWords = [];
     const boundaryCandidates = [];
+
+    const tokenizeSeam = (text) => (
+      String(text || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .match(/[\p{L}\p{N}]+/gu) || []
+    );
+
+    const isTextDuplicateAtSeam = (a, b) => {
+      if (!a || !b) return false;
+      const gap = Math.max(a.start - b.end, b.start - a.end);
+      if (gap > 2.5) return false;
+      const ta = tokenizeSeam(a.text);
+      const tb = tokenizeSeam(b.text);
+      if (!ta.length || !tb.length) return false;
+      const setB = new Set(tb);
+      let shared = 0;
+      for (let i = 0; i < ta.length; i++) {
+        if (setB.has(ta[i])) shared++;
+      }
+      const minLen = Math.min(ta.length, tb.length);
+      const ratio = shared / minLen;
+      return minLen >= 2 ? ratio >= 0.6 : (shared === 1 && ta.length === tb.length && gap <= 1.2);
+    };
+
     for (let idx = 0; idx < orderedItems.length; idx++) {
       const item = orderedItems[idx];
       if (!item) continue;
@@ -885,7 +910,8 @@
               start: shiftedWords[0].start,
               end: Math.max(shiftedWords[shiftedWords.length - 1].end, shiftedWords[0].start + 0.05),
               text: shiftedWords.map((x) => x.word).join(' ').trim(),
-              words: shiftedWords
+              words: shiftedWords,
+              _chunkIdx: idx
             };
             if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
             allSegments.push(outSeg);
@@ -901,13 +927,14 @@
           const isLeftSeam = idx > 0 &&
             isFinite(cCutoff) &&
             absMid < cCutoff &&
-            segStart < cCutoff &&
-            segEnd > cCutoff;
+            segEnd > cCutoff - 3.0 &&
+            segStart < cCutoff + 3.0;
           if ((isRightSeam || isLeftSeam) && String(seg.text || '').trim()) {
             const cand = {
               start: segStart,
               end: Math.max(segEnd, segStart + 0.1),
               text: seg.text,
+              _chunkIdx: idx,
               _candWords: []
             };
             if (typeof seg.speaker === 'number') cand.speaker = seg.speaker;
@@ -919,7 +946,8 @@
         const outSeg = {
           start: segStart,
           end: segEnd,
-          text: seg.text
+          text: seg.text,
+          _chunkIdx: idx
         };
         if (typeof seg.speaker === 'number') outSeg.speaker = seg.speaker;
         keptFlatIntervals.push({ start: segStart - 0.12, end: segEnd + 0.12 });
@@ -952,13 +980,33 @@
       });
     }
 
+    // Deduplicate cross-chunk seam duplicates caused by Whisper timestamp drift across cutoff
+    if (allSegments.length > 1) {
+      allSegments.sort((a, b) => a.start - b.start);
+      const deduped = [];
+      for (let i = 0; i < allSegments.length; i++) {
+        const cur = allSegments[i];
+        const prev = deduped.length ? deduped[deduped.length - 1] : null;
+        if (prev && prev._chunkIdx !== cur._chunkIdx && isTextDuplicateAtSeam(prev, cur)) {
+          if (String(cur.text || '').length > String(prev.text || '').length) {
+            deduped[deduped.length - 1] = cur;
+          }
+          continue;
+        }
+        deduped.push(cur);
+      }
+      allSegments.length = 0;
+      allSegments.push(...deduped);
+    }
+
     if (boundaryCandidates.length) {
       let rescuedAny = false;
       for (const cand of boundaryCandidates) {
         const minOverlap = Math.min(0.15, (cand.end - cand.start) * 0.3);
         const covered = allSegments.some((kept) => {
           const ov = Math.min(cand.end, kept.end) - Math.max(cand.start, kept.start);
-          return ov > minOverlap;
+          if (ov > minOverlap) return true;
+          return isTextDuplicateAtSeam(cand, kept);
         });
         if (!covered) {
           const rescuedWords = cand._candWords || [];
@@ -972,6 +1020,10 @@
         allSegments.sort((a, b) => a.start - b.start);
         allWords.sort((a, b) => a.start - b.start);
       }
+    }
+
+    for (let i = 0; i < allSegments.length; i++) {
+      delete allSegments[i]._chunkIdx;
     }
 
     return { allSegments, allWords };

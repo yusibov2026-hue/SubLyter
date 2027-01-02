@@ -1057,6 +1057,46 @@ test('groupDualCuePairs keeps translated and original sentences strictly 1-to-1 
   assert.equal(grouped.main[1].end, grouped.orig[1].end);
 });
 
+test('mergeChunkResults rescues missed pre-cutoff overlap phrase and deduplicates timestamp-drifted seam copy', () => {
+  const merged = subtitles.mergeChunkResults([
+    {
+      index: 0,
+      pos: 0,
+      cutoff: 0,
+      nextCutoff: 28,
+      segments: [
+        // Chunk 0 missed 25.8..27.2, but heard 27.3..28.0
+        { start: 27.3, end: 28.0, text: 'Alright go into the city' }
+      ],
+      words: []
+    },
+    {
+      index: 1,
+      pos: 26,
+      cutoff: 28,
+      nextCutoff: 54,
+      segments: [
+        // Chunk 1 heard the missed phrase at 26.1..27.1 (before cutoff 28!)
+        { start: 0.1, end: 1.1, text: 'Watch out for the cops' },
+        // And also heard the same phrase shifted past cutoff 28 (28.1..29.0)
+        { start: 2.1, end: 3.0, text: 'Alright go into the city' },
+        { start: 3.5, end: 5.0, text: 'Next sentence after seam' }
+      ],
+      words: []
+    }
+  ]);
+
+  const texts = merged.allSegments.map((s) => s.text);
+  assert.ok(texts.includes('Watch out for the cops'), 'expected missed pre-cutoff overlap phrase to be rescued');
+  assert.equal(
+    texts.filter((t) => t === 'Alright go into the city').length,
+    1,
+    'expected timestamp-drifted duplicate across seam to be deduplicated'
+  );
+  assert.ok(texts.includes('Next sentence after seam'));
+});
+
+
 
 
 

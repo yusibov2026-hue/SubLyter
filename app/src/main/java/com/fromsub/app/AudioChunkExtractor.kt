@@ -135,9 +135,10 @@ class AudioChunkExtractor(
         chunkPermits = Semaphore(if (batchMode) 10 else 14)
         extractionRunning = true
 
-        // Механизм 1.0.24 ("All at once"): 12 кГц моно, нарезка по 5 минут (300 с) с перекрытием 6 с
+        // Режим Progressive: 16 кГц моно, нарезка по 30 с (родное окно Whisper) с перекрытием 4 с.
+        // Режим All at once: 12 кГц моно, нарезка по 5 минут (300 с) с перекрытием 6 с.
         val targetSampleRate = if (batchMode) 12000 else 16000
-        val streamChunkDurationSec = if (batchMode) 300 else 60
+        val streamChunkDurationSec = if (batchMode) 300 else 30
         val streamOverlapSec = if (batchMode) 6 else 4
 
         if (targetUri.scheme == "http" || targetUri.scheme == "https") {
@@ -154,24 +155,16 @@ class AudioChunkExtractor(
         Thread({
             try {
                 if (!isSessionActive(sessionId)) return@Thread
-                if (linearOnly) {
-                    extractFixedWavChunksAsync(
-                        sessionId = sessionId,
-                        uri = targetUri,
-                        startSec = startSec,
-                        targetSampleRate = targetSampleRate,
-                        chunkDurationSec = streamChunkDurationSec,
-                        overlapSec = streamOverlapSec
-                    )
-                } else {
-                    extractParallelOrSequentialWavChunksAsync(
-                        sessionId = sessionId,
-                        uri = targetUri,
-                        startSec = startSec,
-                        targetSampleRate = targetSampleRate,
-                        batchMode = batchMode
-                    )
-                }
+                // Всегда используем однопроходный линейный декод без параллельных seekTo,
+                // чтобы стыки чанков и PTS-таймкоды были точны до миллисекунды.
+                extractFixedWavChunksAsync(
+                    sessionId = sessionId,
+                    uri = targetUri,
+                    startSec = startSec,
+                    targetSampleRate = targetSampleRate,
+                    chunkDurationSec = streamChunkDurationSec,
+                    overlapSec = streamOverlapSec
+                )
             } catch (e: Exception) {
                 if (isSessionActive(sessionId)) {
                     val errorMsg = JSONObject.quote(e.message ?: "Audio extraction error")
@@ -1085,6 +1078,8 @@ class AudioChunkExtractor(
             return peak
         }
 
+        var prevNextCutoffSec = baseStartSec
+
         fun finalizeChunk(isLast: Boolean) {
             flushIoBuf()
             currentOut.flush()
@@ -1100,8 +1095,9 @@ class AudioChunkExtractor(
                 }
                 val durationSec = (currentChunkPcmBytes / 2).toDouble() / targetSampleRate.toDouble()
                 val endSec = startSec + durationSec
-                val cutoffSec = if (chunkIndex == 0) baseStartSec else (startSec + overlapSec / 2.0)
+                val cutoffSec = if (chunkIndex == 0) baseStartSec else prevNextCutoffSec
                 val nextCutoffSec = if (isLast) (endSec + 100.0) else (endSec - overlapSec / 2.0)
+                prevNextCutoffSec = nextCutoffSec
 
                 val chunkObj = JSONObject().apply {
                     put("index", chunkIndex)

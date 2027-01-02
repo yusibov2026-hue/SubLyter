@@ -682,7 +682,7 @@
           if (isBatchMode) {
             estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 294));
           } else {
-            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 60));
+            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 26));
           }
         }
       } catch (e) {
@@ -1315,7 +1315,7 @@
                 const sampleRate = audioBuffer.sampleRate;
                 const totalDuration = channelData.length / sampleRate;
                 const effectiveStart = (startFromSec > 0 && startFromSec < totalDuration - 1) ? startFromSec : 0;
-                const chunkDuration = isBatchMode ? 300 : 60;
+                const chunkDuration = isBatchMode ? 300 : 30;
                 const overlap = isBatchMode ? 6 : 4;
                 const advance = chunkDuration - overlap;
 
