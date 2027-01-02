@@ -491,72 +491,30 @@ test('translateCuesDirect switches LLM models immediately on 429 without freezin
   }
 });
 
-test('sendToGroq auto-rescues >=9s speech gap in PCM16 WAV using temperature=0.2', async () => {
+test('sendToGroq performs a single transcription request without extra hidden gap-rescue calls', async () => {
   const originalFetch = globalThis.fetch;
-  const sampleRate = 8000;
-  const totalSec = 26;
-  const totalSamples = sampleRate * totalSec;
-  const buf = new ArrayBuffer(44 + totalSamples * 2);
-  const dv = new DataView(buf);
-  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
-  writeStr(0, 'RIFF');
-  dv.setUint32(4, 36 + totalSamples * 2, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  dv.setUint32(16, 16, true);
-  dv.setUint16(20, 1, true);
-  dv.setUint16(22, 1, true);
-  dv.setUint32(24, sampleRate, true);
-  dv.setUint32(28, sampleRate * 2, true);
-  dv.setUint16(32, 2, true);
-  dv.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  dv.setUint32(40, totalSamples * 2, true);
-  // Fill 10s..18s with audible sine wave (speech energy)
-  for (let i = sampleRate * 10; i < sampleRate * 18; i++) {
-    dv.setInt16(44 + i * 2, Math.round(Math.sin(i * 0.2) * 8000), true);
-  }
-  const wavBlob = new Blob([buf], { type: 'audio/wav' });
-
+  const wavBlob = makePcmWavBlob(5000, 16000, 16000);
   let callNum = 0;
-  const seenTemps = [];
-  globalThis.fetch = async (_url, opts) => {
+  globalThis.fetch = async () => {
     callNum++;
-    seenTemps.push(opts.body.get('temperature'));
-    if (callNum === 1) {
-      return new Response(JSON.stringify({
-        language: 'english',
-        segments: [
-          { start: 0.5, end: 4.0, text: 'First part' },
-          { start: 21.0, end: 25.0, text: 'Last part' }
-        ],
-        words: []
-      }), { status: 200 });
-    }
     return new Response(JSON.stringify({
       language: 'english',
       segments: [
-        { start: 2.0, end: 5.5, text: 'Rescued miracle line' }
+        { start: 0.5, end: 4.0, text: 'First part' },
+        { start: 21.0, end: 25.0, text: 'Last part' }
       ],
-      words: [
-        { word: 'Rescued', start: 2.0, end: 3.0 },
-        { word: 'miracle', start: 3.1, end: 4.2 },
-        { word: 'line', start: 4.3, end: 5.5 }
-      ]
+      words: []
     }), { status: 200 });
   };
 
   try {
     const pool = new KeyPool(() => ['gsk_test_key']);
-    const res = await sendToGroq(wavBlob, 'chunk_0.wav', 'whisper-large-v3-turbo', '', null, {
+    const res = await sendToGroq(wavBlob, 'chunk_0.m4a', 'whisper-large-v3-turbo', '', null, {
       keyPool: pool,
       skipNormalize: true
     });
-    assert.equal(callNum, 2, 'expected 1 gap rescue call');
-    assert.deepEqual(seenTemps, ['0', '0.2']);
-    assert.ok(res.segments.some((s) => s.text === 'Rescued miracle line'), 'expected rescued segment');
-    const rescued = res.segments.find((s) => s.text === 'Rescued miracle line');
-    assert.ok(rescued.start >= 5.0 && rescued.start <= 7.0, `expected shifted start ~5.6s, got ${rescued.start}`);
+    assert.equal(callNum, 1, 'expected exactly 1 Whisper call');
+    assert.equal(res.segments.length, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }

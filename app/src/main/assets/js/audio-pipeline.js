@@ -289,7 +289,7 @@
     const liveKeyCount = (groqCtx && groqCtx.keyPool && typeof groqCtx.keyPool.getKeys === 'function')
       ? Math.max(1, groqCtx.keyPool.getKeys().length)
       : 1;
-    const maxStreamTranslateConcurrent = Math.min(3, Math.max(1, liveKeyCount));
+    const maxStreamTranslateConcurrent = Math.min(10, Math.max(3, liveKeyCount * 3));
     let activeStreamTranslations = 0;
     const streamTranslateQueue = [];
 
@@ -507,14 +507,14 @@
     const getBatchConcurrency = () => {
       const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
-      return Math.min(6, Math.max(2, keyCount * 2));
+      return Math.min(10, Math.max(BATCH_1024_CONCURRENCY, keyCount * 3));
     };
     const getProgressiveConcurrency = () => {
       const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
-      return Math.min(4, Math.max(2, keyCount * 2));
+      return Math.min(8, Math.max(3, keyCount * 3));
     };
-    const getTranslateConcurrency = () => Math.min(4, Math.max(2, Math.max(1, getApiKeys().length) * 2));
+    const getTranslateConcurrency = () => Math.min(10, Math.max(3, Math.max(1, getApiKeys().length) * 3));
 
     let streamTranslatedChunks = 0;
     let updateStreamProgress = () => {};
@@ -990,7 +990,19 @@
               : {};
             const completedChunksObj = {};
             const isExtOrStream = Boolean(file.isExternalMedia) || Boolean(file.isStream);
-            const shouldCompress = isLocalModel
+            const hasNativeCompressed = Boolean(
+              bridge &&
+              typeof bridge.startNativeAudioExtractionCompressed === 'function' &&
+              (typeof bridge.readChunkBase64 === 'function' || typeof fetch === 'function') &&
+              bridge.hasNativeVideo()
+            );
+            const useNativeAacForGroq = Boolean(
+              !isLocalModel &&
+              !isDeepgramModel &&
+              !file.isStream &&
+              hasNativeCompressed
+            );
+            const shouldCompress = (isLocalModel || useNativeAacForGroq)
               ? true
               : (isBatchMode
                 ? (isExtOrStream || file.size > 24 * 1024 * 1024 || (fastAudioCompressEl.checked && file.size > 14 * 1024 * 1024))
@@ -1002,9 +1014,7 @@
               (typeof bridge.readChunkBase64 === 'function' || typeof fetch === 'function') &&
               bridge.hasNativeVideo()
             );
-            // В точном режиме 1.0.24 (All at once) для локальных файлов используем WebAudio 12 кГц,
-            // а для потоков/ссылок и режима Progressive — нативный экстрактор WAV.
-            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode);
+            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode || useNativeAacForGroq);
             const dgCtx = {
               keyPool: dgKeyPool,
               apiKey: deepgramKey,
@@ -1013,8 +1023,8 @@
               skipNormalize: isBatchMode
             };
 
-            const streamingTranslate = !isBatchMode && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
-            const liveSecondDualLang = (!isBatchMode && activeSecondDualLang && !(cachedWhisper.translations && cachedWhisper.translations[activeSecondDualLang]))
+            const streamingTranslate = !isBatchMode && !useNativeAacForGroq && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
+            const liveSecondDualLang = (!isBatchMode && !useNativeAacForGroq && activeSecondDualLang && !(cachedWhisper.translations && cachedWhisper.translations[activeSecondDualLang]))
               ? activeSecondDualLang
               : '';
             const livePipeline = createLivePipeline({
@@ -1048,6 +1058,12 @@
             const runNativeExtractorFlow = async () => {
               if (isLocalModel) {
                 setStatus(t('status.offlineExtracting', { model }));
+              } else if (useNativeAacForGroq) {
+                setStatus(
+                  startFromSec > 0
+                    ? t('status.preparingAudioFrom', { from: formatTime(startFromSec) })
+                    : t('status.preparingAudio')
+                );
               } else if (isBatchMode) {
                 setStatus(
                   startFromSec > 0
@@ -1095,6 +1111,26 @@
                 }
               };
 
+              window.__onNativeExtractProgress = (pct, curSec, totalSec, phase) => {
+                if (signal.aborted) return;
+                const clampedPct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                const barPct = 5 + Math.round((clampedPct / 100) * 37);
+                if (phase === 'remux') {
+                  setStatus(t('status.remuxingAudioPct', { pct: clampedPct }), barPct);
+                } else if (Number(totalSec) > 0) {
+                  setStatus(
+                    t('status.compressingAudioTimePct', {
+                      pct: clampedPct,
+                      cur: formatTime(Number(curSec) || 0),
+                      total: formatTime(Number(totalSec))
+                    }),
+                    barPct
+                  );
+                } else {
+                  setStatus(t('status.compressingAudioPct', { pct: clampedPct }), barPct);
+                }
+              };
+
               window.__onNativeChunkReady = (chunkObj, isLast) => {
                 incomingQueue.push({ chunkObj, isLast });
                 if (incomingQueue.length > 1) {
@@ -1136,13 +1172,15 @@
               const nativeBatchFlag = !isLocalModel && isBatchMode;
               const startedOk = (isLocalModel && typeof bridge.startNativeAudioExtractionLinear === 'function')
                 ? bridge.startNativeAudioExtractionLinear(startFromSec)
-                : ((typeof bridge.startNativeAudioExtractionTimed === 'function')
-                  ? bridge.startNativeAudioExtractionTimed(startFromSec, nativeBatchFlag, progressiveChunkSec)
-                  : ((typeof bridge.startNativeAudioExtractionMode === 'function')
-                    ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
-                    : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
-                      ? bridge.startNativeAudioExtractionFrom(startFromSec)
-                      : bridge.startNativeAudioExtraction())));
+                : ((useNativeAacForGroq && typeof bridge.startNativeAudioExtractionCompressed === 'function')
+                  ? bridge.startNativeAudioExtractionCompressed(startFromSec, nativeBatchFlag, true)
+                  : ((typeof bridge.startNativeAudioExtractionTimed === 'function')
+                    ? bridge.startNativeAudioExtractionTimed(startFromSec, nativeBatchFlag, progressiveChunkSec)
+                    : ((typeof bridge.startNativeAudioExtractionMode === 'function')
+                      ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
+                      : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
+                        ? bridge.startNativeAudioExtractionFrom(startFromSec)
+                        : bridge.startNativeAudioExtraction()))));
               if (!startedOk) {
                 throw new Error('Failed to start native audio extractor');
               }
@@ -1175,10 +1213,17 @@
                       session: tinyasrSession
                     });
                   } else {
+                    const isM4aChunk = Boolean(
+                      chunkObj && (
+                        chunkObj.mime === 'audio/mp4' ||
+                        /\.m4a$/i.test(String(chunkObj.fileName || chunkObj.path || ''))
+                      )
+                    );
                     const canNativeTinySync = Boolean(
                       useTinyAsrWordSync &&
                       !isLocalModel &&
                       !isDeepgramModel &&
+                      !isM4aChunk &&
                       chunkObj &&
                       chunkObj.path &&
                       typeof lwMod.canTranscribeNativeChunk === 'function' &&
@@ -1208,15 +1253,26 @@
                       );
                     } else {
                       const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
+                      const groqFileName = chunkObj.fileName || `chunk_${chunkObj.index}.${isM4aChunk ? 'm4a' : 'wav'}`;
+                      if (isM4aChunk) {
+                        const sizeMb = (wavBlob.size / (1024 * 1024)).toFixed(1);
+                        setStatus(t('status.uploadingAudioSize', { mb: sizeMb }), 46);
+                      }
+                      const reqGroqCtx = Object.assign(
+                        {},
+                        groqCtx,
+                        chunkPeak !== undefined ? { chunkPeak } : {},
+                        isM4aChunk ? { skipNormalize: true, timeoutMs: 180000 } : {}
+                      );
                       const groqPromise = groqMod.sendToGroq(
                         wavBlob,
-                        chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
+                        groqFileName,
                         model,
                         customPrompt,
                         signal,
-                        chunkPeak !== undefined ? Object.assign({}, groqCtx, { chunkPeak }) : groqCtx
+                        reqGroqCtx
                       );
-                      if (useTinyAsrWordSync) {
+                      if (useTinyAsrWordSync && !isM4aChunk) {
                         const syncGlossary = buildTinyAsrGlossary();
                         let skippedByTimeout = false;
                         const tinyPromise = enqueueTinyAsrSync(async () => {
@@ -1284,12 +1340,16 @@
                 const cutoffSec = chunkObj.cutoff !== undefined ? chunkObj.cutoff : chunkObj.cutoffSec;
                 const nextCutoffSec = chunkObj.nextCutoff !== undefined ? chunkObj.nextCutoff : chunkObj.nextCutoffSec;
 
-                setStatus(
-                  isLocalModel
-                    ? t('status.offlineProgress', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
-                    : t('status.transcribedChunks', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
-                );
-                updateNativeProgress(completedChunks);
+                if (useNativeAacForGroq && completedChunks === 1 && nativeExtractionFinished) {
+                  setStatus(t('status.transcribedSingle'), targetLang ? 54 : 90);
+                } else {
+                  setStatus(
+                    isLocalModel
+                      ? t('status.offlineProgress', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
+                      : t('status.transcribedChunks', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
+                  );
+                  updateNativeProgress(completedChunks);
+                }
 
                 const resItem = {
                   index: chunkObj.index,
@@ -1338,6 +1398,7 @@
                 allWords = merged.allWords;
                 nativeOrderedResults.length = 0;
               } finally {
+                window.__onNativeExtractProgress = null;
                 window.__onNativeChunkReady = null;
                 window.__onNativeChunkDone = null;
                 window.__onNativeChunkError = null;

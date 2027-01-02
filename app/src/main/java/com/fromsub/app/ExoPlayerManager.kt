@@ -1085,6 +1085,8 @@ class ExoPlayerManager(
     fun buildChunkStreamResponse(url: String): WebResourceResponse? = audioChunkExtractor.buildChunkStreamResponse(url)
     fun startNativeAudioExtractionMode(startSec: Double, batchMode: Boolean): Boolean =
         audioChunkExtractor.startExtraction("", startSec, batchMode)
+    fun startNativeAudioExtractionCompressed(startSec: Double, batchMode: Boolean, compressAac: Boolean): Boolean =
+        audioChunkExtractor.startExtraction("", startSec, batchMode, compressAac = compressAac)
     fun startNativeAudioExtractionTimed(startSec: Double, batchMode: Boolean, chunkDurationSec: Int): Boolean =
         audioChunkExtractor.startExtraction("", startSec, batchMode, linearOnly = true, chunkDurationSecOverride = chunkDurationSec)
     fun startNativeAudioExtractionLinear(startSec: Double): Boolean =

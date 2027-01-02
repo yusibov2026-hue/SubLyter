@@ -1380,7 +1380,7 @@
     if (statusElRef) statusElRef.textContent = t('subMenu.translating');
     try {
       const cloned = subtitlesMod.cloneCues(sourceCues);
-      const dualConcurrency = getApiKeys().length ? Math.min(4, Math.max(2, getApiKeys().length * 2)) : 2;
+      const dualConcurrency = getApiKeys().length ? Math.min(10, Math.max(3, getApiKeys().length * 3)) : 2;
       const failed = await groqMod.translateSegments(
         cloned,
         dualLang,
