@@ -207,7 +207,7 @@ test('sendToGroq skips normalizeWavBlob when chunkPeak >= 3500', async () => {
   }
 });
 
-test('translateCuesDirect splits oversized batches (> 60 cues) into 50-line sub-batches', async () => {
+test('translateCuesDirect splits oversized batches (> 18 cues) into 18-line sub-batches', async () => {
   const originalFetch = globalThis.fetch;
   const requestSizes = [];
   globalThis.fetch = async (_url, opts) => {
@@ -236,7 +236,7 @@ test('translateCuesDirect splits oversized batches (> 60 cues) into 50-line sub-
     }));
     const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
     assert.equal(failed, 0);
-    assert.deepEqual(requestSizes, [50, 25]);
+    assert.deepEqual(requestSizes, [18, 18, 18, 18, 3]);
     assert.equal(cues[0].text, 'TR_Line 0');
     assert.equal(cues[74].text, 'TR_Line 74');
   } finally {
@@ -439,10 +439,10 @@ test('translateSegments invokes onBatchTranslated callback for every batch', asy
       }
     });
     assert.equal(failed, 0);
-    assert.equal(calls.length, 3);
-    assert.deepEqual(calls.map((c) => c.batchIndex).sort((a, b) => a - b), [0, 1, 2]);
-    assert.deepEqual(calls.map((c) => c.completed), [1, 2, 3]);
-    assert.ok(calls.every((c) => c.total === 3));
+    assert.equal(calls.length, 7);
+    assert.deepEqual(calls.map((c) => c.batchIndex).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(calls.map((c) => c.completed), [1, 2, 3, 4, 5, 6, 7]);
+    assert.ok(calls.every((c) => c.total === 7));
   } finally {
     globalThis.fetch = originalFetch;
   }

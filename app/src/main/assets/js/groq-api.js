@@ -507,7 +507,7 @@
           messages: [
             {
               role: 'system',
-              content: `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Keep the exact same "id" numbers, preserve natural flow and gender agreement using context, and return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]}. Do not merge, skip, or split items.${contextHint}`
+              content: `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Input has exactly ${payload.length} items (id 0 to ${payload.length - 1}). Return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]} with EXACTLY ${payload.length} items in strict 1-to-1 correspondence. Keep natural flow and gender agreement using context, and NEVER merge, split, skip, reorder, or shift any id.${contextHint}`
             },
             { role: 'user', content: JSON.stringify({ items: payload }) }
           ]
@@ -525,7 +525,7 @@
       : '';
     const model = ctx.geminiModel || 'gemini-2.5-flash';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const systemPrompt = `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Keep the exact same "id" numbers, preserve natural flow and gender agreement using context, and return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]}. Do not merge, skip, or split items.${contextHint}`;
+    const systemPrompt = `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Input has exactly ${payload.length} items (id 0 to ${payload.length - 1}). Return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]} with EXACTLY ${payload.length} items in strict 1-to-1 correspondence. Keep natural flow and gender agreement using context, and NEVER merge, split, skip, reorder, or shift any id.${contextHint}`;
     const genCfg = { responseMimeType: 'application/json', temperature: 0.1 };
     if (String(model).startsWith('gemini-4')) {
       genCfg.thinkingConfig = { thinkingLevel: 'LOW', includeThoughts: false };
@@ -647,14 +647,16 @@
     return failed;
   }
 
+  const TRANSLATE_BATCH_SIZE = 18;
+
   async function translateCuesDirect(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
-    if (batch.length <= 60) {
+    if (batch.length <= TRANSLATE_BATCH_SIZE) {
       return translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx);
     }
     const subBatches = [];
-    for (let i = 0; i < batch.length; i += 50) {
-      const slice = batch.slice(i, i + 50);
+    for (let i = 0; i < batch.length; i += TRANSLATE_BATCH_SIZE) {
+      const slice = batch.slice(i, i + TRANSLATE_BATCH_SIZE);
       const subPrev = i >= 2 ? batch.slice(i - 2, i).map((c) => c.text) : prevContext;
       subBatches.push({ slice, subPrev });
     }
@@ -666,7 +668,7 @@
   }
 
   async function translateSegments(cueArr, targetLang, statusElRef, signal, concurrency = 6, ctx = {}) {
-    const batchSize = 50;
+    const batchSize = TRANSLATE_BATCH_SIZE;
     let failedLines = 0;
 
     const batches = [];

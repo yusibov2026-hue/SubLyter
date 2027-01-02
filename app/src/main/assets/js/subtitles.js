@@ -771,7 +771,14 @@
     if (opts.noMerge) {
       return {
         main: basePairs.map((p) => p.main),
-        orig: basePairs.map((p) => p.orig)
+        orig: basePairs.map((p) => {
+          if (!p.orig || !p.main) return p.orig;
+          const locked = Object.assign({}, p.orig, {
+            start: p.main.start,
+            end: p.main.end
+          });
+          return locked;
+        })
       };
     }
 

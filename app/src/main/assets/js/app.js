@@ -924,6 +924,7 @@
   let playerCtrl = null;
   let studioCtrl = null;
   let liveOriginalCues = [];
+  let liveDualCues = [];
   let origCuesCache = { ref: null, len: -1, smart: null, list: [] };
   function getOriginalCues() {
     const raw = cachedWhisper.rawSegments || [];
@@ -1278,7 +1279,7 @@
       if (mainLang && dualLang === mainLang) {
         return getOriginalCues();
       }
-      return (cachedWhisper.translations && cachedWhisper.translations[dualLang]) || [];
+      return (cachedWhisper.translations && cachedWhisper.translations[dualLang]) || (liveDualCues.length ? liveDualCues : []);
     },
     getDualSubEnabled: () => (studioCtrl ? studioCtrl.isDualSubEnabled() : false),
     getSpeakerSepEnabled: () => styleSpeakerSep,
@@ -2229,6 +2230,9 @@
     getCues: () => cues,
     setCues: (v) => { cues = v; },
     setLiveOriginalCues: (v) => { liveOriginalCues = Array.isArray(v) ? v : []; },
+    setLiveDualCues: (v) => { liveDualCues = Array.isArray(v) ? v : []; },
+    getDualSubEnabled: () => (studioCtrl ? studioCtrl.isDualSubEnabled() : false),
+    getDualSubLang: () => (studioCtrl && typeof studioCtrl.getDualSubLang === 'function' ? studioCtrl.getDualSubLang() : 'original'),
     setCurrentFileName: (v) => { currentFileName = v; },
     refreshAllExports,
     setupPlayer: playerCtrl.setupPlayer,
@@ -2264,6 +2268,7 @@
     }
     cues = [];
     liveOriginalCues = [];
+    liveDualCues = [];
     playerCtrl.resetOverlayState();
     geminiCtrl.cancelActiveRequest();
     exportData = { vtt: null, srt: null, ass: null, txt: null };
