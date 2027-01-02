@@ -507,12 +507,12 @@
     const getBatchConcurrency = () => {
       const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
-      return Math.min(10, Math.max(BATCH_1024_CONCURRENCY, keyCount * 3));
+      return Math.min(6, Math.max(2, keyCount * 2));
     };
     const getProgressiveConcurrency = () => {
       const dgLen = typeof getDeepgramApiKeys === 'function' ? getDeepgramApiKeys().length : 0;
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
-      return Math.min(8, Math.max(3, keyCount * 3));
+      return Math.min(4, Math.max(2, keyCount * 2));
     };
     const getTranslateConcurrency = () => Math.min(4, Math.max(2, Math.max(1, getApiKeys().length) * 2));
 
@@ -763,7 +763,7 @@
 
       setCurrentFileName(file.name.replace(/\.[^/.]+$/, '') + (langCode ? `_${langCode}` : ''));
       const isBatchMode = Boolean(genModeEl && genModeEl.value === 'all');
-      const progressiveChunkSec = (!isLocalModel && !isDeepgramModel && keys.length >= 2) ? 30 : 60;
+      const progressiveChunkSec = (!isLocalModel && !isDeepgramModel) ? 90 : 60;
       const startFromSec = (Number(videoEl.currentTime) || 0) >= 30 ? Number(videoEl.currentTime) : 0;
       let generationDoneForHistory = false;
 
@@ -1695,7 +1695,7 @@
           let curGrp = [];
           for (let k = 0; k < missingIdxs.length; k++) {
             const idx = missingIdxs[k];
-            if (curGrp.length >= 35 || (curGrp.length > 0 && idx - curGrp[curGrp.length - 1] > 3)) {
+            if (curGrp.length >= 60 || (curGrp.length > 0 && idx - curGrp[curGrp.length - 1] > 3)) {
               groups.push(curGrp);
               curGrp = [];
             }
@@ -1736,7 +1736,7 @@
             if (typeof setLiveOriginalCues === 'function') {
               setLiveOriginalCues(subtitlesMod.cloneCues(freshCues));
             }
-            const BATCH_SIZE = 35;
+            const BATCH_SIZE = 60;
             const doneBatchSet = new Set();
             let contiguousBatches = 0;
             let livePublishedOnce = false;

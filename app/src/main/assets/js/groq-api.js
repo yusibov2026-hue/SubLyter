@@ -590,7 +590,8 @@
             gaps.push({ start: cursor, end: wavInfo.durationSec });
           }
           let rescuedCount = 0;
-          for (let gi = 0; gi < gaps.length && rescuedCount < 2; gi++) {
+          const poolIsLimited = Boolean(ctx.keyPool && typeof ctx.keyPool.pickKey === 'function' && ctx.keyPool.pickKey().allLimited);
+          for (let gi = 0; gi < gaps.length && rescuedCount < 2 && !poolIsLimited; gi++) {
             if (signal && signal.aborted) break;
             const g = gaps[gi];
             const rms = measureWavSegmentRms(wavBuf, wavInfo, g.start + 0.5, g.end - 0.5);
@@ -939,6 +940,19 @@ Rules:
     return null;
   }
 
+  const isolatedLlmKeyPools = new WeakMap();
+
+  function getIsolatedLlmKeyPool(ctx) {
+    const srcPool = ctx && ctx.keyPool;
+    if (!srcPool || typeof srcPool.getKeys !== 'function') return srcPool;
+    let isolated = isolatedLlmKeyPools.get(srcPool);
+    if (!isolated) {
+      isolated = new KeyPool(() => srcPool.getKeys());
+      isolatedLlmKeyPools.set(srcPool, isolated);
+    }
+    return isolated;
+  }
+
   async function requestTranslationParsedWithFallback(payload, prevContext, targetLang, primaryModel, signal, ctx = {}) {
     const hasGroqKeys = Boolean(ctx.keyPool && typeof ctx.keyPool.getKeys === 'function' && ctx.keyPool.getKeys().length) ||
       Boolean(typeof ctx.getKeys === 'function' && (ctx.getKeys() || []).length);
@@ -947,12 +961,13 @@ Rules:
       return requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
     }
 
+    const llmCtx = ctx.keyPool ? Object.assign({}, ctx, { keyPool: getIsolatedLlmKeyPool(ctx) }) : ctx;
     const chain = buildTranslationModelChain(primaryModel);
     for (let idx = 0; idx < chain.length; idx++) {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       const modelName = chain[idx];
       const hasNext = idx < chain.length - 1 || Boolean(ctx.geminiKey);
-      const reqCtx = hasNext ? Object.assign({}, ctx, { fastFailOn429: true }) : ctx;
+      const reqCtx = hasNext ? Object.assign({}, llmCtx, { fastFailOn429: true }) : llmCtx;
       try {
         const res = await requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, reqCtx);
         if (res && res.ok) {
@@ -1240,7 +1255,7 @@ Rules:
     return failed;
   }
 
-  const TRANSLATE_BATCH_SIZE = 35;
+  const TRANSLATE_BATCH_SIZE = 60;
 
   async function translateCuesDirect(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
