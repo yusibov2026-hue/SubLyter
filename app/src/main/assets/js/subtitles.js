@@ -306,10 +306,35 @@
 
     if (!segs.length) return [];
 
-    const words = (rawWords || [])
-      .map(normalizeWordEntry)
-      .filter(Boolean)
-      .sort((a, b) => a.start - b.start);
+    const preserveSpokenWordOrder = (wordList) => {
+      if (!wordList || wordList.length < 2) return wordList || [];
+      // Only split into separate sortable runs on true chronological jumps (> 1.5s backwards),
+      // never reorder adjacent words whose Whisper DTW timestamps merely jitter slightly.
+      const runs = [];
+      let cur = [wordList[0]];
+      for (let i = 1; i < wordList.length; i++) {
+        const prev = cur[cur.length - 1];
+        const w = wordList[i];
+        if (w.start < prev.start - 1.5) {
+          runs.push(cur);
+          cur = [w];
+        } else {
+          cur.push(w);
+        }
+      }
+      runs.push(cur);
+      if (runs.length === 1) return runs[0];
+      runs.sort((a, b) => a[0].start - b[0].start);
+      const flat = [];
+      for (let r = 0; r < runs.length; r++) flat.push(...runs[r]);
+      return flat;
+    };
+
+    const words = preserveSpokenWordOrder(
+      (rawWords || [])
+        .map(normalizeWordEntry)
+        .filter(Boolean)
+    );
 
     const flatSegs = segs.filter((s) => !s.hasInlineWords);
     if (words.length && flatSegs.length) {
@@ -338,7 +363,7 @@
 
     let result = segs.map((c) => {
       if (c.words.length) {
-        c.words.sort((a, b) => a.start - b.start);
+        c.words = preserveSpokenWordOrder(c.words);
         for (let wi = 1; wi < c.words.length; wi++) {
           if (c.words[wi].start < c.words[wi - 1].start) {
             c.words[wi].start = c.words[wi - 1].start;
@@ -384,6 +409,33 @@
     });
 
     result = smartSplitLongCues(result, 14, smartSplitEnabled);
+    // Merge ultra-short flashing micro-cues (<0.22s, <=12 chars) into adjacent cue to prevent unreadable flashes
+    if (result.length > 1) {
+      const mergedMicro = [];
+      for (let i = 0; i < result.length; i++) {
+        const cur = result[i];
+        const dur = (cur.end || 0) - (cur.start || 0);
+        const txt = String(cur.text || '').trim();
+        const prev = mergedMicro.length ? mergedMicro[mergedMicro.length - 1] : null;
+        if (
+          prev &&
+          dur < 0.22 &&
+          txt.length <= 12 &&
+          (cur.start - prev.end) <= 0.35 &&
+          (prev.speaker === cur.speaker) &&
+          (String(prev.text || '').length + txt.length + 1) <= 95
+        ) {
+          prev.text = (String(prev.text || '').trim() + ' ' + txt).trim();
+          prev.end = Math.max(prev.end, cur.end);
+          if (Array.isArray(prev.words) && Array.isArray(cur.words)) {
+            prev.words = prev.words.concat(cur.words);
+          }
+          continue;
+        }
+        mergedMicro.push(cur);
+      }
+      result = mergedMicro;
+    }
     return normalizeCueSequence(result);
   }
 

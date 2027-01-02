@@ -436,12 +436,12 @@
       blob = await normalizeWavBlob(blob);
     }
     const reqTemp = ctx.temperature !== undefined ? String(ctx.temperature) : '0';
-    const res = await fetchGroqWithRotation(
+    const invokeWhisper = (whisperModel, callCtx, retries = 5) => fetchGroqWithRotation(
       'https://api.groq.com/openai/v1/audio/transcriptions',
       (key) => {
         const fd = new FormData();
         fd.append('file', blob, filename);
-        fd.append('model', model);
+        fd.append('model', whisperModel);
         fd.append('temperature', reqTemp);
         fd.append('response_format', 'verbose_json');
         fd.append('timestamp_granularities[]', 'word');
@@ -454,9 +454,36 @@
         };
       },
       signal,
-      5,
-      Object.assign({ timeoutMs: 90000 }, ctx)
+      retries,
+      Object.assign({ timeoutMs: 90000 }, callCtx)
     );
+
+    const canFallbackWhisper = model === 'whisper-large-v3-turbo' && !ctx.disableWhisperFallback;
+    let res = null;
+    let primaryErr = null;
+    try {
+      res = await invokeWhisper(
+        model,
+        canFallbackWhisper ? Object.assign({}, ctx, { maxWaitSec: 12 }) : ctx,
+        canFallbackWhisper ? 2 : 5
+      );
+    } catch (err) {
+      if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw err;
+      primaryErr = err;
+    }
+
+    if (canFallbackWhisper && ((res && res.status === 429) || (primaryErr && primaryErr.fatalRateLimit))) {
+      diag.logWarn('groq.whisperFallback', 'whisper-large-v3-turbo rate-limited, switching to whisper-large-v3');
+      if (typeof ctx.onStatus === 'function') {
+        ctx.onStatus('🔄 Switching to Whisper v3...');
+      }
+      const v3Pool = ctx.keyPool ? getIsolatedLlmKeyPool(ctx, 'whisper-large-v3') : null;
+      const v3Ctx = v3Pool ? Object.assign({}, ctx, { keyPool: v3Pool }) : ctx;
+      res = await invokeWhisper('whisper-large-v3', v3Ctx, 3);
+      primaryErr = null;
+    }
+
+    if (primaryErr) throw primaryErr;
 
     if (!res.ok) {
       if (res.status === 401) throw new Error('Invalid Groq API key.');
@@ -799,8 +826,11 @@ Rules:
   const deadLlmModels = new Set();
 
   function buildTranslationModelChain(primaryModel) {
+    const groqPrimary = (primaryModel && !String(primaryModel).startsWith('gemini:') && primaryModel !== 'local-mlkit')
+      ? primaryModel
+      : 'qwen/qwen3.8-27b';
     const base = Array.from(new Set([
-      primaryModel || 'qwen/qwen3.8-27b',
+      groqPrimary,
       'qwen/qwen3.8-27b',
       'openai/gpt-oss-120b',
       'openai/gpt-oss-20b',
@@ -825,8 +855,11 @@ Rules:
   async function requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx = {}) {
     if (!ctx.geminiKey) return null;
     const geminiModels = Array.from(new Set([
-      ctx.geminiModel || 'gemini-2.5-flash',
-      'gemini-2.5-flash'
+      ctx.geminiModel || 'gemini-helium',
+      'gemini-helium',
+      'gemini-2.5-flash',
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen'
     ].filter(Boolean)));
     for (let mi = 0; mi < geminiModels.length; mi++) {
       const gModel = geminiModels[mi];
@@ -884,6 +917,21 @@ Rules:
   async function requestTranslationParsedWithFallback(payload, prevContext, targetLang, primaryModel, signal, ctx = {}) {
     const hasGroqKeys = Boolean(ctx.keyPool && typeof ctx.keyPool.getKeys === 'function' && ctx.keyPool.getKeys().length) ||
       Boolean(typeof ctx.getKeys === 'function' && (ctx.getKeys() || []).length);
+    const isGeminiPrimary = String(primaryModel || '').startsWith('gemini:');
+
+    if (isGeminiPrimary && ctx.geminiKey) {
+      const requestedGemini = String(primaryModel).slice('gemini:'.length) || ctx.geminiModel || 'gemini-helium';
+      const gemParsed = await requestGeminiTranslationParsed(
+        payload,
+        prevContext,
+        targetLang,
+        signal,
+        Object.assign({}, ctx, { geminiModel: requestedGemini })
+      );
+      if (gemParsed) return gemParsed;
+      if (!hasGroqKeys) return null;
+      diag.logWarn('groq.geminiPrimaryFallback', `${requestedGemini} failed, falling back to Groq models`);
+    }
 
     if (!hasGroqKeys && ctx.geminiKey) {
       return requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);

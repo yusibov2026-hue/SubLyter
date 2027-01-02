@@ -777,7 +777,7 @@ test('translateSegments with primaryModel=local-mlkit translates all cues offlin
 
 test('translateSegments automatically rescues cloud-failed cues via local ML Kit safety net', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response('rate limit', { status: 429, headers: { 'retry-after': '12' } });
+  globalThis.fetch = async () => new Response('rate limit', { status: 429, headers: { 'retry-after': '120' } });
 
   try {
     const pool = new KeyPool(() => ['gsk_test_key']);
@@ -788,7 +788,7 @@ test('translateSegments automatically rescues cloud-failed cues via local ML Kit
     let rescuedCount = 0;
     const failed = await groqApi.translateSegments(cues, 'Russian', null, null, 2, {
       keyPool: pool,
-      primaryModel: 'llama-3.3-70b-versatile',
+      primaryModel: 'qwen/qwen3.8-27b',
       localTranslateFn: async (texts) => {
         rescuedCount = texts.length;
         return texts.map((t) => 'СПАСЕНО_' + t);
@@ -802,5 +802,58 @@ test('translateSegments automatically rescues cloud-failed cues via local ML Kit
     globalThis.fetch = originalFetch;
   }
 });
+
+test('translateCuesDirect routes gemini:gemini-helium directly to Gemini Helium endpoint before Groq', async () => {
+  const originalFetch = globalThis.fetch;
+  const seenUrls = [];
+  globalThis.fetch = async (url, opts) => {
+    seenUrls.push(String(url));
+    if (String(url).includes('gemini-helium:generateContent')) {
+      return new Response(JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [{ text: JSON.stringify({ items: [{ id: 0, text: 'Сдай чуть назад.' }] }) }]
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('unexpected', { status: 500 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_unused']);
+    const cues = [{ start: 0, end: 2, text: 'Back it up a little bit.' }];
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, {
+      keyPool: pool,
+      geminiKey: 'AIzaTestKey',
+      primaryModel: 'gemini:gemini-helium'
+    });
+    assert.equal(failed, 0);
+    assert.equal(cues[0].text, 'Сдай чуть назад.');
+    assert.equal(seenUrls.length, 1);
+    assert.ok(seenUrls[0].includes('gemini-helium:generateContent'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('buildCues preserves spoken word order even when Whisper DTW timestamps jitter backwards', async () => {
+  const subtitlesMod = (await import('../app/src/main/assets/js/subtitles.js')).default;
+  const rawSegs = [{ start: 39.2, end: 41.3, text: "Oh my God. I'm so sorry. You" }];
+  const rawWords = [
+    { word: 'Oh', start: 39.28, end: 39.40 },
+    { word: 'my', start: 39.40, end: 39.55 },
+    { word: 'God.', start: 39.55, end: 39.80 },
+    { word: "I'm", start: 40.10, end: 40.30 },
+    { word: 'so', start: 40.30, end: 40.60 },
+    { word: 'sorry.', start: 40.92, end: 41.20 },
+    { word: 'You', start: 40.85, end: 41.30 }
+  ];
+  const cues = subtitlesMod.buildCues(rawSegs, rawWords, false);
+  assert.equal(cues.length, 1);
+  assert.equal(cues[0].text, "Oh my God. I'm so sorry. You");
+  assert.equal(cues[0].words.map((w) => w.word).join(' '), "Oh my God. I'm so sorry. You");
+});
+
 
 
