@@ -647,13 +647,13 @@ Rules:
         })
       }),
       signal,
-      1,
-      Object.assign({ timeoutMs: 30000, maxWaitSec: 8 }, ctx)
+      0,
+      Object.assign({ timeoutMs: 18000, maxWaitSec: 3 }, ctx)
     );
   }
 
   async function requestGeminiTranslationBatch(payload, prevContext, targetLang, signal, ctx = {}) {
-    const model = ctx.geminiModelOverride || ctx.geminiModel || 'gemini-2.5-flash';
+    const model = ctx.geminiModelOverride || ctx.geminiModel || 'gemini-helium';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
     const genCfg = { responseMimeType: 'application/json', temperature: 0.2 };
@@ -673,7 +673,7 @@ Rules:
         contents: [{ role: 'user', parts: [{ text: JSON.stringify({ items: payload }) }] }],
         generationConfig: genCfg
       })
-    }, 60000, signal);
+    }, 20000, signal);
   }
 
   const NON_LATIN_TARGET_LANGS = new Set([
@@ -854,42 +854,49 @@ Rules:
 
   async function requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx = {}) {
     if (!ctx.geminiKey) return null;
-    const geminiModels = Array.from(new Set([
+    const now = Date.now();
+    const baseGemini = Array.from(new Set([
       ctx.geminiModel || 'gemini-helium',
       'gemini-helium',
-      'gemini-2.5-flash',
-      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
       'gemini-4-hydrogen'
-    ].filter(Boolean)));
-    for (let mi = 0; mi < geminiModels.length; mi++) {
-      const gModel = geminiModels[mi];
-      for (let attempt = 0; attempt < 2; attempt++) {
-        if (signal && signal.aborted) throw new Error('Cancelled by user.');
-        try {
-          const gRes = await requestGeminiTranslationBatch(
-            payload,
-            prevContext,
-            targetLang,
-            signal,
-            Object.assign({}, ctx, { geminiModelOverride: gModel })
-          );
-          if (gRes && gRes.ok) {
-            const gData = await gRes.json();
-            const rawTxt = String((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
-            const parsed = parseTranslationResponse(rawTxt, payload.length);
-            if (parsed && parsed.items && parsed.items.length) return parsed;
-            break;
-          }
-          if (gRes && (gRes.status === 429 || gRes.status === 500 || gRes.status === 502 || gRes.status === 503) && attempt === 0) {
-            await abortableDelay(600, signal);
-            continue;
-          }
-          break;
-        } catch (err) {
-          if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
-          diag.logWarn('gemini.translateRetry', err);
-          if (attempt === 0) await abortableDelay(500, signal);
+    ].filter((m) => Boolean(m) && !deadLlmModels.has(m))));
+    const geminiModels = baseGemini.filter((m) => (llmModelCooldowns.get(m) || 0) <= now);
+    const activeList = geminiModels.length ? geminiModels : baseGemini.slice(0, 2);
+    for (let mi = 0; mi < activeList.length; mi++) {
+      const gModel = activeList[mi];
+      if (signal && signal.aborted) throw new Error('Cancelled by user.');
+      try {
+        const gRes = await requestGeminiTranslationBatch(
+          payload,
+          prevContext,
+          targetLang,
+          signal,
+          Object.assign({}, ctx, { geminiModelOverride: gModel })
+        );
+        if (gRes && gRes.ok) {
+          const gData = await gRes.json();
+          const rawTxt = String((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
+          const parsed = parseTranslationResponse(rawTxt, payload.length);
+          if (parsed && parsed.items && parsed.items.length) return parsed;
+          continue;
         }
+        if (gRes && gRes.status === 429) {
+          llmModelCooldowns.set(gModel, Date.now() + 25000);
+          continue;
+        }
+        if (gRes && (gRes.status === 404 || gRes.status === 400)) {
+          if (gRes.status === 404) deadLlmModels.add(gModel);
+          llmModelCooldowns.set(gModel, Date.now() + 30 * 60 * 1000);
+          continue;
+        }
+        if (gRes && (gRes.status === 401 || gRes.status === 403)) {
+          break;
+        }
+      } catch (err) {
+        if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
+        diag.logWarn('gemini.translateRetry', err);
       }
     }
     return null;
@@ -961,8 +968,8 @@ Rules:
           diag.logWarn('groq.translateTooLarge', `${modelName} rejected ${payload.length}-line batch (OTPM/size limit)`);
           return { parsed: null, tooLarge: true };
         }
-        const cooldownSec = ra > 0 ? ra : 12;
-        llmModelCooldowns.set(modelName, Date.now() + Math.min(900, Math.max(5, cooldownSec)) * 1000);
+        const cooldownSec = ra > 0 ? ra : 15;
+        llmModelCooldowns.set(modelName, Date.now() + Math.min(900, Math.max(8, cooldownSec)) * 1000);
         diag.logWarn('groq.translate429Switch', `${modelName} rate-limited (429, retry=${cooldownSec}s), switching model`);
         return { parsed: null, retrySec: cooldownSec };
       }
@@ -978,9 +985,11 @@ Rules:
       return { parsed: null };
     };
 
-    const chain = buildTranslationModelChain(primaryModel);
-    let bestShortRetryModel = null;
-    let bestShortRetrySec = Infinity;
+    const now = Date.now();
+    const fullChain = buildTranslationModelChain(primaryModel);
+    // Never waste time hammering models that are already on a long cooldown (>0s remaining)
+    const readyChain = fullChain.filter((m) => (llmModelCooldowns.get(m) || 0) <= now);
+    const chain = readyChain.length ? readyChain : fullChain.slice(0, 1);
     let sawTooLarge = false;
 
     for (let idx = 0; idx < chain.length; idx++) {
@@ -991,45 +1000,25 @@ Rules:
         if (out.parsed) return out.parsed;
         if (out.authFailed) break;
         if (out.tooLarge) sawTooLarge = true;
-        if (out.retrySec && out.retrySec <= 25 && out.retrySec < bestShortRetrySec) {
-          bestShortRetrySec = out.retrySec;
-          bestShortRetryModel = modelName;
-        }
       } catch (err) {
         if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
         diag.logWarn('groq.translateModelErr', `${modelName} error: ${err && err.message ? err.message : err}`);
         if (err && err.fatalRateLimit) {
-          llmModelCooldowns.set(modelName, Date.now() + 30000);
+          llmModelCooldowns.set(modelName, Date.now() + 60000);
         }
       }
     }
 
-    // Cross-provider backup: if Gemini key is configured, try it immediately before sleeping/splitting
-    if (ctx.geminiKey) {
+    // Cross-provider backup: if Gemini key is configured (and not already tried as primary), try it immediately
+    if (ctx.geminiKey && !isGeminiPrimary) {
       diag.logWarn('groq.translateGeminiBackup', 'All Groq translation models failed, falling back to Gemini');
       const gemParsed = await requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
       if (gemParsed) return gemParsed;
     }
 
     // If a large batch exceeded OTPM/size limit (e.g. 60 lines on Qwen 1000 OTPM), signal caller to split into smaller slices
-    if (sawTooLarge && payload.length > 18) {
+    if (sawTooLarge && payload.length > 18 && !ctx._isOtpmSplit) {
       return { _splitNeeded: true };
-    }
-
-    // If all Groq models hit a brief per-minute TPM limit (<=25s), wait once and retry the fastest-recovering model
-    if (bestShortRetryModel && bestShortRetrySec <= 25 && !(signal && signal.aborted)) {
-      const waitSec = Math.max(2, Math.min(25, bestShortRetrySec + 1));
-      if (typeof ctx.onStatus === 'function') {
-        ctx.onStatus(`⏳ Rate limit (${bestShortRetryModel}). Waiting ${waitSec}s...`);
-      }
-      await abortableDelay(waitSec * 1000, signal);
-      try {
-        const retryOut = await tryModel(bestShortRetryModel);
-        if (retryOut.parsed) return retryOut.parsed;
-      } catch (err) {
-        if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
-        diag.logWarn('groq.translateShortRetryErr', err);
-      }
     }
     return null;
   }

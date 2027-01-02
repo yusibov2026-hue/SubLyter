@@ -173,21 +173,21 @@ class AudioChunkExtractor(
                         overlapSec = streamOverlapSec
                     )
                 } else {
-                    // Облачный WAV: делим видео ровно на 2 половины (1-я половина и 2-я половина)
-                    // с адаптивной частотой 16/12/8 кГц, чтобы каждая половина влезала в <= 23.5 МБ.
+                    // Облачный WAV: делим видео ровно на 4 равные части (чанка)
+                    // с адаптивной частотой 16/12/8 кГц, чтобы каждый чанк влезал в <= 23.5 МБ.
                     val safeStartSec = if (startSec >= 30.0) startSec else 0.0
                     val totalDurSec = probeAudioDurationSec(targetUri)
                     val remainingSec = (totalDurSec - safeStartSec).coerceAtLeast(0.0)
-                    if (remainingSec > 20.0) {
-                        val halfSec = remainingSec / 2.0
+                    if (remainingSec > 40.0) {
+                        val quarterSec = remainingSec / 4.0
                         val wavRate = when {
-                            halfSec <= 700.0 -> 16000
-                            halfSec <= 940.0 -> 12000
+                            quarterSec <= 700.0 -> 16000
+                            quarterSec <= 940.0 -> 12000
                             else -> 8000
                         }
                         val hardMaxSec = (23_500_000L / (wavRate * 2L)).toInt().coerceAtLeast(60)
-                        val splitSec = ceil(halfSec + 2.0).toInt().coerceIn(20, hardMaxSec)
-                        val twoHalfLock = remainingSec <= hardMaxSec * 1.92
+                        val splitSec = ceil(quarterSec + 2.0).toInt().coerceIn(20, hardMaxSec)
+                        val fourChunkLock = remainingSec <= hardMaxSec * 3.92
                         extractFixedWavChunksAsync(
                             sessionId = sessionId,
                             uri = targetUri,
@@ -195,7 +195,7 @@ class AudioChunkExtractor(
                             targetSampleRate = wavRate,
                             chunkDurationSec = splitSec,
                             overlapSec = 4,
-                            twoHalfLock = twoHalfLock
+                            twoHalfLock = fourChunkLock
                         )
                     } else {
                         extractFixedWavChunksAsync(
@@ -1241,7 +1241,7 @@ class AudioChunkExtractor(
             overlapWritePos = (overlapWritePos + 2) % overlapBytesCount
             if (overlapFilled < overlapBytesCount) overlapFilled += 2
             totalWrittenMonoSamples++
-            val activeLimitBytes = if (twoHalfLock && chunkIndex >= 1) 23_800_000 else maxChunkBytes
+            val activeLimitBytes = if (twoHalfLock && chunkIndex >= 3) 23_800_000 else maxChunkBytes
             if (currentChunkPcmBytes + ioChunkBufUsed >= activeLimitBytes) {
                 rotateNextChunk()
             }

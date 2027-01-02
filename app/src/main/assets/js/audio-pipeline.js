@@ -1328,7 +1328,7 @@
 
               try {
                 // Ровно 2 параллельных потока: 1-я половина видео и 2-я половина видео
-                const workerCount = isLocalModel ? 1 : 2;
+                const workerCount = isLocalModel ? 1 : 4;
                 const staggerMs = (isBatchMode || isLocalModel) ? 0 : 25;
                 const workers = Array.from({ length: workerCount }, async (_, workerSlot) => {
                   if (staggerMs > 0 && workerSlot > 0) await groqMod.abortableDelay(workerSlot * staggerMs, signal);
@@ -1444,8 +1444,8 @@
                 const remainingDur = Math.max(1, totalDuration - effectiveStart);
                 const maxWavSec = Math.max(60, Math.floor(23_500_000 / (sampleRate * 2)));
                 const overlap = 4;
-                const chunkDuration = remainingDur > 20
-                  ? Math.min(maxWavSec, Math.ceil(remainingDur / 2 + overlap / 2))
+                const chunkDuration = remainingDur > 40
+                  ? Math.min(maxWavSec, Math.ceil(remainingDur / 4 + overlap / 2))
                   : remainingDur;
                 const advance = Math.max(10, chunkDuration - overlap);
 
@@ -1455,9 +1455,9 @@
                 let c = 0;
 
                 while (pos < totalDuration - 0.1) {
-                  const isSecondOfTwo = c === 1 && (totalDuration - pos) <= maxWavSec;
-                  const chunkEnd = isSecondOfTwo ? totalDuration : Math.min(pos + chunkDuration, totalDuration);
-                  const isLast = isSecondOfTwo || chunkEnd >= totalDuration - 0.1;
+                  const isFourthOfFour = c === 3 && (totalDuration - pos) <= maxWavSec;
+                  const chunkEnd = isFourthOfFour ? totalDuration : Math.min(pos + chunkDuration, totalDuration);
+                  const isLast = isFourthOfFour || chunkEnd >= totalDuration - 0.1;
                   const nextCutoff = isLast ? totalDuration + 10 : (chunkEnd - overlap / 2);
                   const startSample = Math.floor(pos * sampleRate);
                   const endSample = Math.min(Math.floor(chunkEnd * sampleRate), channelData.length);
@@ -1472,7 +1472,7 @@
 
                 totalChunks = chunkTasks.length;
                 let completedChunks = 0;
-                const webConcurrency = 2;
+                const webConcurrency = 4;
                 setStatus(
                   t('status.parallelUpload', {
                     streams: Math.min(webConcurrency, Math.max(1, totalChunks)),

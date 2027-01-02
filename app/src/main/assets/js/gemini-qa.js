@@ -13,10 +13,9 @@
   // Hydrogen / 3.8 Flash висят 30–60 с без единого байта.
   const FALLBACK_MODELS = [
     'gemini-helium',
-    'gemini-4-hydrogen',
-    'gemini-2.5-flash',
-    'gemini-3.8-flash',
-    'gemini-flash-latest'
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen'
   ];
 
   // Сколько ждать первый ответ сервера (заголовки) и паузу между кусками стрима.
