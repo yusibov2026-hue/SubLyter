@@ -294,7 +294,7 @@
         flushLiveOriginalCues();
       }
       if (chunkCues.length > 0) {
-        const prevCtx = streamContextLines.slice(-2);
+        const prevCtx = streamContextLines.slice(-5);
         if (cIdx >= highestTranslatedIdx) {
           highestTranslatedIdx = cIdx;
           streamContextLines = chunkCues.map((c) => c.text);
@@ -797,7 +797,8 @@
         t,
         onStatus: (txt) => setStatus(txt),
         hallucinationFilter: Boolean(hallucinationFilterEl && hallucinationFilterEl.checked),
-        primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b',
+        primaryModel: (llmModelEl && llmModelEl.value) || 'llama-3.3-70b-versatile',
+        mediaTitle: (file && file.name ? String(file.name).replace(/\.[^/.]+$/, '') : ''),
         geminiKey,
         geminiModel,
         skipNormalize: isBatchMode,

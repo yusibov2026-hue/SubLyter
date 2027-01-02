@@ -451,9 +451,13 @@ test('translateSegments invokes onBatchTranslated callback for every batch', asy
 test('translateCuesDirect switches LLM models immediately on 429 without freezing shared KeyPool', async () => {
   const originalFetch = globalThis.fetch;
   const seenModels = [];
+  let seenSystemPrompt = '';
+  let seenTemp = null;
   globalThis.fetch = async (_url, opts) => {
     const body = JSON.parse(opts.body);
     seenModels.push(body.model);
+    seenSystemPrompt = body.messages[0].content;
+    seenTemp = body.temperature;
     if (body.model === 'openai/gpt-oss-120b') {
       return new Response('TPM limit reached', { status: 429, headers: { 'retry-after': '12' } });
     }
@@ -466,17 +470,20 @@ test('translateCuesDirect switches LLM models immediately on 429 without freezin
 
   try {
     const pool = new KeyPool(() => ['gsk_single_key']);
-    const cues = [{ start: 0, end: 1.5, text: 'Hello world' }];
+    const cues = [{ start: 0, end: 1.5, text: 'Back it up a little bit' }];
     const started = Date.now();
     const failed = await translateCuesDirect(cues, [], 'Russian', null, {
       keyPool: pool,
-      primaryModel: 'openai/gpt-oss-120b'
+      primaryModel: 'openai/gpt-oss-120b',
+      mediaTitle: 'MrBeast GTA 5 Stars Chase.mp4'
     });
     const elapsedMs = Date.now() - started;
     assert.equal(failed, 0);
-    assert.equal(cues[0].text, 'FALLBACK:Hello world');
+    assert.equal(cues[0].text, 'FALLBACK:Back it up a little bit');
     assert.ok(seenModels.includes('openai/gpt-oss-120b'));
-    assert.ok(seenModels.includes('openai/gpt-oss-20b'));
+    assert.ok(seenModels.includes('llama-3.3-70b-versatile'));
+    assert.ok(seenSystemPrompt.includes('MrBeast GTA 5 Stars Chase'));
+    assert.equal(seenTemp, 0.25);
     assert.ok(elapsedMs < 1500, `expected instant model switch without 429 sleep, took ${elapsedMs}ms`);
     assert.equal(pool.pickKey().allLimited, false, 'shared KeyPool must remain unlocked for Whisper/other models');
   } finally {

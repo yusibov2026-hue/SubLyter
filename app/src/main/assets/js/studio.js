@@ -321,7 +321,7 @@
 
     const getGroqCtx = () => ({
       keyPool: deps.keyPool,
-      primaryModel: deps.getActiveLlmModel ? deps.getActiveLlmModel() : 'openai/gpt-oss-120b',
+      primaryModel: deps.getActiveLlmModel ? deps.getActiveLlmModel() : 'llama-3.3-70b-versatile',
       geminiModel: deps.getActiveGeminiModel ? deps.getActiveGeminiModel() : 'gemini-2.5-flash'
     });
 

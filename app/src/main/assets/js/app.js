@@ -1390,7 +1390,8 @@
         {
           keyPool,
           t,
-          primaryModel: (llmModelEl && llmModelEl.value) || 'openai/gpt-oss-120b',
+          primaryModel: (llmModelEl && llmModelEl.value) || 'llama-3.3-70b-versatile',
+          mediaTitle: currentFileName || '',
           geminiKey,
           geminiModel
         }
@@ -1787,7 +1788,7 @@
       return k ? [k] : [];
     },
     getActiveWhisperModel,
-    getActiveLlmModel: () => (llmModelEl ? llmModelEl.value : 'openai/gpt-oss-120b'),
+    getActiveLlmModel: () => (llmModelEl ? llmModelEl.value : 'llama-3.3-70b-versatile'),
     getActiveGeminiModel: () => (geminiModelSelect ? geminiModelSelect.value : 'gemini-2.5-flash'),
     getTranslateLang: () => ($('translateLang') && $('translateLang').value) || '',
     getAiOutputLang: () => i18nMod.getAiOutputLanguageName($('translateLang') && $('translateLang').value),
@@ -1913,6 +1914,13 @@
       if (s.subHold !== undefined) subHoldEl.value = s.subHold;
       if (s.autoPlay !== undefined) autoPlayToggle.checked = s.autoPlay;
       if (s.llmModel) llmModelEl.value = s.llmModel;
+      const llamaDefaultMigrated = storageMod.safeGetStorage('sublater_llm_llama33_default_v1', '') === '1';
+      if (!llamaDefaultMigrated) {
+        if (!s.llmModel || s.llmModel === 'openai/gpt-oss-120b') {
+          llmModelEl.value = 'llama-3.3-70b-versatile';
+        }
+        storageMod.safeSetStorage('sublater_llm_llama33_default_v1', '1');
+      }
       if (s.hallucinationFilter !== undefined) hallucinationFilterEl.checked = s.hallucinationFilter;
       if (s.smartSplit !== undefined) smartSplitToggleEl.checked = s.smartSplit;
       if (s.tinyAsrSync !== undefined && tinyAsrSyncToggleEl) tinyAsrSyncToggleEl.checked = s.tinyAsrSync;

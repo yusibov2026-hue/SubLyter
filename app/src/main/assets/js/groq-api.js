@@ -489,10 +489,23 @@
     return result;
   }
 
-  async function requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, ctx = {}) {
-    const contextHint = prevContext.length
-      ? `\nPrevious lines for context only (DO NOT include in output): ${JSON.stringify(prevContext)}`
+  function buildTranslationSystemPrompt(itemCount, targetLang, prevContext, mediaTitle) {
+    const cleanTitle = String(mediaTitle || '').replace(/\.[^/.]+$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const titleHint = cleanTitle ? `\nVideo title/topic (for context only): "${cleanTitle}"` : '';
+    const contextHint = Array.isArray(prevContext) && prevContext.length
+      ? `\nPrevious lines for context only (DO NOT include in output): ${JSON.stringify(prevContext.slice(-5))}`
       : '';
+    return `You are an elite subtitle & dubbing localizer (Netflix/YouTube quality). Translate the "text" field of each item into natural, idiomatic, spoken ${targetLang}.
+Rules:
+- Read all items together to understand the scene/context (gaming, driving, casual dialogue, etc.) before translating each line.
+- NEVER translate word-for-word or produce stiff calques. Adapt idioms, phrasal verbs, and slang into how native ${targetLang} speakers actually talk in real life.
+- Keep natural conversational register (avoid overly formal/clinical wording), proper grammar, prepositions, euphony, and consistent gender/tone.
+- Keep subtitle lines concise and punchy for comfortable reading.
+- Input has exactly ${itemCount} items (id 0 to ${itemCount - 1}). Return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]} with EXACTLY ${itemCount} items in strict 1-to-1 correspondence. NEVER merge, split, skip, reorder, or shift any id.${titleHint}${contextHint}`;
+  }
+
+  async function requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, ctx = {}) {
+    const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
 
     return fetchGroqWithRotation(
       'https://api.groq.com/openai/v1/chat/completions',
@@ -505,13 +518,10 @@
         body: JSON.stringify({
           model: modelName,
           ...(String(modelName).startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-          temperature: 0.1,
+          temperature: 0.25,
           response_format: { type: 'json_object' },
           messages: [
-            {
-              role: 'system',
-              content: `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Input has exactly ${payload.length} items (id 0 to ${payload.length - 1}). Return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]} with EXACTLY ${payload.length} items in strict 1-to-1 correspondence. Keep natural flow and gender agreement using context, and NEVER merge, split, skip, reorder, or shift any id.${contextHint}`
-            },
+            { role: 'system', content: systemPrompt },
             { role: 'user', content: JSON.stringify({ items: payload }) }
           ]
         })
@@ -523,13 +533,10 @@
   }
 
   async function requestGeminiTranslationBatch(payload, prevContext, targetLang, signal, ctx = {}) {
-    const contextHint = prevContext.length
-      ? `\nPrevious lines for context only (DO NOT include in output): ${JSON.stringify(prevContext)}`
-      : '';
     const model = ctx.geminiModel || 'gemini-2.5-flash';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const systemPrompt = `You are a professional subtitle translator. Translate the "text" field of each item into ${targetLang}. Input has exactly ${payload.length} items (id 0 to ${payload.length - 1}). Return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]} with EXACTLY ${payload.length} items in strict 1-to-1 correspondence. Keep natural flow and gender agreement using context, and NEVER merge, split, skip, reorder, or shift any id.${contextHint}`;
-    const genCfg = { responseMimeType: 'application/json', temperature: 0.1 };
+    const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
+    const genCfg = { responseMimeType: 'application/json', temperature: 0.25 };
     if (String(model).startsWith('gemini-4')) {
       genCfg.thinkingConfig = { thinkingLevel: 'LOW', includeThoughts: false };
     }
@@ -551,9 +558,10 @@
 
   function buildTranslationModelChain(primaryModel) {
     const base = Array.from(new Set([
-      primaryModel || 'openai/gpt-oss-120b',
-      'openai/gpt-oss-20b',
+      primaryModel || 'llama-3.3-70b-versatile',
       'llama-3.3-70b-versatile',
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
       'llama-3.1-8b-instant'
     ].filter(Boolean)));
     const now = Date.now();
@@ -595,8 +603,8 @@
 
   async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
-    const primaryModel = ctx.primaryModel || 'openai/gpt-oss-120b';
-    const fallbackModel = 'openai/gpt-oss-20b';
+    const primaryModel = ctx.primaryModel || 'llama-3.3-70b-versatile';
+    const fallbackModel = 'llama-3.3-70b-versatile';
     const payload = batch.map((c, idx) => ({ id: idx, text: c.text }));
     const origWordsByIdx = batch.map((c) => (
       Array.isArray(c.words) && c.words.length
@@ -703,7 +711,7 @@
     const subBatches = [];
     for (let i = 0; i < batch.length; i += TRANSLATE_BATCH_SIZE) {
       const slice = batch.slice(i, i + TRANSLATE_BATCH_SIZE);
-      const subPrev = i >= 2 ? batch.slice(i - 2, i).map((c) => c.text) : prevContext;
+      const subPrev = i >= 1 ? batch.slice(Math.max(0, i - 5), i).map((c) => c.text) : prevContext;
       subBatches.push({ slice, subPrev });
     }
     const counts = await runWithConcurrency(subBatches, 2, async ({ slice, subPrev }) => {
@@ -720,7 +728,7 @@
     const batches = [];
     for (let i = 0; i < cueArr.length; i += batchSize) {
       const batch = cueArr.slice(i, i + batchSize);
-      const prevContext = i >= 2 ? cueArr.slice(i - 2, i).map((c) => c.text) : [];
+      const prevContext = i >= 1 ? cueArr.slice(Math.max(0, i - 5), i).map((c) => c.text) : [];
       batches.push({ batchIndex: batches.length, startLine: i, batch, prevContext });
     }
 
