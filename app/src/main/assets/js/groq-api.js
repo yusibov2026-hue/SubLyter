@@ -593,7 +593,10 @@ Rules:
   async function requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, ctx = {}) {
     const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
     const isGptOss = String(modelName).startsWith('openai/gpt-oss');
-    const tokenBudget = Math.min(8192, Math.max(2048, payload.length * (isGptOss ? 180 : 140)));
+    const isQwen = String(modelName).startsWith('qwen/');
+    const tokenBudget = isQwen
+      ? Math.min(950, Math.max(480, payload.length * 45))
+      : Math.min(isGptOss ? 6144 : 4096, Math.max(1024, payload.length * (isGptOss ? 110 : 65)));
 
     return fetchGroqWithRotation(
       'https://api.groq.com/openai/v1/chat/completions',
@@ -793,15 +796,17 @@ Rules:
   }
 
   const llmModelCooldowns = new Map();
+  const deadLlmModels = new Set();
 
   function buildTranslationModelChain(primaryModel) {
     const base = Array.from(new Set([
-      primaryModel || 'llama-3.3-70b-versatile',
-      'llama-3.3-70b-versatile',
+      primaryModel || 'qwen/qwen3.8-27b',
+      'qwen/qwen3.8-27b',
       'openai/gpt-oss-120b',
       'openai/gpt-oss-20b',
+      'llama-3.3-70b-versatile',
       'llama-3.1-8b-instant'
-    ].filter(Boolean)));
+    ].filter((m) => Boolean(m) && !deadLlmModels.has(m))));
     const now = Date.now();
     const ready = [];
     const cooling = [];
@@ -859,13 +864,19 @@ Rules:
 
   const isolatedLlmKeyPools = new WeakMap();
 
-  function getIsolatedLlmKeyPool(ctx) {
+  function getIsolatedLlmKeyPool(ctx, modelName) {
     const srcPool = ctx && ctx.keyPool;
     if (!srcPool || typeof srcPool.getKeys !== 'function') return srcPool;
-    let isolated = isolatedLlmKeyPools.get(srcPool);
+    let byModel = isolatedLlmKeyPools.get(srcPool);
+    if (!byModel) {
+      byModel = new Map();
+      isolatedLlmKeyPools.set(srcPool, byModel);
+    }
+    const modelKey = String(modelName || '_default');
+    let isolated = byModel.get(modelKey);
     if (!isolated) {
       isolated = new KeyPool(() => srcPool.getKeys());
-      isolatedLlmKeyPools.set(srcPool, isolated);
+      byModel.set(modelKey, isolated);
     }
     return isolated;
   }
@@ -878,34 +889,63 @@ Rules:
       return requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
     }
 
-    const llmCtx = ctx.keyPool ? Object.assign({}, ctx, { keyPool: getIsolatedLlmKeyPool(ctx) }) : ctx;
+    const tryModel = async (modelName) => {
+      const modelPool = ctx.keyPool ? getIsolatedLlmKeyPool(ctx, modelName) : null;
+      const llmCtx = modelPool ? Object.assign({}, ctx, { keyPool: modelPool }) : ctx;
+      const reqCtx = Object.assign({}, llmCtx, { fastFailOn429: true });
+      const res = await requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, reqCtx);
+      if (res && res.ok) {
+        const data = await res.json();
+        const content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+        const parsed = parseTranslationResponse(content, payload.length);
+        if (parsed && parsed.items && parsed.items.length) {
+          return { parsed };
+        }
+        diag.logWarn('groq.translateEmptyJson', `${modelName} returned unparseable/empty JSON, switching model`);
+        return { parsed: null };
+      }
+      if (res && res.status === 429) {
+        const ra = parseInt((res.headers && res.headers.get && res.headers.get('retry-after')) || '0', 10);
+        let errTxt = '';
+        try { errTxt = await res.text(); } catch (_) {}
+        const isTooLarge = /request too large|expected output tokens exceed/i.test(errTxt);
+        if (isTooLarge) {
+          diag.logWarn('groq.translateTooLarge', `${modelName} rejected ${payload.length}-line batch (OTPM/size limit)`);
+          return { parsed: null, tooLarge: true };
+        }
+        const cooldownSec = ra > 0 ? ra : 12;
+        llmModelCooldowns.set(modelName, Date.now() + Math.min(900, Math.max(5, cooldownSec)) * 1000);
+        diag.logWarn('groq.translate429Switch', `${modelName} rate-limited (429, retry=${cooldownSec}s), switching model`);
+        return { parsed: null, retrySec: cooldownSec };
+      }
+      if (res && (res.status === 404 || res.status === 400)) {
+        if (res.status === 404) deadLlmModels.add(modelName);
+        llmModelCooldowns.set(modelName, Date.now() + 30 * 60 * 1000);
+        diag.logWarn('groq.translateModelUnavailable', `${modelName} unavailable (HTTP ${res.status}), skipping model`);
+        return { parsed: null };
+      }
+      if (res && res.status === 401 && ctx.keyPool && !ctx.keyPool.hasValidKeys()) {
+        return { parsed: null, authFailed: true };
+      }
+      return { parsed: null };
+    };
+
     const chain = buildTranslationModelChain(primaryModel);
+    let bestShortRetryModel = null;
+    let bestShortRetrySec = Infinity;
+    let sawTooLarge = false;
+
     for (let idx = 0; idx < chain.length; idx++) {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       const modelName = chain[idx];
-      const hasNext = idx < chain.length - 1 || Boolean(ctx.geminiKey);
-      const reqCtx = hasNext ? Object.assign({}, llmCtx, { fastFailOn429: true }) : llmCtx;
       try {
-        const res = await requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, reqCtx);
-        if (res && res.ok) {
-          const data = await res.json();
-          const content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
-          const parsed = parseTranslationResponse(content, payload.length);
-          if (parsed && parsed.items && parsed.items.length) {
-            return parsed;
-          }
-          diag.logWarn('groq.translateEmptyJson', `${modelName} returned unparseable/empty JSON, switching model`);
-          continue;
-        }
-        if (res && res.status === 429) {
-          const ra = parseInt((res.headers && res.headers.get && res.headers.get('retry-after')) || '0', 10);
-          const cooldownMs = Math.max(8, Math.min(60, ra > 0 ? ra : 15)) * 1000;
-          llmModelCooldowns.set(modelName, Date.now() + cooldownMs);
-          diag.logWarn('groq.translate429Switch', `${modelName} rate-limited (429), switching model`);
-          continue;
-        }
-        if (res && res.status === 401 && ctx.keyPool && !ctx.keyPool.hasValidKeys()) {
-          break;
+        const out = await tryModel(modelName);
+        if (out.parsed) return out.parsed;
+        if (out.authFailed) break;
+        if (out.tooLarge) sawTooLarge = true;
+        if (out.retrySec && out.retrySec <= 25 && out.retrySec < bestShortRetrySec) {
+          bestShortRetrySec = out.retrySec;
+          bestShortRetryModel = modelName;
         }
       } catch (err) {
         if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
@@ -916,10 +956,32 @@ Rules:
       }
     }
 
-    // Cross-provider last-resort backup: if all Groq models failed and Gemini key is configured
+    // Cross-provider backup: if Gemini key is configured, try it immediately before sleeping/splitting
     if (ctx.geminiKey) {
       diag.logWarn('groq.translateGeminiBackup', 'All Groq translation models failed, falling back to Gemini');
-      return requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
+      const gemParsed = await requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
+      if (gemParsed) return gemParsed;
+    }
+
+    // If a large batch exceeded OTPM/size limit (e.g. 60 lines on Qwen 1000 OTPM), signal caller to split into smaller slices
+    if (sawTooLarge && payload.length > 18) {
+      return { _splitNeeded: true };
+    }
+
+    // If all Groq models hit a brief per-minute TPM limit (<=25s), wait once and retry the fastest-recovering model
+    if (bestShortRetryModel && bestShortRetrySec <= 25 && !(signal && signal.aborted)) {
+      const waitSec = Math.max(2, Math.min(25, bestShortRetrySec + 1));
+      if (typeof ctx.onStatus === 'function') {
+        ctx.onStatus(`⏳ Rate limit (${bestShortRetryModel}). Waiting ${waitSec}s...`);
+      }
+      await abortableDelay(waitSec * 1000, signal);
+      try {
+        const retryOut = await tryModel(bestShortRetryModel);
+        if (retryOut.parsed) return retryOut.parsed;
+      } catch (err) {
+        if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
+        diag.logWarn('groq.translateShortRetryErr', err);
+      }
     }
     return null;
   }
@@ -944,13 +1006,14 @@ Rules:
       const transText = byId.get(i);
       if (!transText) continue;
       const transLen = transText.length;
-      if (origLen <= 14 && transLen >= 26 && nextOrigLen >= 18) {
+      if (origLen <= 12 && transLen >= Math.max(30, origLen * 3) && nextOrigLen >= 22) {
         severeAnomalies++;
-      } else if (origLen >= 32 && transLen <= 10 && nextOrigLen <= 15) {
+      } else if (origLen >= 34 && transLen <= 9 && nextOrigLen <= 14) {
         severeAnomalies++;
       }
     }
-    if (severeAnomalies >= 2) return true;
+    const anomalyThreshold = Math.max(2, Math.ceil(batch.length * 0.08));
+    if (severeAnomalies >= anomalyThreshold) return true;
 
     // Signal 2: Tail drop signature (LLM merged/skipped earlier line and ran out of items at the end)
     const missingLast = !byId.has(batch.length - 1);
@@ -1175,6 +1238,22 @@ Rules:
     try {
       // Stage 1: Primary batch translation
       const parsed = await requestTranslationParsedWithFallback(payload, prevContext, targetLang, primaryModel, signal, ctx);
+
+      if (parsed && parsed._splitNeeded && !ctx._isOtpmSplit && batch.length > 16 && !(signal && signal.aborted)) {
+        diag.logWarn('groq.translateOtpmSplit', `Splitting ${batch.length}-line batch into 16-line slices for model OTPM limit`);
+        const subSlices = [];
+        for (let i = 0; i < batch.length; i += 16) {
+          const micro = batch.slice(i, i + 16);
+          const microPrev = i >= 1 ? batch.slice(Math.max(0, i - 3), i).map((c) => c.text) : prevContext;
+          subSlices.push({ micro, microPrev });
+        }
+        const splitCtx = Object.assign({}, ctx, { _isOtpmSplit: true });
+        const counts = await runWithConcurrency(subSlices, 2, async ({ micro, microPrev }) => {
+          if (signal && signal.aborted) throw new Error('Cancelled by user.');
+          return translateCuesDirectSingle(micro, microPrev, targetLang, signal, splitCtx);
+        });
+        return counts.reduce((acc, n) => acc + (Number(n) || 0), 0);
+      }
 
       // If LLM shifted IDs inside this batch, re-translate in parallel micro-batches (fast, never stalls)
       if (parsed && !ctx._isShiftRepair && batch.length > 8 && !(signal && signal.aborted) && detectBatchIdShift(batch, parsed)) {

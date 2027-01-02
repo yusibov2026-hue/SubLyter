@@ -481,7 +481,7 @@ test('translateCuesDirect switches LLM models immediately on 429 without freezin
     assert.equal(failed, 0);
     assert.equal(cues[0].text, 'FALLBACK:Back it up a little bit');
     assert.ok(seenModels.includes('openai/gpt-oss-120b'));
-    assert.ok(seenModels.includes('llama-3.3-70b-versatile'));
+    assert.ok(seenModels.includes('qwen/qwen3.8-27b'));
     assert.ok(seenSystemPrompt.includes('MrBeast GTA 5 Stars Chase'));
     assert.equal(seenTemp, 0.2);
     assert.ok(elapsedMs < 1500, `expected instant model switch without 429 sleep, took ${elapsedMs}ms`);
