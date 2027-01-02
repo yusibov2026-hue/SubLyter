@@ -292,6 +292,9 @@
         }
 
         if (res.status === 429) {
+          if (ctx.fastFailOn429) {
+            return res;
+          }
           const ra = parseInt(res.headers.get('retry-after') || '0', 10);
           const cooldownSec = ra > 0 ? ra : Math.ceil(1200 * Math.pow(2, i) / 1000);
           keyPool.markRateLimited(currentKey, cooldownSec);
@@ -544,6 +547,52 @@
     }, 60000, signal);
   }
 
+  const llmModelCooldowns = new Map();
+
+  function buildTranslationModelChain(primaryModel) {
+    const base = Array.from(new Set([
+      primaryModel || 'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant'
+    ].filter(Boolean)));
+    const now = Date.now();
+    const ready = [];
+    const cooling = [];
+    for (const m of base) {
+      const until = llmModelCooldowns.get(m) || 0;
+      if (until <= now) {
+        ready.push(m);
+      } else {
+        cooling.push({ m, until });
+      }
+    }
+    cooling.sort((a, b) => a.until - b.until);
+    return ready.concat(cooling.map((x) => x.m));
+  }
+
+  async function requestTranslationWithModelFallback(payload, prevContext, targetLang, primaryModel, signal, ctx = {}) {
+    const chain = buildTranslationModelChain(primaryModel);
+    let lastRes = null;
+    for (let idx = 0; idx < chain.length; idx++) {
+      const modelName = chain[idx];
+      const hasNext = idx < chain.length - 1;
+      const reqCtx = hasNext ? Object.assign({}, ctx, { fastFailOn429: true }) : ctx;
+      const res = await requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, reqCtx);
+      if (res && res.ok) return res;
+      lastRes = res;
+      if (res && res.status === 429) {
+        const ra = parseInt((res.headers && res.headers.get && res.headers.get('retry-after')) || '0', 10);
+        const cooldownMs = Math.max(8, Math.min(60, ra > 0 ? ra : 15)) * 1000;
+        llmModelCooldowns.set(modelName, Date.now() + cooldownMs);
+        diag.logWarn('groq.translate429Switch', `${modelName} rate-limited (429), switching model`);
+        continue;
+      }
+      if (!hasNext) return res;
+    }
+    return lastRes;
+  }
+
   async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
     const primaryModel = ctx.primaryModel || 'openai/gpt-oss-120b';
@@ -568,11 +617,8 @@
         const rawTxt = String((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
         parsed = JSON.parse(rawTxt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '') || '{}');
       } else {
-        let res = await requestTranslationBatch(payload, prevContext, targetLang, primaryModel, signal, ctx);
-        if (!res.ok && primaryModel !== fallbackModel) {
-          res = await requestTranslationBatch(payload, prevContext, targetLang, fallbackModel, signal, ctx);
-        }
-        if (!res.ok) return batch.length;
+        const res = await requestTranslationWithModelFallback(payload, prevContext, targetLang, primaryModel, signal, ctx);
+        if (!res || !res.ok) return batch.length;
 
         const data = await res.json();
         let content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
@@ -616,8 +662,8 @@
                 retryParsed = JSON.parse(rawTxt2.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '') || '{}');
               }
             } else {
-              const r2 = await requestTranslationBatch(retryPayload, prevContext, targetLang, fallbackModel, signal, ctx);
-              if (r2.ok) {
+              const r2 = await requestTranslationWithModelFallback(retryPayload, prevContext, targetLang, fallbackModel, signal, ctx);
+              if (r2 && r2.ok) {
                 const d2 = await r2.json();
                 const c2 = String((d2.choices && d2.choices[0] && d2.choices[0].message && d2.choices[0].message.content) || '').trim()
                   .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -647,7 +693,7 @@
     return failed;
   }
 
-  const TRANSLATE_BATCH_SIZE = 18;
+  const TRANSLATE_BATCH_SIZE = 35;
 
   async function translateCuesDirect(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;

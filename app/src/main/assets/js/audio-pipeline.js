@@ -468,7 +468,7 @@
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
       return Math.min(8, Math.max(3, keyCount * 3));
     };
-    const getTranslateConcurrency = () => Math.min(10, Math.max(3, Math.max(1, getApiKeys().length) * 3));
+    const getTranslateConcurrency = () => Math.min(6, Math.max(2, Math.max(1, getApiKeys().length) * 2));
 
     let streamTranslatedChunks = 0;
     let updateStreamProgress = () => {};
@@ -717,6 +717,7 @@
 
       setCurrentFileName(file.name.replace(/\.[^/.]+$/, '') + (langCode ? `_${langCode}` : ''));
       const isBatchMode = Boolean(genModeEl && genModeEl.value === 'all');
+      const progressiveChunkSec = (!isLocalModel && !isDeepgramModel && keys.length >= 2) ? 30 : 60;
       const startFromSec = (Number(videoEl.currentTime) || 0) >= 30 ? Number(videoEl.currentTime) : 0;
       let generationDoneForHistory = false;
 
@@ -731,7 +732,7 @@
           if (isBatchMode) {
             estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 294));
           } else {
-            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 26));
+            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / Math.max(20, progressiveChunkSec - 4)));
           }
         }
       } catch (e) {
@@ -1088,11 +1089,13 @@
               const nativeBatchFlag = !isLocalModel && isBatchMode;
               const startedOk = (isLocalModel && typeof bridge.startNativeAudioExtractionLinear === 'function')
                 ? bridge.startNativeAudioExtractionLinear(startFromSec)
-                : ((typeof bridge.startNativeAudioExtractionMode === 'function')
-                  ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
-                  : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
-                    ? bridge.startNativeAudioExtractionFrom(startFromSec)
-                    : bridge.startNativeAudioExtraction()));
+                : ((typeof bridge.startNativeAudioExtractionTimed === 'function')
+                  ? bridge.startNativeAudioExtractionTimed(startFromSec, nativeBatchFlag, progressiveChunkSec)
+                  : ((typeof bridge.startNativeAudioExtractionMode === 'function')
+                    ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
+                    : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
+                      ? bridge.startNativeAudioExtractionFrom(startFromSec)
+                      : bridge.startNativeAudioExtraction())));
               if (!startedOk) {
                 throw new Error('Failed to start native audio extractor');
               }
@@ -1381,7 +1384,7 @@
                 const sampleRate = audioBuffer.sampleRate;
                 const totalDuration = channelData.length / sampleRate;
                 const effectiveStart = (startFromSec > 0 && startFromSec < totalDuration - 1) ? startFromSec : 0;
-                const chunkDuration = isBatchMode ? 300 : 30;
+                const chunkDuration = isBatchMode ? 300 : progressiveChunkSec;
                 const overlap = isBatchMode ? 6 : 4;
                 const advance = chunkDuration - overlap;
 
@@ -1615,7 +1618,7 @@
             if (typeof setLiveOriginalCues === 'function') {
               setLiveOriginalCues(subtitlesMod.cloneCues(freshCues));
             }
-            const BATCH_SIZE = 18;
+            const BATCH_SIZE = 35;
             const doneBatchSet = new Set();
             let contiguousBatches = 0;
             let livePublishedOnce = false;

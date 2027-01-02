@@ -121,7 +121,8 @@ class AudioChunkExtractor(
         uriString: String,
         startSec: Double = 0.0,
         batchMode: Boolean = false,
-        linearOnly: Boolean = false
+        linearOnly: Boolean = false,
+        chunkDurationSecOverride: Int = 0
     ): Boolean {
         val targetUri = if (uriString.isNotBlank() && !uriString.startsWith("blob:")) {
             Uri.parse(uriString)
@@ -135,10 +136,16 @@ class AudioChunkExtractor(
         chunkPermits = Semaphore(if (batchMode) 10 else 14)
         extractionRunning = true
 
-        // Режим Progressive: 16 кГц моно, нарезка по 30 с (родное окно Whisper) с перекрытием 4 с.
+        // Режим Progressive: 16 кГц моно, 60 с (1 ключ) или 30 с (2+ ключа) с перекрытием 4 с.
         // Режим All at once: 12 кГц моно, нарезка по 5 минут (300 с) с перекрытием 6 с.
         val targetSampleRate = if (batchMode) 12000 else 16000
-        val streamChunkDurationSec = if (batchMode) 300 else 30
+        val streamChunkDurationSec = if (batchMode) {
+            300
+        } else if (chunkDurationSecOverride in 20..120) {
+            chunkDurationSecOverride
+        } else {
+            60
+        }
         val streamOverlapSec = if (batchMode) 6 else 4
 
         if (targetUri.scheme == "http" || targetUri.scheme == "https") {

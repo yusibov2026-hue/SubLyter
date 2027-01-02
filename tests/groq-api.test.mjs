@@ -207,7 +207,7 @@ test('sendToGroq skips normalizeWavBlob when chunkPeak >= 3500', async () => {
   }
 });
 
-test('translateCuesDirect splits oversized batches (> 18 cues) into 18-line sub-batches', async () => {
+test('translateCuesDirect splits oversized batches (> 35 cues) into 35-line sub-batches', async () => {
   const originalFetch = globalThis.fetch;
   const requestSizes = [];
   globalThis.fetch = async (_url, opts) => {
@@ -236,7 +236,7 @@ test('translateCuesDirect splits oversized batches (> 18 cues) into 18-line sub-
     }));
     const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
     assert.equal(failed, 0);
-    assert.deepEqual(requestSizes, [18, 18, 18, 18, 3]);
+    assert.deepEqual(requestSizes, [35, 35, 5]);
     assert.equal(cues[0].text, 'TR_Line 0');
     assert.equal(cues[74].text, 'TR_Line 74');
   } finally {
@@ -439,10 +439,46 @@ test('translateSegments invokes onBatchTranslated callback for every batch', asy
       }
     });
     assert.equal(failed, 0);
-    assert.equal(calls.length, 7);
-    assert.deepEqual(calls.map((c) => c.batchIndex).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6]);
-    assert.deepEqual(calls.map((c) => c.completed), [1, 2, 3, 4, 5, 6, 7]);
-    assert.ok(calls.every((c) => c.total === 7));
+    assert.equal(calls.length, 4);
+    assert.deepEqual(calls.map((c) => c.batchIndex).sort((a, b) => a - b), [0, 1, 2, 3]);
+    assert.deepEqual(calls.map((c) => c.completed), [1, 2, 3, 4]);
+    assert.ok(calls.every((c) => c.total === 4));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateCuesDirect switches LLM models immediately on 429 without freezing shared KeyPool', async () => {
+  const originalFetch = globalThis.fetch;
+  const seenModels = [];
+  globalThis.fetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    seenModels.push(body.model);
+    if (body.model === 'openai/gpt-oss-120b') {
+      return new Response('TPM limit reached', { status: 429, headers: { 'retry-after': '12' } });
+    }
+    const userPayload = JSON.parse(body.messages[1].content);
+    const translatedItems = userPayload.items.map((it) => ({ id: it.id, text: 'FALLBACK:' + it.text }));
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ items: translatedItems }) } }]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_single_key']);
+    const cues = [{ start: 0, end: 1.5, text: 'Hello world' }];
+    const started = Date.now();
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, {
+      keyPool: pool,
+      primaryModel: 'openai/gpt-oss-120b'
+    });
+    const elapsedMs = Date.now() - started;
+    assert.equal(failed, 0);
+    assert.equal(cues[0].text, 'FALLBACK:Hello world');
+    assert.ok(seenModels.includes('openai/gpt-oss-120b'));
+    assert.ok(seenModels.includes('openai/gpt-oss-20b'));
+    assert.ok(elapsedMs < 1500, `expected instant model switch without 429 sleep, took ${elapsedMs}ms`);
+    assert.equal(pool.pickKey().allLimited, false, 'shared KeyPool must remain unlocked for Whisper/other models');
   } finally {
     globalThis.fetch = originalFetch;
   }
