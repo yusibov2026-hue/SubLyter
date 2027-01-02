@@ -294,4 +294,14 @@ class NativeBridge(private val manager: ExoPlayerManager) {
 
     @JavascriptInterface
     fun hasSecureKey(alias: String): Boolean = manager.keyVault.hasSecureKey(alias)
+
+    @JavascriptInterface
+    fun isLocalTranslateSupported(langOrCode: String): Boolean = manager.isLocalTranslateSupported(langOrCode)
+
+    @JavascriptInterface
+    fun translateBatchLocalAsync(reqId: Int, sourceLang: String, targetLang: String, itemsJson: String) =
+        manager.translateBatchLocalAsync(reqId, sourceLang, targetLang, itemsJson)
+
+    @JavascriptInterface
+    fun cancelLocalTranslate() = manager.cancelLocalTranslate()
 }

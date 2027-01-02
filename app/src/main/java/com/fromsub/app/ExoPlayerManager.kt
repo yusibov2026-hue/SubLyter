@@ -76,6 +76,7 @@ class ExoPlayerManager(
 
     val keyVault = SecureKeyVault(context)
     val tinyAsr = NativeTinyAsr(context) { js -> postJs(js) }
+    val localTranslator = NativeLocalTranslator { js -> postJs(js) }
     val voiceRecorder = NativeVoiceRecorder(context) { bytes, len ->
         if (!released && len > 0) {
             val b64 = Base64.encodeToString(bytes, 0, len, Base64.NO_WRAP)
@@ -1122,6 +1123,11 @@ class ExoPlayerManager(
     fun cancelTinyAsr() = tinyAsr.cancelActive()
     fun releaseTinyAsrModels() = tinyAsr.releaseModels()
 
+    fun isLocalTranslateSupported(langOrCode: String): Boolean = localTranslator.isLanguageSupported(langOrCode)
+    fun translateBatchLocalAsync(reqId: Int, sourceLang: String, targetLang: String, itemsJson: String) =
+        localTranslator.translateBatchAsync(reqId, sourceLang, targetLang, itemsJson)
+    fun cancelLocalTranslate() = localTranslator.cancelActive()
+
     fun release() {
         released = true
         pollerRunning = false
@@ -1130,6 +1136,7 @@ class ExoPlayerManager(
         audioChunkExtractor.release()
         voiceRecorder.cancel()
         tinyAsr.release()
+        localTranslator.release()
         stopForegroundService()
         ioExecutor.shutdownNow()
         keyVault.release()

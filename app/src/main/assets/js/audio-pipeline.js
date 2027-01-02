@@ -535,6 +535,7 @@
       const b = bridgeMod.getBridge();
       if (b) {
         try { if (typeof b.cancelNativeAudioExtraction === 'function') b.cancelNativeAudioExtraction(); } catch (e) { diag.logWarn('cancel.extract', e); }
+        try { if (typeof b.cancelLocalTranslate === 'function') b.cancelLocalTranslate(); } catch (e) { diag.logWarn('cancel.localTranslate', e); }
         try { if (typeof b.clearAudioCache === 'function') b.clearAudioCache(); } catch (e) { diag.logWarn('cancel.cache', e); }
         try { if (typeof b.stopForegroundService === 'function') b.stopForegroundService(); } catch (e) { diag.logWarn('cancel.fg', e); }
       }
@@ -729,7 +730,15 @@
           return;
         }
       }
-      if (Boolean(targetLang) && !keys.length && !geminiKey) {
+      const selectedLlmModel = (llmModelEl && llmModelEl.value) || 'llama-3.3-70b-versatile';
+      const preBridge = bridgeMod.getBridge();
+      const canTranslateLocally = (lang) => Boolean(
+        selectedLlmModel === 'local-mlkit' &&
+        preBridge &&
+        typeof preBridge.translateBatchLocalAsync === 'function' &&
+        (typeof preBridge.isLocalTranslateSupported !== 'function' || preBridge.isLocalTranslateSupported(String(lang || '')))
+      );
+      if (Boolean(targetLang) && !keys.length && !geminiKey && !canTranslateLocally(targetLang)) {
         showMissingApiStatus(true, 'groq');
         return;
       }
@@ -801,7 +810,7 @@
         configuredDualLang &&
         configuredDualLang !== 'original' &&
         configuredDualLang !== targetLang &&
-        (keys.length > 0 || Boolean(geminiKey))
+        (keys.length > 0 || Boolean(geminiKey) || canTranslateLocally(configuredDualLang))
       ) ? configuredDualLang : '';
       const chunkIndicesWithSpeech = new Set();
       const smartSplitEnabled = Boolean(smartSplitToggleEl && smartSplitToggleEl.checked);
@@ -1011,7 +1020,7 @@
               skipNormalize: isBatchMode
             };
 
-            const streamingTranslate = !isBatchMode && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
+            const streamingTranslate = !isBatchMode && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey) || canTranslateLocally(targetLang)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
             const liveSecondDualLang = (!isBatchMode && activeSecondDualLang && !(cachedWhisper.translations && cachedWhisper.translations[activeSecondDualLang]))
               ? activeSecondDualLang
               : '';

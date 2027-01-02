@@ -241,6 +241,7 @@
     const onStatus = typeof ctx.onStatus === 'function' ? ctx.onStatus : () => {};
     const tr = (key, vars, fallback) => (typeof ctx.t === 'function' ? ctx.t(key, vars) : fallback);
     const timeoutMs = Number(ctx.timeoutMs) || 90000;
+    const maxWaitSec = Number(ctx.maxWaitSec) > 0 ? Number(ctx.maxWaitSec) : MAX_AUTO_RATE_LIMIT_WAIT_SEC;
     const totalKeys = Math.max(1, keyPool.getKeys().length);
     let rotatedCount = 0;
     let invalidSwitches = 0;
@@ -265,7 +266,7 @@
       try {
         if (picked.allLimited && picked.waitMs > 0) {
           const waitSec = Math.max(1, Math.ceil(picked.waitMs / 1000));
-          if (waitSec > MAX_AUTO_RATE_LIMIT_WAIT_SEC) {
+          if (waitSec > maxWaitSec) {
             throw makeFatalRateLimitError(waitSec);
           }
           onStatus(tr('status.rateLimitAll', { sec: waitSec }, `⏳ Rate limit on all keys. Waiting ${waitSec}s...`));
@@ -309,7 +310,7 @@
           const waitSec = nextPick.allLimited && nextPick.waitMs > 0
             ? Math.max(1, Math.ceil(nextPick.waitMs / 1000))
             : Math.max(1, cooldownSec);
-          if (waitSec > MAX_AUTO_RATE_LIMIT_WAIT_SEC) {
+          if (waitSec > maxWaitSec) {
             throw makeFatalRateLimitError(waitSec);
           }
           if (i < retries) {
@@ -616,8 +617,8 @@ Rules:
         })
       }),
       signal,
-      3,
-      Object.assign({ timeoutMs: 60000 }, ctx)
+      1,
+      Object.assign({ timeoutMs: 30000, maxWaitSec: 8 }, ctx)
     );
   }
 
@@ -1020,9 +1021,124 @@ Rules:
     return false;
   }
 
+  function getNativeLocalBridge() {
+    if (typeof window === 'undefined') return null;
+    const b = (window.SubLyter && window.SubLyter.bridge && typeof window.SubLyter.bridge.getBridge === 'function')
+      ? window.SubLyter.bridge.getBridge()
+      : (window.AndroidBridge || null);
+    if (!b || typeof b.translateBatchLocalAsync !== 'function') return null;
+    return b;
+  }
+
+  function isLocalMlKitAvailable(targetLang, ctx = {}) {
+    if (typeof ctx.localTranslateFn === 'function') return true;
+    const b = getNativeLocalBridge();
+    if (!b) return false;
+    if (typeof b.isLocalTranslateSupported === 'function') {
+      try {
+        return Boolean(b.isLocalTranslateSupported(String(targetLang || '')));
+      } catch (_) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function translateCuesViaLocalMlKit(cues, targetLang, signal, ctx = {}) {
+    if (!Array.isArray(cues) || !cues.length) return 0;
+    if (signal && signal.aborted) throw new Error('Cancelled by user.');
+
+    const texts = cues.map((c) => String((c && c.text) || ''));
+    const origWordsByIdx = cues.map((c) => (
+      Array.isArray(c.words) && c.words.length
+        ? c.words.map((w) => ({ start: w.start, end: w.end }))
+        : null
+    ));
+    const sourceLang = String(ctx.sourceLang || '').trim();
+    const distributeFn = subtitlesMod ? subtitlesMod.distributeWords : null;
+
+    let translatedArr = null;
+    if (typeof ctx.localTranslateFn === 'function') {
+      translatedArr = await ctx.localTranslateFn(texts, sourceLang, targetLang, signal);
+    } else {
+      const b = getNativeLocalBridge();
+      const bridgeMod = typeof window !== 'undefined' && window.SubLyter ? window.SubLyter.bridge : null;
+      if (!b || !bridgeMod || typeof bridgeMod.callNativeAsync !== 'function') {
+        return cues.length;
+      }
+      const onAbort = () => {
+        try { if (typeof b.cancelLocalTranslate === 'function') b.cancelLocalTranslate(); } catch (_) {}
+      };
+      if (signal && typeof signal.addEventListener === 'function') {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+      const prevProgressCb = typeof window !== 'undefined' ? window.__onNativeLocalTranslateProgress : null;
+      if (typeof window !== 'undefined') {
+        window.__onNativeLocalTranslateProgress = (done, total, phase) => {
+          if (signal && signal.aborted) return;
+          const d = Number(done) || 0;
+          const tot = Math.max(1, Number(total) || cues.length);
+          if (phase === 'downloading') {
+            if (typeof ctx.onStatus === 'function') ctx.onStatus('⏳ Загрузка офлайн-модели перевода (~30 МБ)...');
+            if (typeof ctx.setProgress === 'function') ctx.setProgress(58);
+          } else {
+            if (typeof ctx.onStatus === 'function') ctx.onStatus(`⚡ Локальный перевод: ${d} / ${tot}...`);
+            if (typeof ctx.setProgress === 'function') ctx.setProgress(60 + Math.round((d / tot) * 38));
+          }
+        };
+      }
+      try {
+        const rawRes = await bridgeMod.callNativeAsync(
+          'translateBatchLocalAsync',
+          null,
+          240000,
+          sourceLang,
+          String(targetLang || ''),
+          JSON.stringify(texts)
+        );
+        const parsed = rawRes ? JSON.parse(rawRes) : null;
+        if (parsed && parsed.cancelled) throw new Error('Cancelled by user.');
+        if (parsed && parsed.ok && Array.isArray(parsed.items)) {
+          translatedArr = parsed.items;
+        } else if (parsed && parsed.error) {
+          diag.logWarn('mlkit.translate', parsed.error);
+        }
+      } finally {
+        if (typeof window !== 'undefined') {
+          window.__onNativeLocalTranslateProgress = prevProgressCb || null;
+        }
+        if (signal && typeof signal.removeEventListener === 'function') {
+          signal.removeEventListener('abort', onAbort);
+        }
+      }
+    }
+
+    if (!Array.isArray(translatedArr) || !translatedArr.length) {
+      return cues.length;
+    }
+
+    let translatedCount = 0;
+    for (let i = 0; i < cues.length; i++) {
+      const c = cues[i];
+      const trText = typeof translatedArr[i] === 'string' ? translatedArr[i].trim() : '';
+      if (trText) {
+        translatedCount++;
+        if (trText !== c.text) {
+          c.text = trText;
+          if (distributeFn) distributeFn(c, origWordsByIdx[i]);
+        }
+        if (ctx._failedCueSet instanceof Set) ctx._failedCueSet.delete(c);
+      }
+    }
+    return cues.length - translatedCount;
+  }
+
   async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
     const primaryModel = ctx.primaryModel || 'llama-3.3-70b-versatile';
+    if (primaryModel === 'local-mlkit' && isLocalMlKitAvailable(targetLang, ctx)) {
+      return translateCuesViaLocalMlKit(batch, targetLang, signal, ctx);
+    }
     const fallbackModel = 'llama-3.3-70b-versatile';
     const origTexts = batch.map((c) => String((c && c.text) || ''));
     const payload = batch.map((c, idx) => ({ id: idx, text: origTexts[idx] }));
@@ -1060,93 +1176,82 @@ Rules:
       // Stage 1: Primary batch translation
       const parsed = await requestTranslationParsedWithFallback(payload, prevContext, targetLang, primaryModel, signal, ctx);
 
-      // If LLM shifted IDs inside this batch, re-translate cleanly in safe 8-line micro-batches
+      // If LLM shifted IDs inside this batch, re-translate in parallel micro-batches (fast, never stalls)
       if (parsed && !ctx._isShiftRepair && batch.length > 8 && !(signal && signal.aborted) && detectBatchIdShift(batch, parsed)) {
-        diag.logWarn('groq.translateShiftRepair', `Detected ID shift in ${batch.length}-line batch, repairing in 8-line slices`);
-        let repairFailed = 0;
-        const repairCtx = Object.assign({}, ctx, { _isShiftRepair: true });
-        for (let i = 0; i < batch.length; i += 8) {
-          const micro = batch.slice(i, i + 8);
+        diag.logWarn('groq.translateShiftRepair', `Detected ID shift in ${batch.length}-line batch, repairing in parallel slices`);
+        const sliceSize = batch.length <= 16 ? 8 : 15;
+        const repairSlices = [];
+        for (let i = 0; i < batch.length; i += sliceSize) {
+          const micro = batch.slice(i, i + sliceSize);
           const microPrev = i >= 1 ? batch.slice(Math.max(0, i - 3), i).map((c) => c.text) : prevContext;
-          repairFailed += await translateCuesDirectSingle(micro, microPrev, targetLang, signal, repairCtx);
+          repairSlices.push({ micro, microPrev });
         }
-        return repairFailed;
+        const repairCtx = Object.assign({}, ctx, { _isShiftRepair: true, _noDeepRetry: true });
+        const counts = await runWithConcurrency(repairSlices, 4, async ({ micro, microPrev }) => {
+          if (signal && signal.aborted) throw new Error('Cancelled by user.');
+          return translateCuesDirectSingle(micro, microPrev, targetLang, signal, repairCtx);
+        });
+        return counts.reduce((acc, n) => acc + (Number(n) || 0), 0);
       }
 
       if (parsed) {
         applyParsedItems(parsed, batch, origTexts, Boolean(ctx._allowEcho));
       }
 
-      // Stage 2: Unlimited micro-batch recovery for ANY missing/skipped/echoed items (no 15-item cap!)
-      if (received.size < batch.length && !(signal && signal.aborted)) {
+      // Stage 2: Fast parallel recovery for missing/truncated/echoed items (never loops sequentially on 429)
+      if (received.size < batch.length && !ctx._noDeepRetry && !(signal && signal.aborted)) {
         const missingIndices = [];
         for (let i = 0; i < batch.length; i++) {
           if (!received.has(batch[i])) missingIndices.push(i);
         }
-        const microSize = (batch.length <= 8 && received.size === 0) ? 4 : 8;
-        for (let mi = 0; mi < missingIndices.length; mi += microSize) {
-          if (signal && signal.aborted) throw new Error('Cancelled by user.');
-          const sliceIdxs = missingIndices.slice(mi, mi + microSize);
-          const microBatch = sliceIdxs.map((idx) => batch[idx]);
-          const microOrigs = sliceIdxs.map((idx) => origTexts[idx]);
-          const firstIdx = sliceIdxs[0];
-          const microPrev = firstIdx > 0
-            ? origTexts.slice(Math.max(0, firstIdx - 3), firstIdx)
-            : prevContext;
-          const retryPayload = microOrigs.map((txt, idx) => ({ id: idx, text: txt }));
+        if (received.size === 0) {
+          // Whole batch failed (likely 429 burst): do at most 1 retry of the whole slice after a brief pause
+          await abortableDelay(800, signal);
           try {
             const retryParsed = await requestTranslationParsedWithFallback(
-              retryPayload,
-              microPrev,
+              payload,
+              prevContext,
               targetLang,
               fallbackModel,
               signal,
-              ctx
+              Object.assign({}, ctx, { _noDeepRetry: true })
             );
-            applyParsedItems(retryParsed, microBatch, microOrigs, true);
+            applyParsedItems(retryParsed, batch, origTexts, true);
           } catch (retryErr) {
             if (retryErr && retryErr.message === 'Cancelled by user.') throw retryErr;
             diag.logWarn('groq.translateRetry', retryErr);
           }
-        }
-      }
-
-      // Stage 3: Final stubborn-cue rescue after a brief pause to clear transient bursts
-      if (received.size < batch.length && !ctx._isFinalRescue && !(signal && signal.aborted)) {
-        const allInvalid = Boolean(ctx.keyPool && !ctx.keyPool.hasValidKeys() && !ctx.geminiKey);
-        if (!allInvalid) {
-          const stillMissing = [];
-          for (let i = 0; i < batch.length; i++) {
-            if (!received.has(batch[i])) stillMissing.push(i);
+        } else {
+          // Partial success (some lines skipped/truncated): recover missing lines in parallel slices of 15
+          const retrySlices = [];
+          for (let mi = 0; mi < missingIndices.length; mi += 15) {
+            const sliceIdxs = missingIndices.slice(mi, mi + 15);
+            const microBatch = sliceIdxs.map((idx) => batch[idx]);
+            const microOrigs = sliceIdxs.map((idx) => origTexts[idx]);
+            const firstIdx = sliceIdxs[0];
+            const microPrev = firstIdx > 0
+              ? origTexts.slice(Math.max(0, firstIdx - 3), firstIdx)
+              : prevContext;
+            retrySlices.push({ microBatch, microOrigs, microPrev });
           }
-          if (stillMissing.length > 0) {
-            await abortableDelay(450, signal);
-            for (let si = 0; si < stillMissing.length; si += 4) {
-              if (signal && signal.aborted) throw new Error('Cancelled by user.');
-              const sliceIdxs = stillMissing.slice(si, si + 4);
-              const microBatch = sliceIdxs.map((idx) => batch[idx]);
-              const microOrigs = sliceIdxs.map((idx) => origTexts[idx]);
-              const firstIdx = sliceIdxs[0];
-              const microPrev = firstIdx > 0
-                ? origTexts.slice(Math.max(0, firstIdx - 2), firstIdx)
-                : prevContext;
-              const rescuePayload = microOrigs.map((txt, idx) => ({ id: idx, text: txt }));
-              try {
-                const rescueParsed = await requestTranslationParsedWithFallback(
-                  rescuePayload,
-                  microPrev,
-                  targetLang,
-                  fallbackModel,
-                  signal,
-                  Object.assign({}, ctx, { _isFinalRescue: true })
-                );
-                applyParsedItems(rescueParsed, microBatch, microOrigs, true);
-              } catch (rescueErr) {
-                if (rescueErr && rescueErr.message === 'Cancelled by user.') throw rescueErr;
-                diag.logWarn('groq.translateRescue', rescueErr);
-              }
+          await runWithConcurrency(retrySlices, 3, async ({ microBatch, microOrigs, microPrev }) => {
+            if (signal && signal.aborted) throw new Error('Cancelled by user.');
+            const retryPayload = microOrigs.map((txt, idx) => ({ id: idx, text: txt }));
+            try {
+              const retryParsed = await requestTranslationParsedWithFallback(
+                retryPayload,
+                microPrev,
+                targetLang,
+                fallbackModel,
+                signal,
+                Object.assign({}, ctx, { _noDeepRetry: true })
+              );
+              applyParsedItems(retryParsed, microBatch, microOrigs, true);
+            } catch (retryErr) {
+              if (retryErr && retryErr.message === 'Cancelled by user.') throw retryErr;
+              diag.logWarn('groq.translateRetry', retryErr);
             }
-          }
+          });
         }
       }
 
@@ -1168,6 +1273,19 @@ Rules:
       if (c._translated && distributeFn) distributeFn(c, origWordsByIdx[i]);
       delete c._translated;
     }
+
+    // Automatic on-device ML Kit safety net: rescue any cues that still failed after cloud retries
+    if (failed > 0 && !ctx._noLocalFallback && !(signal && signal.aborted) && isLocalMlKitAvailable(targetLang, ctx)) {
+      const leftover = batch.filter((c) => !received.has(c));
+      if (leftover.length > 0) {
+        try {
+          failed = await translateCuesViaLocalMlKit(leftover, targetLang, signal, ctx);
+        } catch (localErr) {
+          if (localErr && localErr.message === 'Cancelled by user.') throw localErr;
+          diag.logWarn('mlkit.fallback', localErr);
+        }
+      }
+    }
     return failed;
   }
 
@@ -1175,6 +1293,9 @@ Rules:
 
   async function translateCuesDirect(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
+    if (ctx.primaryModel === 'local-mlkit' && isLocalMlKitAvailable(targetLang, ctx)) {
+      return translateCuesViaLocalMlKit(batch, targetLang, signal, ctx);
+    }
     if (batch.length <= TRANSLATE_BATCH_SIZE) {
       return translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx);
     }
@@ -1184,7 +1305,7 @@ Rules:
       const subPrev = i >= 1 ? batch.slice(Math.max(0, i - 5), i).map((c) => c.text) : prevContext;
       subBatches.push({ slice, subPrev });
     }
-    const counts = await runWithConcurrency(subBatches, 2, async ({ slice, subPrev }) => {
+    const counts = await runWithConcurrency(subBatches, 3, async ({ slice, subPrev }) => {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       return translateCuesDirectSingle(slice, subPrev, targetLang, signal, ctx);
     });
@@ -1192,9 +1313,25 @@ Rules:
   }
 
   async function translateSegments(cueArr, targetLang, statusElRef, signal, concurrency = 4, ctx = {}) {
+    if (!Array.isArray(cueArr) || !cueArr.length) return 0;
+    if (ctx.primaryModel === 'local-mlkit' && isLocalMlKitAvailable(targetLang, ctx)) {
+      const localCtx = Object.assign({}, ctx, {
+        onStatus: (msg) => {
+          if (statusElRef) statusElRef.innerText = msg;
+          if (typeof ctx.onStatus === 'function') ctx.onStatus(msg);
+        }
+      });
+      const localFailed = await translateCuesViaLocalMlKit(cueArr, targetLang, signal, localCtx);
+      if (typeof ctx.onBatchTranslated === 'function') {
+        ctx.onBatchTranslated(0, 1, 1);
+      }
+      if (typeof ctx.setProgress === 'function') ctx.setProgress(98);
+      return localFailed;
+    }
+
     const batchSize = TRANSLATE_BATCH_SIZE;
     const failedCueSet = new Set();
-    const runCtx = Object.assign({}, ctx, { _failedCueSet: failedCueSet });
+    const runCtx = Object.assign({}, ctx, { _failedCueSet: failedCueSet, _noLocalFallback: true });
 
     const batches = [];
     for (let i = 0; i < cueArr.length; i += batchSize) {
@@ -1209,7 +1346,7 @@ Rules:
     await runWithConcurrency(batches, effConcurrency, async (bObj, _idx, workerSlot, isFirstForWorker) => {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
       if (isFirstForWorker && workerSlot > 0 && batches.length > 1) {
-        await abortableDelay(workerSlot * 100, signal);
+        await abortableDelay(workerSlot * 80, signal);
       }
       const { batchIndex, startLine, batch, prevContext } = bObj;
       await translateCuesDirect(batch, prevContext, targetLang, signal, runCtx);
@@ -1230,27 +1367,46 @@ Rules:
       if (typeof ctx.setProgress === 'function') ctx.setProgress(pct);
     });
 
-    // Final sequential verification sweep: mop up any cues that failed during parallel load
+    // Final fast parallel verification sweep for any cues that missed during parallel load
     if (failedCueSet.size > 0 && !(signal && signal.aborted)) {
       const allInvalid = Boolean(ctx.keyPool && !ctx.keyPool.hasValidKeys() && !ctx.geminiKey);
       if (!allInvalid) {
-        await abortableDelay(600, signal);
+        await abortableDelay(500, signal);
         const remainingIdxs = [];
         for (let i = 0; i < cueArr.length; i++) {
           if (failedCueSet.has(cueArr[i])) remainingIdxs.push(i);
         }
-        const sweepCtx = Object.assign({}, ctx, {
-          _failedCueSet: failedCueSet,
-          _allowEcho: true,
-          _isShiftRepair: true
-        });
-        for (let i = 0; i < remainingIdxs.length; i += 8) {
-          if (signal && signal.aborted) throw new Error('Cancelled by user.');
-          const sliceIdxs = remainingIdxs.slice(i, i + 8);
+        const sweepSlices = [];
+        for (let i = 0; i < remainingIdxs.length; i += 20) {
+          const sliceIdxs = remainingIdxs.slice(i, i + 20);
           const micro = sliceIdxs.map((idx) => cueArr[idx]);
           const firstIdx = sliceIdxs[0];
           const prevCtx = firstIdx > 0 ? cueArr.slice(Math.max(0, firstIdx - 3), firstIdx).map((c) => c.text) : [];
+          sweepSlices.push({ micro, prevCtx });
+        }
+        const sweepCtx = Object.assign({}, ctx, {
+          _failedCueSet: failedCueSet,
+          _allowEcho: true,
+          _isShiftRepair: true,
+          _noDeepRetry: true,
+          _noLocalFallback: true
+        });
+        await runWithConcurrency(sweepSlices, 3, async ({ micro, prevCtx }) => {
+          if (signal && signal.aborted) throw new Error('Cancelled by user.');
           await translateCuesDirectSingle(micro, prevCtx, targetLang, signal, sweepCtx);
+        });
+      }
+    }
+
+    // Ultimate on-device ML Kit safety net: rescue any remaining failed cues offline so 0 lines stay untranslated
+    if (failedCueSet.size > 0 && !(signal && signal.aborted) && isLocalMlKitAvailable(targetLang, ctx)) {
+      const leftover = cueArr.filter((c) => failedCueSet.has(c));
+      if (leftover.length > 0) {
+        try {
+          await translateCuesViaLocalMlKit(leftover, targetLang, signal, Object.assign({}, ctx, { _failedCueSet: failedCueSet }));
+        } catch (localErr) {
+          if (localErr && localErr.message === 'Cancelled by user.') throw localErr;
+          diag.logWarn('mlkit.sweepFallback', localErr);
         }
       }
     }

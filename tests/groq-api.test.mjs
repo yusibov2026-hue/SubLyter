@@ -743,3 +743,64 @@ test('translateCuesDirect detects tail-drop shift and repairs in 8-line micro-ba
   }
 });
 
+test('translateSegments with primaryModel=local-mlkit translates all cues offline in 1 call with 0 network requests', async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls++;
+    throw new Error('Network should not be called in local-mlkit mode');
+  };
+
+  try {
+    const cues = Array.from({ length: 85 }, (_, i) => ({
+      start: i,
+      end: i + 0.8,
+      text: `Offline line ${i}`
+    }));
+    const localBatchSizes = [];
+    const failed = await groqApi.translateSegments(cues, 'Russian', null, null, 4, {
+      primaryModel: 'local-mlkit',
+      localTranslateFn: async (texts) => {
+        localBatchSizes.push(texts.length);
+        return texts.map((t) => 'ЛОК_' + t);
+      }
+    });
+    assert.equal(failed, 0);
+    assert.equal(fetchCalls, 0);
+    assert.deepEqual(localBatchSizes, [85]);
+    assert.equal(cues[0].text, 'ЛОК_Offline line 0');
+    assert.equal(cues[84].text, 'ЛОК_Offline line 84');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateSegments automatically rescues cloud-failed cues via local ML Kit safety net', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('rate limit', { status: 429, headers: { 'retry-after': '12' } });
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = [
+      { start: 0, end: 1.5, text: 'Hold on!' },
+      { start: 1.6, end: 3.0, text: 'We made it!' }
+    ];
+    let rescuedCount = 0;
+    const failed = await groqApi.translateSegments(cues, 'Russian', null, null, 2, {
+      keyPool: pool,
+      primaryModel: 'llama-3.3-70b-versatile',
+      localTranslateFn: async (texts) => {
+        rescuedCount = texts.length;
+        return texts.map((t) => 'СПАСЕНО_' + t);
+      }
+    });
+    assert.equal(failed, 0);
+    assert.equal(rescuedCount, 2);
+    assert.equal(cues[0].text, 'СПАСЕНО_Hold on!');
+    assert.equal(cues[1].text, 'СПАСЕНО_We made it!');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+

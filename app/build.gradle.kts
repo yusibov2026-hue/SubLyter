@@ -24,8 +24,8 @@ android {
         applicationId = "com.fromsub.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 148
-        versionName = "1.6.27"
+        versionCode = 149
+        versionName = "1.6.28"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -114,4 +114,5 @@ dependencies {
 
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("com.google.mlkit:translate:17.0.3")
 }

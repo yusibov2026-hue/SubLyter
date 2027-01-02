@@ -1369,7 +1369,15 @@
     }
     const geminiKey = (geminiKeyInput && geminiKeyInput.value.trim()) || storageMod.getGeminiKeyFromKeystore();
     const geminiModel = (geminiModelSelect && geminiModelSelect.value) || 'gemini-2.5-flash';
-    if (!getApiKeys().length && !geminiKey) {
+    const selectedDualLlm = (llmModelEl && llmModelEl.value) || 'llama-3.3-70b-versatile';
+    const nativeBr = bridgeMod.getBridge();
+    const canDualLocal = Boolean(
+      selectedDualLlm === 'local-mlkit' &&
+      nativeBr &&
+      typeof nativeBr.translateBatchLocalAsync === 'function' &&
+      (typeof nativeBr.isLocalTranslateSupported !== 'function' || nativeBr.isLocalTranslateSupported(String(dualLang || '')))
+    );
+    if (!getApiKeys().length && !geminiKey && !canDualLocal) {
       if (statusElRef) statusElRef.textContent = t('status.missingApiGen');
       return;
     }
