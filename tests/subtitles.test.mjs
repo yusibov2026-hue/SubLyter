@@ -1096,6 +1096,27 @@ test('mergeChunkResults rescues missed pre-cutoff overlap phrase and deduplicate
   assert.ok(texts.includes('Next sentence after seam'));
 });
 
+test('groupDualCuePairs zero-gap fallback never leaves overlapping main cues with null secondary cue', () => {
+  const main = [
+    { start: 0.0, end: 1.4, text: "I'm going to need a miracle.", words: [] },
+    { start: 1.5, end: 3.8, text: 'Pray. Is it pray?', words: [] }
+  ];
+  const secondary = [
+    { start: 0.0, end: 3.8, text: 'Мне понадобится чудо. Молись.', words: [] }
+  ];
+
+  const wordPaired = subtitles.groupDualCuePairs(main, secondary, { noMerge: true });
+  assert.equal(wordPaired.main.length, 2);
+  assert.equal(wordPaired.orig.length, 2);
+  assert.ok(wordPaired.orig[0] && wordPaired.orig[0].text, 'first main cue must not lose secondary track');
+  assert.ok(wordPaired.orig[1] && wordPaired.orig[1].text, 'second main cue must not lose secondary track');
+
+  const fullPaired = subtitles.groupDualCuePairs(main, secondary, { noMerge: false });
+  assert.equal(fullPaired.main.length, 2);
+  assert.ok(fullPaired.orig[0] && fullPaired.orig[0].text);
+  assert.ok(fullPaired.orig[1] && fullPaired.orig[1].text);
+});
+
 
 
 

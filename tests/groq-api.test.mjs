@@ -610,3 +610,178 @@ test('translateCuesDirect detects severe ID shift in batch and repairs in 8-line
     globalThis.fetch = originalFetch;
   }
 });
+
+test('translateCuesDirect salvages truncated JSON and retries >15 missing cues in micro-batches', async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (_url, opts) => {
+    calls++;
+    const body = JSON.parse(opts.body);
+    const items = JSON.parse(body.messages[1].content).items;
+    if (calls === 1) {
+      // Simulate truncated JSON that cuts off after item 3 out of 22 (18 missing -> exceeds old 15 cap)
+      const truncated = '{"items":[{"id":0,"text":"ПЕР_0"},{"id":1,"text":"ПЕР_1"},{"id":2,"text":"ПЕР_2"},{"id":3,"text":"ПЕР_3"},{"id":4,"text":"ОБРЕЗ';
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: truncated } }]
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            items: items.map((it) => ({ id: it.id, text: `ПЕР_${it.text}` }))
+          })
+        }
+      }]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = Array.from({ length: 22 }, (_, i) => ({
+      start: i,
+      end: i + 0.9,
+      text: `English line ${i}`
+    }));
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
+    assert.equal(failed, 0);
+    assert.equal(cues[0].text, 'ПЕР_0');
+    assert.equal(cues[3].text, 'ПЕР_3');
+    assert.equal(cues[4].text, 'ПЕР_English line 4');
+    assert.equal(cues[21].text, 'ПЕР_English line 21');
+    assert.ok(calls >= 3, `expected truncated salvage + micro-batch retries, got ${calls}`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateCuesDirect retries untranslated English echoes for Russian target', async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (_url, opts) => {
+    calls++;
+    const body = JSON.parse(opts.body);
+    const items = JSON.parse(body.messages[1].content).items;
+    if (calls === 1) {
+      return new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              items: [
+                { id: 0, text: 'Мне понадобится чудо.' },
+                { id: 1, text: 'Pray. Is it pray?' } // echoed verbatim!
+              ]
+            })
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            items: items.map((it) => ({ id: it.id, text: 'Молись. Это молитва?' }))
+          })
+        }
+      }]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = [
+      { start: 0, end: 2, text: "I'm going to need a miracle." },
+      { start: 2, end: 4, text: 'Pray. Is it pray?' }
+    ];
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
+    assert.equal(failed, 0);
+    assert.equal(cues[0].text, 'Мне понадобится чудо.');
+    assert.equal(cues[1].text, 'Молись. Это молитва?');
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateCuesDirect falls back to Gemini when all Groq models fail', async () => {
+  const originalFetch = globalThis.fetch;
+  let hitGemini = false;
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('generativelanguage.googleapis.com')) {
+      hitGemini = true;
+      const body = JSON.parse(opts.body);
+      const items = JSON.parse(body.contents[0].parts[0].text).items;
+      return new Response(JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                items: items.map((it) => ({ id: it.id, text: 'ГЕМИНИ_' + it.text }))
+              })
+            }]
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('rate limit', { status: 429, headers: { 'retry-after': '12' } });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = [{ start: 0, end: 2, text: 'Get on the train.' }];
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, {
+      keyPool: pool,
+      geminiKey: 'gem_backup_key',
+      geminiModel: 'gemini-helium'
+    });
+    assert.equal(failed, 0);
+    assert.equal(hitGemini, true);
+    assert.equal(cues[0].text, 'ГЕМИНИ_Get on the train.');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateCuesDirect detects tail-drop shift and repairs in 8-line micro-batches', async () => {
+  const originalFetch = globalThis.fetch;
+  const sizes = [];
+  let callNum = 0;
+  globalThis.fetch = async (_url, opts) => {
+    callNum++;
+    const body = JSON.parse(opts.body);
+    const items = JSON.parse(body.messages[1].content).items;
+    sizes.push(items.length);
+    if (callNum === 1) {
+      // Simulate dropping the last 2 items of a 12-line batch (classic mid-batch shift signature)
+      const partial = items.slice(0, 10).map((it) => ({ id: it.id, text: 'SHIFT_' + it.text }));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ items: partial }) } }]
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            items: items.map((it) => ({ id: it.id, text: 'OK_' + it.text }))
+          })
+        }
+      }]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = Array.from({ length: 12 }, (_, i) => ({
+      start: i,
+      end: i + 0.8,
+      text: `Sentence number ${i}`
+    }));
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
+    assert.equal(failed, 0);
+    assert.deepEqual(sizes, [12, 8, 4]);
+    assert.equal(cues[11].text, 'OK_Sentence number 11');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

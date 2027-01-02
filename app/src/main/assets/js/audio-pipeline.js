@@ -286,6 +286,44 @@
       onLivePublish(file, isFirstStart);
     }
 
+    const liveKeyCount = (groqCtx && groqCtx.keyPool && typeof groqCtx.keyPool.getKeys === 'function')
+      ? Math.max(1, groqCtx.keyPool.getKeys().length)
+      : 1;
+    const maxStreamTranslateConcurrent = Math.min(3, Math.max(1, liveKeyCount));
+    let activeStreamTranslations = 0;
+    const streamTranslateQueue = [];
+
+    function runInTranslateSlot(fn) {
+      return new Promise((resolve, reject) => {
+        const start = () => {
+          activeStreamTranslations++;
+          Promise.resolve().then(fn).then(
+            (val) => {
+              activeStreamTranslations--;
+              if (streamTranslateQueue.length > 0) {
+                const next = streamTranslateQueue.shift();
+                if (next) next();
+              }
+              resolve(val);
+            },
+            (err) => {
+              activeStreamTranslations--;
+              if (streamTranslateQueue.length > 0) {
+                const next = streamTranslateQueue.shift();
+                if (next) next();
+              }
+              reject(err);
+            }
+          );
+        };
+        if (activeStreamTranslations < maxStreamTranslateConcurrent) {
+          start();
+        } else {
+          streamTranslateQueue.push(start);
+        }
+      });
+    }
+
     function translateChunkCues(cIdx, chunkItem) {
       const chunkCues = sliceChunkToCues(chunkItem);
       const origClone = chunkCues.length > 0 ? subtitlesMod.cloneCues(chunkCues) : [];
@@ -294,23 +332,31 @@
         flushLiveOriginalCues();
       }
       if (chunkCues.length > 0) {
-        const prevCtx = streamContextLines.slice(-5);
-        if (cIdx >= highestTranslatedIdx) {
-          highestTranslatedIdx = cIdx;
-          streamContextLines = chunkCues.map((c) => c.text);
-        }
+        const origTexts = origClone.map((c) => String((c && c.text) || ''));
         const dualClone = dualLang ? subtitlesMod.cloneCues(origClone) : null;
-        const mainPromise = targetLang
-          ? groqMod.translateCuesDirect(chunkCues, prevCtx, targetLang, signal, groqCtx)
-          : Promise.resolve(0);
-        const dualPromise = dualClone
-          ? groqMod.translateCuesDirect(dualClone, prevCtx, dualLang, signal, groqCtx).catch((err) => {
-              if (err && err.message === 'Cancelled by user.') throw err;
-              diag.logWarn('pipeline.liveDualTranslate', err);
-              return dualClone.length;
-            })
-          : Promise.resolve(0);
-        const p = Promise.all([mainPromise, dualPromise]).then(([failedCount, dualFailedCount]) => {
+        const p = runInTranslateSlot(async () => {
+          if (signal.aborted) return 0;
+          const prevCtx = streamContextLines.slice(-5);
+          if (cIdx >= highestTranslatedIdx) {
+            highestTranslatedIdx = cIdx;
+            streamContextLines = origTexts.slice();
+          }
+          const mainFailedSet = new Set();
+          const dualFailedSet = new Set();
+          const mainCtx = Object.assign({}, groqCtx, { _failedCueSet: mainFailedSet });
+          const dualCtx = Object.assign({}, groqCtx, { _failedCueSet: dualFailedSet });
+          const mainPromise = targetLang
+            ? groqMod.translateCuesDirect(chunkCues, prevCtx, targetLang, signal, mainCtx)
+            : Promise.resolve(0);
+          const dualPromise = dualClone
+            ? groqMod.translateCuesDirect(dualClone, prevCtx, dualLang, signal, dualCtx).catch((err) => {
+                if (err && err.message === 'Cancelled by user.') throw err;
+                diag.logWarn('pipeline.liveDualTranslate', err);
+                dualClone.forEach((c) => dualFailedSet.add(c));
+                return dualClone.length;
+              })
+            : Promise.resolve(0);
+          const [failedCount, dualFailedCount] = await Promise.all([mainPromise, dualPromise]);
           if (signal.aborted) return failedCount;
           if (!isBatchMode) {
             liveChunkCuesMap.set(cIdx, chunkCues);
@@ -320,10 +366,10 @@
             }
           }
           if (targetLang && failedCount < chunkCues.length) {
-            pipelineTranslatedCuesMap.set(cIdx, chunkCues);
+            pipelineTranslatedCuesMap.set(cIdx, { cues: chunkCues, origTexts, failedSet: mainFailedSet });
           }
           if (dualClone && pipelineDualCuesMap && dualFailedCount < dualClone.length) {
-            pipelineDualCuesMap.set(cIdx, dualClone);
+            pipelineDualCuesMap.set(cIdx, { cues: dualClone, origTexts, failedSet: dualFailedSet });
           }
           onStreamTranslated();
           flushLiveCues();
@@ -468,7 +514,7 @@
       const keyCount = Math.max(1, getApiKeys().length, dgLen);
       return Math.min(8, Math.max(3, keyCount * 3));
     };
-    const getTranslateConcurrency = () => Math.min(6, Math.max(2, Math.max(1, getApiKeys().length) * 2));
+    const getTranslateConcurrency = () => Math.min(4, Math.max(2, Math.max(1, getApiKeys().length) * 2));
 
     let streamTranslatedChunks = 0;
     let updateStreamProgress = () => {};
@@ -1556,63 +1602,134 @@
 
         const latestCached = getCachedWhisper();
         let translationWarn = '';
+
+        const normMatchText = (s) => String(s || '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const reconcileStreamedTrack = async (baseCues, chunkMap, langName, concurrency) => {
+          if (!baseCues.length) return 0;
+          const verifiedPool = [];
+          const sortedKeys = Array.from(chunkMap.keys()).sort((a, b) => a - b);
+          for (const k of sortedKeys) {
+            const entry = chunkMap.get(k);
+            if (!entry) continue;
+            const list = Array.isArray(entry) ? entry : entry.cues;
+            const origTexts = Array.isArray(entry.origTexts) ? entry.origTexts : null;
+            const failedSet = entry.failedSet instanceof Set ? entry.failedSet : null;
+            if (!Array.isArray(list)) continue;
+            for (let i = 0; i < list.length; i++) {
+              const sc = list[i];
+              if (!sc || !String(sc.text || '').trim()) continue;
+              if (failedSet && failedSet.has(sc)) continue;
+              verifiedPool.push({
+                start: Number(sc.start) || 0,
+                end: Number(sc.end) || 0,
+                origNorm: origTexts ? normMatchText(origTexts[i]) : '',
+                text: String(sc.text).trim(),
+                used: false
+              });
+            }
+          }
+
+          if (!verifiedPool.length) {
+            return groqMod.translateSegments(baseCues, langName, statusEl, signal, concurrency, groqCtx);
+          }
+
+          const origBaseTexts = baseCues.map((c) => String((c && c.text) || ''));
+          const missingIdxs = [];
+          let poolCursor = 0;
+          for (let i = 0; i < baseCues.length; i++) {
+            const bc = baseCues[i];
+            const bStart = Number(bc.start) || 0;
+            const bEnd = Number(bc.end) || bStart;
+            const bOrigNorm = normMatchText(bc.text);
+            while (poolCursor < verifiedPool.length && verifiedPool[poolCursor].end < bStart - 1.5) {
+              poolCursor++;
+            }
+            let bestMatch = null;
+            let bestScore = Infinity;
+            for (let j = poolCursor; j < verifiedPool.length; j++) {
+              const cand = verifiedPool[j];
+              if (cand.start > bEnd + 1.5) break;
+              if (cand.used) continue;
+              const startDiff = Math.abs(cand.start - bStart);
+              const endDiff = Math.abs(cand.end - bEnd);
+              if (startDiff > 0.5 || endDiff > 0.65) continue;
+              if (cand.origNorm && bOrigNorm && cand.origNorm !== bOrigNorm) continue;
+              const score = startDiff + endDiff;
+              if (score < bestScore) {
+                bestScore = score;
+                bestMatch = cand;
+              }
+            }
+            if (bestMatch) {
+              bestMatch.used = true;
+              const origWords = Array.isArray(bc.words) && bc.words.length
+                ? bc.words.map((w) => ({ start: w.start, end: w.end }))
+                : null;
+              bc.text = bestMatch.text;
+              if (typeof subtitlesMod.distributeWords === 'function') {
+                subtitlesMod.distributeWords(bc, origWords);
+              }
+            } else {
+              missingIdxs.push(i);
+            }
+          }
+
+          if (!missingIdxs.length) return 0;
+          if (missingIdxs.length >= Math.ceil(baseCues.length * 0.65)) {
+            const freshBase = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
+            const failedAll = await groqMod.translateSegments(freshBase, langName, statusEl, signal, concurrency, groqCtx);
+            baseCues.length = 0;
+            baseCues.push(...freshBase);
+            return failedAll;
+          }
+
+          // Translate ONLY missing/seam/failed cues while preserving surrounding context
+          const missingFailedSet = new Set();
+          const repairCtx = Object.assign({}, groqCtx, { _failedCueSet: missingFailedSet });
+          const groups = [];
+          let curGrp = [];
+          for (let k = 0; k < missingIdxs.length; k++) {
+            const idx = missingIdxs[k];
+            if (curGrp.length >= 35 || (curGrp.length > 0 && idx - curGrp[curGrp.length - 1] > 3)) {
+              groups.push(curGrp);
+              curGrp = [];
+            }
+            curGrp.push(idx);
+          }
+          if (curGrp.length) groups.push(curGrp);
+
+          for (let gi = 0; gi < groups.length; gi++) {
+            if (signal.aborted) throw new Error('Cancelled by user.');
+            const grp = groups[gi];
+            const firstIdx = grp[0];
+            const prevCtx = firstIdx > 0 ? origBaseTexts.slice(Math.max(0, firstIdx - 5), firstIdx) : [];
+            const slice = grp.map((idx) => baseCues[idx]);
+            await groqMod.translateCuesDirect(slice, prevCtx, langName, signal, repairCtx);
+          }
+          return missingFailedSet.size;
+        };
+
         if (!targetLang) {
           setCues(subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled));
         } else if (latestCached.translations[targetLang]) {
           setCues(subtitlesMod.cloneCues(latestCached.translations[targetLang]));
         } else if (pipelineTranslatedCuesMap.size > 0) {
           const expectedCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
-          let streamedCues = [];
-          const sortedKeys = Array.from(pipelineTranslatedCuesMap.keys()).sort((a, b) => a - b);
-          for (const k of sortedKeys) {
-            const chCues = pipelineTranslatedCuesMap.get(k);
-            if (chCues && chCues.length) streamedCues.push(...chCues);
-          }
-          streamedCues = typeof subtitlesMod.normalizeCueSequence === 'function'
-            ? subtitlesMod.normalizeCueSequence(streamedCues)
-            : streamedCues.sort((a, b) => a.start - b.start);
-          const allStreamChunksTranslated = chunkIndicesWithSpeech.size > 0
-            ? Array.from(chunkIndicesWithSpeech).every((idx) => pipelineTranslatedCuesMap.has(idx))
-            : sortedKeys.length > 0;
+          const translateConcurrency = getTranslateConcurrency();
+          const failed = await reconcileStreamedTrack(expectedCues, pipelineTranslatedCuesMap, targetLang, translateConcurrency);
           pipelineTranslatedCuesMap.clear();
-          const translateConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
-          if (streamedCues.length > 0 && allStreamChunksTranslated) {
-            const missingCues = expectedCues.filter((ec) => {
-              const minOv = Math.min(0.15, Math.max(0.03, (ec.end - ec.start) * 0.3));
-              return !streamedCues.some((sc) => (Math.min(ec.end, sc.end) - Math.max(ec.start, sc.start)) > minOv);
-            });
-            if (missingCues.length === 0) {
-              setCues(streamedCues);
-              latestCached.translations[targetLang] = subtitlesMod.cloneCues(streamedCues);
-            } else if (missingCues.length <= Math.max(12, Math.ceil(expectedCues.length * 0.15))) {
-              const failedMissing = await groqMod.translateCuesDirect(missingCues, [], targetLang, signal, groqCtx);
-              if (failedMissing > 0) translationWarn = t('status.untranslatedWarn', { n: failedMissing });
-              const combined = streamedCues.concat(missingCues);
-              streamedCues = typeof subtitlesMod.normalizeCueSequence === 'function'
-                ? subtitlesMod.normalizeCueSequence(combined)
-                : combined.sort((a, b) => a.start - b.start);
-              setCues(streamedCues);
-              if (failedMissing < missingCues.length) {
-                latestCached.translations[targetLang] = subtitlesMod.cloneCues(streamedCues);
-              }
-            } else {
-              const failed = await groqMod.translateSegments(expectedCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
-              if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });
-              if (failed < expectedCues.length) {
-                latestCached.translations[targetLang] = subtitlesMod.cloneCues(expectedCues);
-              }
-              setCues(expectedCues);
-            }
-          } else {
-            const failed = await groqMod.translateSegments(expectedCues, targetLang, statusEl, signal, translateConcurrency, groqCtx);
-            if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });
-            if (failed < expectedCues.length) {
-              latestCached.translations[targetLang] = subtitlesMod.cloneCues(expectedCues);
-            }
-            setCues(expectedCues);
+          if (failed > 0) translationWarn = t('status.untranslatedWarn', { n: failed });
+          if (failed < expectedCues.length) {
+            latestCached.translations[targetLang] = subtitlesMod.cloneCues(expectedCues);
           }
+          setCues(expectedCues);
         } else {
-          const translateConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
+          const translateConcurrency = getTranslateConcurrency();
           const freshCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
           let translateCtx = groqCtx;
           if (!isBatchMode) {
@@ -1669,30 +1786,12 @@
           latestCached.rawSegments.length
         ) {
           const dualBaseCues = subtitlesMod.buildCues(latestCached.rawSegments, latestCached.rawWords, smartSplitEnabled);
-          let dualReadyCues = null;
-          if (pipelineDualCuesMap.size > 0) {
-            const dSortedKeys = Array.from(pipelineDualCuesMap.keys()).sort((a, b) => a - b);
-            const dStreamed = [];
-            for (const k of dSortedKeys) {
-              const arr = pipelineDualCuesMap.get(k);
-              if (arr && arr.length) dStreamed.push(...arr);
-            }
-            const dAllCovered = chunkIndicesWithSpeech.size > 0
-              ? Array.from(chunkIndicesWithSpeech).every((idx) => pipelineDualCuesMap.has(idx))
-              : true;
-            if (dAllCovered && dStreamed.length === dualBaseCues.length) {
-              dualReadyCues = dStreamed;
-            }
-          }
-          if (!dualReadyCues && dualBaseCues.length > 0) {
-            const dualConcurrency = isBatchMode ? getBatchConcurrency() : getTranslateConcurrency();
-            const dFailed = await groqMod.translateSegments(dualBaseCues, activeSecondDualLang, statusEl, signal, dualConcurrency, groqCtx);
-            if (dFailed < dualBaseCues.length) {
-              dualReadyCues = dualBaseCues;
-            }
-          }
-          if (dualReadyCues && dualReadyCues.length) {
-            latestCached.translations[activeSecondDualLang] = subtitlesMod.cloneCues(dualReadyCues);
+          const dualConcurrency = getTranslateConcurrency();
+          const dFailed = pipelineDualCuesMap.size > 0
+            ? await reconcileStreamedTrack(dualBaseCues, pipelineDualCuesMap, activeSecondDualLang, dualConcurrency)
+            : await groqMod.translateSegments(dualBaseCues, activeSecondDualLang, statusEl, signal, dualConcurrency, groqCtx);
+          if (dFailed < dualBaseCues.length && dualBaseCues.length > 0) {
+            latestCached.translations[activeSecondDualLang] = subtitlesMod.cloneCues(dualBaseCues);
           }
         }
         pipelineDualCuesMap.clear();
@@ -1739,7 +1838,11 @@
         actionRow.style.display = 'flex';
         setStatus((startFromSec === 0 ? t('status.doneSaved') : t('status.doneLoaded')) + translationWarn);
         if (typeof setLiveOriginalCues === 'function') setLiveOriginalCues([]);
-        if (typeof setLiveDualCues === 'function') setLiveDualCues([]);
+        if (typeof setLiveDualCues === 'function') {
+          if (!activeSecondDualLang || (latestCached.translations && latestCached.translations[activeSecondDualLang])) {
+            setLiveDualCues([]);
+          }
+        }
         setupPlayer(file);
         generationCompletedOk = true;
 

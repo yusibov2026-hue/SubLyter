@@ -761,6 +761,46 @@
           pairedOrigByMain[bestIdx].push(oc);
         }
       }
+      // Zero-gap fallback pass: ensure no mainCue within origCues' timeline is left with an empty secondary slot
+      let oCursor = 0;
+      for (let mi = 0; mi < mainCues.length; mi++) {
+        if (pairedOrigByMain[mi].length > 0) continue;
+        const mc = mainCues[mi];
+        if (!mc) continue;
+        const mStart = Number(mc.start) || 0;
+        const mEnd = Math.max(Number(mc.end) || mStart + 0.05, mStart + 0.05);
+        const mMid = (mStart + mEnd) * 0.5;
+        while (oCursor < origCues.length - 1 && (Number(origCues[oCursor].end) || 0) < mStart - 0.8) {
+          oCursor++;
+        }
+        let bestOc = null;
+        let bestOv = 0;
+        let nearestOc = null;
+        let nearestDist = Infinity;
+        for (let oi = Math.max(0, oCursor - 2); oi < origCues.length; oi++) {
+          const oc = origCues[oi];
+          if (!oc) continue;
+          const oStart = Number(oc.start) || 0;
+          const oEnd = Math.max(Number(oc.end) || oStart + 0.05, oStart + 0.05);
+          if (oStart > mEnd + 0.8 && oi > oCursor + 2) break;
+          const ov = Math.min(mEnd, oEnd) - Math.max(mStart, oStart);
+          if (ov > bestOv) {
+            bestOv = ov;
+            bestOc = oc;
+          }
+          const oMid = (oStart + oEnd) * 0.5;
+          const dist = Math.abs(oMid - mMid);
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            nearestOc = oc;
+          }
+        }
+        if (bestOc && bestOv > 0) {
+          pairedOrigByMain[mi].push(bestOc);
+        } else if (nearestOc && nearestDist <= 0.45) {
+          pairedOrigByMain[mi].push(nearestOc);
+        }
+      }
     }
 
     const basePairs = mainCues.map((mc, i) => ({
@@ -777,6 +817,10 @@
             start: p.main.start,
             end: p.main.end
           });
+          const ws = Array.isArray(p.orig.words) ? p.orig.words : [];
+          if (!ws.length || ws[0].start > p.main.end || ws[ws.length - 1].end < p.main.start) {
+            distributeWords(locked, p.main.words || null);
+          }
           return locked;
         })
       };

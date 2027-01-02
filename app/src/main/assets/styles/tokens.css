@@ -480,58 +480,13 @@ button#btn.cancel-mode:active { transform: scale(0.97); }
 #openBtn:active { transform: scale(0.96); }
 
 #status {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 100%;
-  margin: 10px auto 2px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, 0.08));
-  color: #cbd5e1;
-  font-family: 'Roboto Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.3;
+  color: #dbe2ef;
+  font-size: 13.5px;
+  line-height: 1.5;
   font-weight: 500;
-  letter-spacing: 0.025em;
-  font-variant-numeric: tabular-nums;
+  margin: 10px 4px 2px;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  box-sizing: border-box;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
-#status::before {
-  content: '';
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.85;
-}
-#status.is-busy::before {
-  animation: statusDotPulse 1.3s ease-in-out infinite;
-}
-#status.is-done::before {
-  background: #34d399;
-  animation: none;
-}
-@keyframes statusDotPulse {
-  0%, 100% { opacity: 0.35; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.15); }
-}
-#status:has(.status-api-hint) {
-  white-space: normal;
-  border-radius: 14px;
-  font-family: inherit;
-  letter-spacing: 0;
-}
-#status:has(.status-api-hint)::before { display: none; }
 #status:empty { display: none; }
 
 .status-api-hint {
@@ -590,12 +545,8 @@ body[data-m3-mode="light"] .file-box {
 body[data-m3-mode="light"] #model option,
 body[data-m3-mode="light"] #translateLang option { background-color: #ffffff; color: #111520; }
 body[data-m3-mode="light"] #fileName,
-body[data-m3-mode="light"] #voiceFileName { color: #222c3c; }
-body[data-m3-mode="light"] #status {
-  color: #334155;
-  background: color-mix(in srgb, var(--bg-elevated) 92%, #ffffff);
-  border-color: rgba(15, 23, 42, 0.1);
-}
+body[data-m3-mode="light"] #voiceFileName,
+body[data-m3-mode="light"] #status { color: #222c3c; }
 body[data-m3-mode="light"] .status-settings-btn {
   background: color-mix(in srgb, var(--accent) 14%, var(--bg-elevated));
   color: var(--accent);

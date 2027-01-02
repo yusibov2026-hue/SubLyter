@@ -674,6 +674,8 @@ Rules:
 
   async function requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, ctx = {}) {
     const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
+    const isGptOss = String(modelName).startsWith('openai/gpt-oss');
+    const tokenBudget = Math.min(8192, Math.max(2048, payload.length * (isGptOss ? 180 : 140)));
 
     return fetchGroqWithRotation(
       'https://api.groq.com/openai/v1/chat/completions',
@@ -685,7 +687,9 @@ Rules:
         },
         body: JSON.stringify({
           model: modelName,
-          ...(String(modelName).startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
+          ...(isGptOss
+            ? { reasoning_effort: 'low', max_completion_tokens: tokenBudget }
+            : { max_tokens: tokenBudget }),
           temperature: 0.2,
           response_format: { type: 'json_object' },
           messages: [
@@ -701,7 +705,7 @@ Rules:
   }
 
   async function requestGeminiTranslationBatch(payload, prevContext, targetLang, signal, ctx = {}) {
-    const model = ctx.geminiModel || 'gemini-2.5-flash';
+    const model = ctx.geminiModelOverride || ctx.geminiModel || 'gemini-2.5-flash';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
     const genCfg = { responseMimeType: 'application/json', temperature: 0.2 };
@@ -722,6 +726,152 @@ Rules:
         generationConfig: genCfg
       })
     }, 60000, signal);
+  }
+
+  const NON_LATIN_TARGET_LANGS = new Set([
+    'russian', 'ukrainian', 'belarusian', 'bulgarian', 'serbian', 'kazakh', 'kyrgyz', 'tajik',
+    'arabic', 'persian', 'hebrew', 'greek', 'armenian', 'georgian', 'hindi', 'bengali',
+    'tamil', 'thai', 'chinese (simplified)', 'chinese (traditional)', 'japanese', 'korean', 'urdu'
+  ]);
+
+  function isLikelyUntranslatedEcho(sourceText, translatedText, targetLang) {
+    const src = String(sourceText || '').trim();
+    const tr = String(translatedText || '').trim();
+    if (!src || !tr) return false;
+    const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+    const ns = norm(src);
+    const nt = norm(tr);
+    if (!ns || ns !== nt) return false;
+    const langLower = String(targetLang || '').trim().toLowerCase();
+    if (NON_LATIN_TARGET_LANGS.has(langLower)) {
+      const latinLetters = (src.match(/[A-Za-z]/g) || []).length;
+      if (latinLetters >= 3) return true;
+      return false;
+    }
+    const alphaWords = src.match(/\p{L}{2,}/gu) || [];
+    return alphaWords.length >= 3;
+  }
+
+  function normalizeParsedTranslationObj(raw, expectedCount) {
+    let arr = null;
+    if (Array.isArray(raw)) {
+      arr = raw;
+    } else if (raw && typeof raw === 'object') {
+      const listKeys = ['items', 'translations', 'subtitles', 'lines', 'results', 'data'];
+      for (let i = 0; i < listKeys.length; i++) {
+        if (Array.isArray(raw[listKeys[i]])) {
+          arr = raw[listKeys[i]];
+          break;
+        }
+      }
+      if (!arr) {
+        // Fallback: object keyed by numeric IDs {"0": "...", "1": "..."}
+        const entries = Object.entries(raw);
+        const mapped = [];
+        for (let i = 0; i < entries.length; i++) {
+          const [k, v] = entries[i];
+          if (/^\d+$/.test(k) && typeof v === 'string' && v.trim()) {
+            mapped.push({ id: Number(k), text: v.trim() });
+          }
+        }
+        if (mapped.length > 0) arr = mapped;
+      }
+    }
+    if (!Array.isArray(arr) || !arr.length) return null;
+
+    const items = [];
+    for (let i = 0; i < arr.length; i++) {
+      const entry = arr[i];
+      if (typeof entry === 'string') {
+        if (entry.trim()) items.push({ id: i, text: entry.trim() });
+      } else if (entry && typeof entry === 'object') {
+        const idVal = entry.id !== undefined ? Number(entry.id) : (entry.index !== undefined ? Number(entry.index) : i);
+        const txtVal = typeof entry.text === 'string'
+          ? entry.text
+          : (typeof entry.translation === 'string' ? entry.translation : (typeof entry.line === 'string' ? entry.line : ''));
+        if (Number.isInteger(idVal) && txtVal.trim()) {
+          items.push({ id: idVal, text: txtVal.trim() });
+        }
+      }
+    }
+    if (!items.length) return null;
+
+    // Auto-fix 1-based indexing (e.g. LLM returned ids 1..N with no 0)
+    if (expectedCount > 0) {
+      const hasZero = items.some((it) => it.id === 0);
+      const allOneBased = !hasZero && items.every((it) => it.id >= 1 && it.id <= expectedCount);
+      if (allOneBased) {
+        for (let i = 0; i < items.length; i++) items[i].id -= 1;
+      }
+    }
+    return { items };
+  }
+
+  function parseTranslationResponse(rawText, expectedCount) {
+    const cleaned = String(rawText || '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+    if (!cleaned) return null;
+
+    const tryParse = (s) => {
+      try {
+        return JSON.parse(s);
+      } catch (_) {
+        return null;
+      }
+    };
+
+    let obj = tryParse(cleaned);
+    if (!obj) {
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        obj = tryParse(cleaned.slice(firstBrace, lastBrace + 1));
+      }
+    }
+    if (!obj) {
+      const firstBracket = cleaned.indexOf('[');
+      const lastBracket = cleaned.lastIndexOf(']');
+      if (firstBracket >= 0 && lastBracket > firstBracket) {
+        obj = tryParse(cleaned.slice(firstBracket, lastBracket + 1));
+      }
+    }
+    if (obj) {
+      const normalized = normalizeParsedTranslationObj(obj, expectedCount);
+      if (normalized) return normalized;
+    }
+
+    // Salvage complete {"id": N, "text": "..."} pairs from truncated or slightly malformed JSON
+    const salvaged = [];
+    const seenIds = new Set();
+    const pairRe1 = /"id"\s*:\s*"?(\d+)"?\s*,\s*"text"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+    const pairRe2 = /"text"\s*:\s*"((?:\\.|[^"\\])*)"\s*,\s*"id"\s*:\s*"?(\d+)"?/g;
+    let m;
+    while ((m = pairRe1.exec(cleaned)) !== null) {
+      const idNum = Number(m[1]);
+      if (seenIds.has(idNum)) continue;
+      let textVal = m[2];
+      try { textVal = JSON.parse('"' + m[2] + '"'); } catch (_) {}
+      if (String(textVal || '').trim()) {
+        seenIds.add(idNum);
+        salvaged.push({ id: idNum, text: String(textVal).trim() });
+      }
+    }
+    if (!salvaged.length) {
+      while ((m = pairRe2.exec(cleaned)) !== null) {
+        const idNum = Number(m[2]);
+        if (seenIds.has(idNum)) continue;
+        let textVal = m[1];
+        try { textVal = JSON.parse('"' + m[1] + '"'); } catch (_) {}
+        if (String(textVal || '').trim()) {
+          seenIds.add(idNum);
+          salvaged.push({ id: idNum, text: String(textVal).trim() });
+        }
+      }
+    }
+    return salvaged.length ? normalizeParsedTranslationObj({ items: salvaged }, expectedCount) : null;
   }
 
   const llmModelCooldowns = new Map();
@@ -749,26 +899,97 @@ Rules:
     return ready.concat(cooling.map((x) => x.m));
   }
 
-  async function requestTranslationWithModelFallback(payload, prevContext, targetLang, primaryModel, signal, ctx = {}) {
-    const chain = buildTranslationModelChain(primaryModel);
-    let lastRes = null;
-    for (let idx = 0; idx < chain.length; idx++) {
-      const modelName = chain[idx];
-      const hasNext = idx < chain.length - 1;
-      const reqCtx = hasNext ? Object.assign({}, ctx, { fastFailOn429: true }) : ctx;
-      const res = await requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, reqCtx);
-      if (res && res.ok) return res;
-      lastRes = res;
-      if (res && res.status === 429) {
-        const ra = parseInt((res.headers && res.headers.get && res.headers.get('retry-after')) || '0', 10);
-        const cooldownMs = Math.max(8, Math.min(60, ra > 0 ? ra : 15)) * 1000;
-        llmModelCooldowns.set(modelName, Date.now() + cooldownMs);
-        diag.logWarn('groq.translate429Switch', `${modelName} rate-limited (429), switching model`);
-        continue;
+  async function requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx = {}) {
+    if (!ctx.geminiKey) return null;
+    const geminiModels = Array.from(new Set([
+      ctx.geminiModel || 'gemini-2.5-flash',
+      'gemini-2.5-flash'
+    ].filter(Boolean)));
+    for (let mi = 0; mi < geminiModels.length; mi++) {
+      const gModel = geminiModels[mi];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (signal && signal.aborted) throw new Error('Cancelled by user.');
+        try {
+          const gRes = await requestGeminiTranslationBatch(
+            payload,
+            prevContext,
+            targetLang,
+            signal,
+            Object.assign({}, ctx, { geminiModelOverride: gModel })
+          );
+          if (gRes && gRes.ok) {
+            const gData = await gRes.json();
+            const rawTxt = String((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
+            const parsed = parseTranslationResponse(rawTxt, payload.length);
+            if (parsed && parsed.items && parsed.items.length) return parsed;
+            break;
+          }
+          if (gRes && (gRes.status === 429 || gRes.status === 500 || gRes.status === 502 || gRes.status === 503) && attempt === 0) {
+            await abortableDelay(600, signal);
+            continue;
+          }
+          break;
+        } catch (err) {
+          if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
+          diag.logWarn('gemini.translateRetry', err);
+          if (attempt === 0) await abortableDelay(500, signal);
+        }
       }
-      if (!hasNext) return res;
     }
-    return lastRes;
+    return null;
+  }
+
+  async function requestTranslationParsedWithFallback(payload, prevContext, targetLang, primaryModel, signal, ctx = {}) {
+    const hasGroqKeys = Boolean(ctx.keyPool && typeof ctx.keyPool.getKeys === 'function' && ctx.keyPool.getKeys().length) ||
+      Boolean(typeof ctx.getKeys === 'function' && (ctx.getKeys() || []).length);
+
+    if (!hasGroqKeys && ctx.geminiKey) {
+      return requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
+    }
+
+    const chain = buildTranslationModelChain(primaryModel);
+    for (let idx = 0; idx < chain.length; idx++) {
+      if (signal && signal.aborted) throw new Error('Cancelled by user.');
+      const modelName = chain[idx];
+      const hasNext = idx < chain.length - 1 || Boolean(ctx.geminiKey);
+      const reqCtx = hasNext ? Object.assign({}, ctx, { fastFailOn429: true }) : ctx;
+      try {
+        const res = await requestTranslationBatch(payload, prevContext, targetLang, modelName, signal, reqCtx);
+        if (res && res.ok) {
+          const data = await res.json();
+          const content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+          const parsed = parseTranslationResponse(content, payload.length);
+          if (parsed && parsed.items && parsed.items.length) {
+            return parsed;
+          }
+          diag.logWarn('groq.translateEmptyJson', `${modelName} returned unparseable/empty JSON, switching model`);
+          continue;
+        }
+        if (res && res.status === 429) {
+          const ra = parseInt((res.headers && res.headers.get && res.headers.get('retry-after')) || '0', 10);
+          const cooldownMs = Math.max(8, Math.min(60, ra > 0 ? ra : 15)) * 1000;
+          llmModelCooldowns.set(modelName, Date.now() + cooldownMs);
+          diag.logWarn('groq.translate429Switch', `${modelName} rate-limited (429), switching model`);
+          continue;
+        }
+        if (res && res.status === 401 && ctx.keyPool && !ctx.keyPool.hasValidKeys()) {
+          break;
+        }
+      } catch (err) {
+        if (err && (err.message === 'Cancelled by user.' || err.name === 'AbortError')) throw new Error('Cancelled by user.');
+        diag.logWarn('groq.translateModelErr', `${modelName} error: ${err && err.message ? err.message : err}`);
+        if (err && err.fatalRateLimit) {
+          llmModelCooldowns.set(modelName, Date.now() + 30000);
+        }
+      }
+    }
+
+    // Cross-provider last-resort backup: if all Groq models failed and Gemini key is configured
+    if (ctx.geminiKey) {
+      diag.logWarn('groq.translateGeminiBackup', 'All Groq translation models failed, falling back to Gemini');
+      return requestGeminiTranslationParsed(payload, prevContext, targetLang, signal, ctx);
+    }
+    return null;
   }
 
   function detectBatchIdShift(batch, parsedObj) {
@@ -777,9 +998,13 @@ Rules:
     for (const item of parsedObj.items) {
       const idNum = Number(item && item.id);
       if (Number.isInteger(idNum) && idNum >= 0 && idNum < batch.length && typeof item.text === 'string') {
-        byId.set(idNum, item.text.trim());
+        const txt = item.text.trim();
+        if (txt) byId.set(idNum, txt);
       }
     }
+    if (byId.size < 3) return false;
+
+    // Signal 1: Severe length anomalies (short fragment getting long sentence or vice-versa)
     let severeAnomalies = 0;
     for (let i = 0; i < batch.length - 1; i++) {
       const origLen = String((batch[i] && batch[i].text) || '').trim().length;
@@ -787,51 +1012,125 @@ Rules:
       const transText = byId.get(i);
       if (!transText) continue;
       const transLen = transText.length;
-      // Short fragment (e.g. "Oh, they're") got a long sentence while next line is long, OR vice-versa
-      if (origLen <= 14 && transLen >= 34 && nextOrigLen >= 22) {
+      if (origLen <= 14 && transLen >= 26 && nextOrigLen >= 18) {
         severeAnomalies++;
-      } else if (origLen >= 36 && transLen <= 9 && nextOrigLen <= 14) {
+      } else if (origLen >= 32 && transLen <= 10 && nextOrigLen <= 15) {
         severeAnomalies++;
       }
     }
-    return severeAnomalies >= 2;
+    if (severeAnomalies >= 2) return true;
+
+    // Signal 2: Tail drop signature (LLM merged/skipped earlier line and ran out of items at the end)
+    const missingLast = !byId.has(batch.length - 1);
+    const missingSecondLast = !byId.has(batch.length - 2);
+    if (batch.length >= 10 && (missingLast || missingSecondLast)) {
+      const earlierPresent = byId.size;
+      if (earlierPresent >= Math.floor(batch.length * 0.7) && earlierPresent < batch.length) {
+        if (severeAnomalies >= 1 || (missingLast && missingSecondLast)) return true;
+      }
+    }
+
+    // Signal 3: Spurious consecutive duplicate translations for completely different source lines
+    let spuriousDups = 0;
+    const normWords = (s) => new Set((String(s || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []));
+    for (let i = 0; i < batch.length - 1; i++) {
+      const t1 = byId.get(i);
+      const t2 = byId.get(i + 1);
+      if (!t1 || !t2 || t1.length < 6) continue;
+      if (t1.toLowerCase() === t2.toLowerCase()) {
+        const s1 = String((batch[i] && batch[i].text) || '').trim().toLowerCase();
+        const s2 = String((batch[i + 1] && batch[i + 1].text) || '').trim().toLowerCase();
+        if (s1 && s2 && s1 !== s2) {
+          const w1 = normWords(s1);
+          const w2 = normWords(s2);
+          let overlap = 0;
+          w1.forEach((w) => { if (w2.has(w)) overlap++; });
+          const denom = Math.max(1, Math.min(w1.size, w2.size));
+          if ((overlap / denom) < 0.5) spuriousDups++;
+        }
+      }
+    }
+    if (spuriousDups >= 2) return true;
+
+    // Signal 4: Suffix shift-by-1 correlation (catches mid-batch +1 / -1 shift across >=6 consecutive lines)
+    if (batch.length >= 8) {
+      const origLens = batch.map((c) => String((c && c.text) || '').trim().length);
+      for (let start = 0; start <= batch.length - 6; start += 2) {
+        let err0 = 0;
+        let errP1 = 0;
+        let errM1 = 0;
+        let cntP1 = 0;
+        let cntM1 = 0;
+        for (let i = start; i < batch.length - 1; i++) {
+          const tr = byId.get(i);
+          if (!tr) continue;
+          const tl = tr.length;
+          err0 += Math.abs(Math.log((tl + 6) / (origLens[i] + 6)));
+          errP1 += Math.abs(Math.log((tl + 6) / (origLens[i + 1] + 6)));
+          cntP1++;
+          if (i > 0) {
+            errM1 += Math.abs(Math.log((tl + 6) / (origLens[i - 1] + 6)));
+            cntM1++;
+          }
+        }
+        if (cntP1 >= 6) {
+          const avg0 = err0 / cntP1;
+          const avgP1 = errP1 / cntP1;
+          if (avg0 > 0.42 && avgP1 < avg0 * 0.58 && (avg0 - avgP1) > 0.22) return true;
+        }
+        if (cntM1 >= 6) {
+          const avg0 = err0 / cntP1;
+          const avgM1 = errM1 / cntM1;
+          if (avg0 > 0.42 && avgM1 < avg0 * 0.58 && (avg0 - avgM1) > 0.22) return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
     const primaryModel = ctx.primaryModel || 'llama-3.3-70b-versatile';
     const fallbackModel = 'llama-3.3-70b-versatile';
-    const payload = batch.map((c, idx) => ({ id: idx, text: c.text }));
+    const origTexts = batch.map((c) => String((c && c.text) || ''));
+    const payload = batch.map((c, idx) => ({ id: idx, text: origTexts[idx] }));
     const origWordsByIdx = batch.map((c) => (
       Array.isArray(c.words) && c.words.length
         ? c.words.map((w) => ({ start: w.start, end: w.end }))
         : null
     ));
     let failed = 0;
+    const received = new Set();
+
+    const applyParsedItems = (obj, targetBatch, targetOrigTexts, allowEcho = false) => {
+      if (!obj || !Array.isArray(obj.items)) return;
+      obj.items.forEach((item) => {
+        const idNum = Number(item && item.id);
+        if (!Number.isInteger(idNum) || idNum < 0 || idNum >= targetBatch.length) return;
+        const target = targetBatch[idNum];
+        if (target && typeof item.text === 'string') {
+          const txt = item.text.trim();
+          if (!txt) return;
+          const srcTxt = targetOrigTexts ? targetOrigTexts[idNum] : target.text;
+          if (!allowEcho && isLikelyUntranslatedEcho(srcTxt, txt, targetLang)) {
+            return;
+          }
+          received.add(target);
+          if (txt !== target.text) {
+            target.text = txt;
+            target._translated = true;
+          }
+        }
+      });
+    };
 
     try {
-      const hasGroqKeys = Boolean(ctx.keyPool && typeof ctx.keyPool.getKeys === 'function' && ctx.keyPool.getKeys().length) ||
-        Boolean(typeof ctx.getKeys === 'function' && (ctx.getKeys() || []).length);
-      let parsed = null;
+      // Stage 1: Primary batch translation
+      const parsed = await requestTranslationParsedWithFallback(payload, prevContext, targetLang, primaryModel, signal, ctx);
 
-      if (!hasGroqKeys && ctx.geminiKey) {
-        const gRes = await requestGeminiTranslationBatch(payload, prevContext, targetLang, signal, ctx);
-        if (!gRes.ok) return batch.length;
-        const gData = await gRes.json();
-        const rawTxt = String((gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
-        parsed = JSON.parse(rawTxt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '') || '{}');
-      } else {
-        const res = await requestTranslationWithModelFallback(payload, prevContext, targetLang, primaryModel, signal, ctx);
-        if (!res || !res.ok) return batch.length;
-
-        const data = await res.json();
-        let content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
-        content = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-        parsed = JSON.parse(content);
-      }
-
-      // If LLM shifted IDs inside this batch, re-translate in safe 8-line micro-batches
-      if (!ctx._isShiftRepair && batch.length > 8 && !(signal && signal.aborted) && detectBatchIdShift(batch, parsed)) {
+      // If LLM shifted IDs inside this batch, re-translate cleanly in safe 8-line micro-batches
+      if (parsed && !ctx._isShiftRepair && batch.length > 8 && !(signal && signal.aborted) && detectBatchIdShift(batch, parsed)) {
         diag.logWarn('groq.translateShiftRepair', `Detected ID shift in ${batch.length}-line batch, repairing in 8-line slices`);
         let repairFailed = 0;
         const repairCtx = Object.assign({}, ctx, { _isShiftRepair: true });
@@ -843,67 +1142,98 @@ Rules:
         return repairFailed;
       }
 
-      const received = new Set();
-      const applyParsedItems = (obj, targetBatch) => {
-        if (!obj || !Array.isArray(obj.items)) return;
-        obj.items.forEach((item) => {
-          const idNum = Number(item && item.id);
-          if (!Number.isInteger(idNum) || idNum < 0 || idNum >= targetBatch.length) return;
-          const target = targetBatch[idNum];
-          if (target && typeof item.text === 'string') {
-            const txt = item.text.trim();
-            if (txt) {
-              received.add(target);
-              if (txt !== target.text) {
-                target.text = txt;
-                target._translated = true;
-              }
-            }
-          }
-        });
-      };
-      applyParsedItems(parsed, batch);
+      if (parsed) {
+        applyParsedItems(parsed, batch, origTexts, Boolean(ctx._allowEcho));
+      }
 
-      // If LLM skipped a few items in the batch, do one focused retry for only the missing items
-      if (received.size > 0 && received.size < batch.length && !(signal && signal.aborted)) {
-        const missingBatch = batch.filter((c) => !received.has(c));
-        if (missingBatch.length > 0 && missingBatch.length <= 15) {
+      // Stage 2: Unlimited micro-batch recovery for ANY missing/skipped/echoed items (no 15-item cap!)
+      if (received.size < batch.length && !(signal && signal.aborted)) {
+        const missingIndices = [];
+        for (let i = 0; i < batch.length; i++) {
+          if (!received.has(batch[i])) missingIndices.push(i);
+        }
+        const microSize = (batch.length <= 8 && received.size === 0) ? 4 : 8;
+        for (let mi = 0; mi < missingIndices.length; mi += microSize) {
+          if (signal && signal.aborted) throw new Error('Cancelled by user.');
+          const sliceIdxs = missingIndices.slice(mi, mi + microSize);
+          const microBatch = sliceIdxs.map((idx) => batch[idx]);
+          const microOrigs = sliceIdxs.map((idx) => origTexts[idx]);
+          const firstIdx = sliceIdxs[0];
+          const microPrev = firstIdx > 0
+            ? origTexts.slice(Math.max(0, firstIdx - 3), firstIdx)
+            : prevContext;
+          const retryPayload = microOrigs.map((txt, idx) => ({ id: idx, text: txt }));
           try {
-            const retryPayload = missingBatch.map((c, idx) => ({ id: idx, text: c.text }));
-            let retryParsed = null;
-            if (!hasGroqKeys && ctx.geminiKey) {
-              const gRes2 = await requestGeminiTranslationBatch(retryPayload, prevContext, targetLang, signal, ctx);
-              if (gRes2.ok) {
-                const gData2 = await gRes2.json();
-                const rawTxt2 = String((gData2.candidates && gData2.candidates[0] && gData2.candidates[0].content && gData2.candidates[0].content.parts || []).map((p) => p.text || '').join('')).trim();
-                retryParsed = JSON.parse(rawTxt2.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '') || '{}');
-              }
-            } else {
-              const r2 = await requestTranslationWithModelFallback(retryPayload, prevContext, targetLang, fallbackModel, signal, ctx);
-              if (r2 && r2.ok) {
-                const d2 = await r2.json();
-                const c2 = String((d2.choices && d2.choices[0] && d2.choices[0].message && d2.choices[0].message.content) || '').trim()
-                  .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-                retryParsed = JSON.parse(c2);
-              }
-            }
-            applyParsedItems(retryParsed, missingBatch);
+            const retryParsed = await requestTranslationParsedWithFallback(
+              retryPayload,
+              microPrev,
+              targetLang,
+              fallbackModel,
+              signal,
+              ctx
+            );
+            applyParsedItems(retryParsed, microBatch, microOrigs, true);
           } catch (retryErr) {
             if (retryErr && retryErr.message === 'Cancelled by user.') throw retryErr;
             diag.logWarn('groq.translateRetry', retryErr);
           }
         }
       }
+
+      // Stage 3: Final stubborn-cue rescue after a brief pause to clear transient bursts
+      if (received.size < batch.length && !ctx._isFinalRescue && !(signal && signal.aborted)) {
+        const allInvalid = Boolean(ctx.keyPool && !ctx.keyPool.hasValidKeys() && !ctx.geminiKey);
+        if (!allInvalid) {
+          const stillMissing = [];
+          for (let i = 0; i < batch.length; i++) {
+            if (!received.has(batch[i])) stillMissing.push(i);
+          }
+          if (stillMissing.length > 0) {
+            await abortableDelay(450, signal);
+            for (let si = 0; si < stillMissing.length; si += 4) {
+              if (signal && signal.aborted) throw new Error('Cancelled by user.');
+              const sliceIdxs = stillMissing.slice(si, si + 4);
+              const microBatch = sliceIdxs.map((idx) => batch[idx]);
+              const microOrigs = sliceIdxs.map((idx) => origTexts[idx]);
+              const firstIdx = sliceIdxs[0];
+              const microPrev = firstIdx > 0
+                ? origTexts.slice(Math.max(0, firstIdx - 2), firstIdx)
+                : prevContext;
+              const rescuePayload = microOrigs.map((txt, idx) => ({ id: idx, text: txt }));
+              try {
+                const rescueParsed = await requestTranslationParsedWithFallback(
+                  rescuePayload,
+                  microPrev,
+                  targetLang,
+                  fallbackModel,
+                  signal,
+                  Object.assign({}, ctx, { _isFinalRescue: true })
+                );
+                applyParsedItems(rescueParsed, microBatch, microOrigs, true);
+              } catch (rescueErr) {
+                if (rescueErr && rescueErr.message === 'Cancelled by user.') throw rescueErr;
+                diag.logWarn('groq.translateRescue', rescueErr);
+              }
+            }
+          }
+        }
+      }
+
       failed = batch.length - received.size;
     } catch (e) {
       if (e && e.message === 'Cancelled by user.') throw e;
       diag.logWarn('groq.translate', e);
-      failed = batch.length;
+      failed = batch.length - received.size;
     }
 
     const distributeFn = subtitlesMod ? subtitlesMod.distributeWords : null;
     for (let i = 0; i < batch.length; i++) {
       const c = batch[i];
+      if (!received.has(c) && ctx._failedCueSet instanceof Set) {
+        ctx._failedCueSet.add(c);
+      } else if (received.has(c) && ctx._failedCueSet instanceof Set) {
+        ctx._failedCueSet.delete(c);
+      }
       if (c._translated && distributeFn) distributeFn(c, origWordsByIdx[i]);
       delete c._translated;
     }
@@ -930,9 +1260,10 @@ Rules:
     return counts.reduce((acc, n) => acc + (Number(n) || 0), 0);
   }
 
-  async function translateSegments(cueArr, targetLang, statusElRef, signal, concurrency = 6, ctx = {}) {
+  async function translateSegments(cueArr, targetLang, statusElRef, signal, concurrency = 4, ctx = {}) {
     const batchSize = TRANSLATE_BATCH_SIZE;
-    let failedLines = 0;
+    const failedCueSet = new Set();
+    const runCtx = Object.assign({}, ctx, { _failedCueSet: failedCueSet });
 
     const batches = [];
     for (let i = 0; i < cueArr.length; i += batchSize) {
@@ -943,11 +1274,14 @@ Rules:
 
     let completedBatches = 0;
     const tr = (key, vars, fallback) => (typeof ctx.t === 'function' ? ctx.t(key, vars) : fallback);
-    await runWithConcurrency(batches, Math.max(1, Number(concurrency) || 6), async (bObj) => {
+    const effConcurrency = Math.max(1, Number(concurrency) || 4);
+    await runWithConcurrency(batches, effConcurrency, async (bObj, _idx, workerSlot, isFirstForWorker) => {
       if (signal && signal.aborted) throw new Error('Cancelled by user.');
+      if (isFirstForWorker && workerSlot > 0 && batches.length > 1) {
+        await abortableDelay(workerSlot * 100, signal);
+      }
       const { batchIndex, startLine, batch, prevContext } = bObj;
-      const failed = await translateCuesDirect(batch, prevContext, targetLang, signal, ctx);
-      failedLines += failed;
+      await translateCuesDirect(batch, prevContext, targetLang, signal, runCtx);
       completedBatches++;
       if (typeof ctx.onBatchTranslated === 'function') {
         ctx.onBatchTranslated(batchIndex, completedBatches, batches.length);
@@ -965,7 +1299,32 @@ Rules:
       if (typeof ctx.setProgress === 'function') ctx.setProgress(pct);
     });
 
-    return failedLines;
+    // Final sequential verification sweep: mop up any cues that failed during parallel load
+    if (failedCueSet.size > 0 && !(signal && signal.aborted)) {
+      const allInvalid = Boolean(ctx.keyPool && !ctx.keyPool.hasValidKeys() && !ctx.geminiKey);
+      if (!allInvalid) {
+        await abortableDelay(600, signal);
+        const remainingIdxs = [];
+        for (let i = 0; i < cueArr.length; i++) {
+          if (failedCueSet.has(cueArr[i])) remainingIdxs.push(i);
+        }
+        const sweepCtx = Object.assign({}, ctx, {
+          _failedCueSet: failedCueSet,
+          _allowEcho: true,
+          _isShiftRepair: true
+        });
+        for (let i = 0; i < remainingIdxs.length; i += 8) {
+          if (signal && signal.aborted) throw new Error('Cancelled by user.');
+          const sliceIdxs = remainingIdxs.slice(i, i + 8);
+          const micro = sliceIdxs.map((idx) => cueArr[idx]);
+          const firstIdx = sliceIdxs[0];
+          const prevCtx = firstIdx > 0 ? cueArr.slice(Math.max(0, firstIdx - 3), firstIdx).map((c) => c.text) : [];
+          await translateCuesDirectSingle(micro, prevCtx, targetLang, signal, sweepCtx);
+        }
+      }
+    }
+
+    return failedCueSet.size;
   }
 
   async function callGroqJson(systemPrompt, userContent, signal, ctx = {}) {

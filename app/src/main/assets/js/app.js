@@ -726,44 +726,10 @@
   syncModelBadge();
 
   /* ---- Прогресс ---- */
-  function stripStatusEmojis(raw) {
-    return String(raw || '')
-      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0E}\u{FE0F}\u{200D}]/gu, '')
-      .replace(/^[✓✔✕✖•·\-–—\s]+/, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  let cleaningStatusDom = false;
-  function syncMinimalStatusUI() {
-    if (!statusEl || cleaningStatusDom) return;
-    cleaningStatusDom = true;
-    try {
-      const hasInteractive = Boolean(statusEl.children && statusEl.children.length > 0);
-      if (!hasInteractive) {
-        const cur = statusEl.textContent || '';
-        const cleaned = stripStatusEmojis(cur);
-        if (cleaned !== cur) statusEl.textContent = cleaned;
-      }
-      const isBusy = Boolean(activeAbortCtrl) && progressMaxReached >= 0 && progressMaxReached < 100;
-      const isDone = !isBusy && !hasInteractive && progressMaxReached >= 100 && Boolean((statusEl.textContent || '').trim());
-      statusEl.classList.toggle('is-busy', isBusy);
-      statusEl.classList.toggle('is-done', isDone);
-    } finally {
-      cleaningStatusDom = false;
-    }
-  }
-
-  if (statusEl && typeof MutationObserver === 'function') {
-    const statusCleanObserver = new MutationObserver(() => syncMinimalStatusUI());
-    statusCleanObserver.observe(statusEl, { childList: true, characterData: true, subtree: true });
-  }
-
   function beginProgress() {
     progressMaxReached = 0;
     progressWrap.style.display = 'block';
     progressBar.style.width = '0%';
-    syncMinimalStatusUI();
   }
 
   function syncForegroundStatus(text) {
@@ -782,7 +748,6 @@
       progressWrap.style.display = 'none';
       progressBar.style.width = '0%';
       progressMaxReached = -1;
-      syncMinimalStatusUI();
       return;
     }
     if (progressMaxReached < 0) {
@@ -792,7 +757,6 @@
     const value = Math.min(100, Math.max(0, Number(pct) || 0));
     progressMaxReached = Math.max(progressMaxReached, value);
     progressBar.style.width = progressMaxReached + '%';
-    syncMinimalStatusUI();
 
     if (activeAbortCtrl) {
       const b = bridgeMod.getBridge();
@@ -1416,7 +1380,7 @@
     if (statusElRef) statusElRef.textContent = t('subMenu.translating');
     try {
       const cloned = subtitlesMod.cloneCues(sourceCues);
-      const dualConcurrency = getApiKeys().length ? Math.min(10, Math.max(2, getApiKeys().length * 3)) : 2;
+      const dualConcurrency = getApiKeys().length ? Math.min(4, Math.max(2, getApiKeys().length * 2)) : 2;
       const failed = await groqMod.translateSegments(
         cloned,
         dualLang,
@@ -1432,7 +1396,9 @@
           geminiModel
         }
       );
-      cachedWhisper.translations[dualLang] = cloned;
+      if (failed < cloned.length) {
+        cachedWhisper.translations[dualLang] = cloned;
+      }
       if (statusElRef) {
         statusElRef.textContent = failed > 0
           ? `Partial (${failed})`
@@ -2273,8 +2239,14 @@
     setCachedPartialChunks: (v) => { cachedPartialChunks = v; },
     getCues: () => cues,
     setCues: (v) => { cues = v; },
-    setLiveOriginalCues: (v) => { liveOriginalCues = Array.isArray(v) ? v : []; },
-    setLiveDualCues: (v) => { liveDualCues = Array.isArray(v) ? v : []; },
+    setLiveOriginalCues: (v) => {
+      liveOriginalCues = Array.isArray(v) ? v : [];
+      if (liveOriginalCues.length && playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
+    },
+    setLiveDualCues: (v) => {
+      liveDualCues = Array.isArray(v) ? v : [];
+      if (liveDualCues.length && playerCtrl && playerCtrl.isPlayerActive()) playerCtrl.updateSubtitleFrame();
+    },
     getDualSubEnabled: () => (studioCtrl ? studioCtrl.isDualSubEnabled() : false),
     getDualSubLang: () => (studioCtrl && typeof studioCtrl.getDualSubLang === 'function' ? studioCtrl.getDualSubLang() : 'original'),
     setCurrentFileName: (v) => { currentFileName = v; },

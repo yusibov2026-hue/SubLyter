@@ -87,6 +87,7 @@
     let cachedDualOrigSrc = null;
     let cachedDualOrigLen = -1;
     let cachedDualMode = '';
+    let cachedDualSig = '';
     let cachedDualResult = null;
     let overlayGeoRetryScheduled = false;
     let lastVideoWidth = 0;
@@ -366,7 +367,7 @@
         ? String(origCue.text || '').trim()
         : String(origCue || '').trim();
 
-      if (origText && origText !== String(cue.text || '').trim()) {
+      if (origText && origCue !== cue) {
         let secCue;
         if (origCue && typeof origCue === 'object' && Array.isArray(origCue.words) && origCue.words.length) {
           secCue = origCue;
@@ -423,6 +424,14 @@
       return rawCues;
     }
 
+    function makeTrackFingerprint(list) {
+      if (!Array.isArray(list) || !list.length) return '';
+      const first = list[0];
+      const mid = list[list.length >> 1];
+      const last = list[list.length - 1];
+      return `${list.length}|${first && first.text || ''}|${mid && mid.text || ''}|${last && last.text || ''}`;
+    }
+
     function getActiveSubtitleTracks() {
       const rawMain = getCues();
       const dualOn = Boolean(typeof getDualSubEnabled === 'function' && getDualSubEnabled());
@@ -434,12 +443,14 @@
         subtitlesMod && typeof subtitlesMod.groupDualCuePairs === 'function'
       ) {
         const modeKey = cachedWordMode === 'full' ? 'full' : 'word';
+        const sig = `${makeTrackFingerprint(rawMain)}::${makeTrackFingerprint(rawOrig)}`;
         if (
           rawMain === cachedDualMainSrc &&
           rawMain.length === cachedDualMainLen &&
           rawOrig === cachedDualOrigSrc &&
           rawOrig.length === cachedDualOrigLen &&
           modeKey === cachedDualMode &&
+          sig === cachedDualSig &&
           cachedDualResult
         ) {
           return cachedDualResult;
@@ -449,6 +460,7 @@
         cachedDualOrigSrc = rawOrig;
         cachedDualOrigLen = rawOrig.length;
         cachedDualMode = modeKey;
+        cachedDualSig = sig;
         cachedDualResult = subtitlesMod.groupDualCuePairs(rawMain, rawOrig, { noMerge: modeKey !== 'full' });
         return cachedDualResult;
       }
@@ -480,7 +492,8 @@
       if (idx >= 0 && typeof getDualSubEnabled === 'function' && getDualSubEnabled()) {
         if (tracks.orig && idx < tracks.orig.length) {
           origCue = tracks.orig[idx] || null;
-        } else {
+        }
+        if (!origCue) {
           const origCues = typeof getOriginalCues === 'function' ? getOriginalCues() : [];
           if (origCues && origCues.length) {
             if (typeof subtitlesMod.findBestDualCue === 'function') {
@@ -559,10 +572,12 @@
             else span.classList.remove('spoken');
           }
         }
-        if (mode === 'hidden' && anyMainSpoken && currentSecondaryCue && !anySecSpoken && secondaryWordSpans.length > 0) {
-          const firstSecSpan = secondaryWordSpans[0];
-          firstSecSpan.dataset.state = 'v';
-          firstSecSpan.classList.add('spoken');
+        if (mode === 'hidden' && anyMainSpoken && currentSecondaryCue && !anySecSpoken) {
+          if (secondaryWordSpans.length > 0) {
+            const firstSecSpan = secondaryWordSpans[0];
+            firstSecSpan.dataset.state = 'v';
+            firstSecSpan.classList.add('spoken');
+          }
           anySecSpoken = true;
         }
       }
