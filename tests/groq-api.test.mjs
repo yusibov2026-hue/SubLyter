@@ -483,9 +483,129 @@ test('translateCuesDirect switches LLM models immediately on 429 without freezin
     assert.ok(seenModels.includes('openai/gpt-oss-120b'));
     assert.ok(seenModels.includes('llama-3.3-70b-versatile'));
     assert.ok(seenSystemPrompt.includes('MrBeast GTA 5 Stars Chase'));
-    assert.equal(seenTemp, 0.25);
+    assert.equal(seenTemp, 0.2);
     assert.ok(elapsedMs < 1500, `expected instant model switch without 429 sleep, took ${elapsedMs}ms`);
     assert.equal(pool.pickKey().allLimited, false, 'shared KeyPool must remain unlocked for Whisper/other models');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('sendToGroq auto-rescues >=9s speech gap in PCM16 WAV using temperature=0.2', async () => {
+  const originalFetch = globalThis.fetch;
+  const sampleRate = 8000;
+  const totalSec = 26;
+  const totalSamples = sampleRate * totalSec;
+  const buf = new ArrayBuffer(44 + totalSamples * 2);
+  const dv = new DataView(buf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  dv.setUint32(4, 36 + totalSamples * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true);
+  dv.setUint32(24, sampleRate, true);
+  dv.setUint32(28, sampleRate * 2, true);
+  dv.setUint16(32, 2, true);
+  dv.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  dv.setUint32(40, totalSamples * 2, true);
+  // Fill 10s..18s with audible sine wave (speech energy)
+  for (let i = sampleRate * 10; i < sampleRate * 18; i++) {
+    dv.setInt16(44 + i * 2, Math.round(Math.sin(i * 0.2) * 8000), true);
+  }
+  const wavBlob = new Blob([buf], { type: 'audio/wav' });
+
+  let callNum = 0;
+  const seenTemps = [];
+  globalThis.fetch = async (_url, opts) => {
+    callNum++;
+    seenTemps.push(opts.body.get('temperature'));
+    if (callNum === 1) {
+      return new Response(JSON.stringify({
+        language: 'english',
+        segments: [
+          { start: 0.5, end: 4.0, text: 'First part' },
+          { start: 21.0, end: 25.0, text: 'Last part' }
+        ],
+        words: []
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      language: 'english',
+      segments: [
+        { start: 2.0, end: 5.5, text: 'Rescued miracle line' }
+      ],
+      words: [
+        { word: 'Rescued', start: 2.0, end: 3.0 },
+        { word: 'miracle', start: 3.1, end: 4.2 },
+        { word: 'line', start: 4.3, end: 5.5 }
+      ]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const res = await sendToGroq(wavBlob, 'chunk_0.wav', 'whisper-large-v3-turbo', '', null, {
+      keyPool: pool,
+      skipNormalize: true
+    });
+    assert.equal(callNum, 2, 'expected 1 gap rescue call');
+    assert.deepEqual(seenTemps, ['0', '0.2']);
+    assert.ok(res.segments.some((s) => s.text === 'Rescued miracle line'), 'expected rescued segment');
+    const rescued = res.segments.find((s) => s.text === 'Rescued miracle line');
+    assert.ok(rescued.start >= 5.0 && rescued.start <= 7.0, `expected shifted start ~5.6s, got ${rescued.start}`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('translateCuesDirect detects severe ID shift in batch and repairs in 8-line micro-batches', async () => {
+  const originalFetch = globalThis.fetch;
+  const requestSizes = [];
+  let callNum = 0;
+  globalThis.fetch = async (_url, opts) => {
+    callNum++;
+    const body = JSON.parse(opts.body);
+    const items = JSON.parse(body.messages[1].content).items;
+    requestSizes.push(items.length);
+    if (callNum === 1) {
+      // Simulate severe +1 ID shift: short fragments get long next-line translations
+      const shifted = items.map((it, idx) => ({
+        id: it.id,
+        text: idx < items.length - 1 ? `TRANSLATED_${items[idx + 1].text}` : 'END'
+      }));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ items: shifted }) } }]
+      }), { status: 200 });
+    }
+    const exact = items.map((it) => ({ id: it.id, text: `FIXED_${it.text}` }));
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ items: exact }) } }]
+    }), { status: 200 });
+  };
+
+  try {
+    const pool = new KeyPool(() => ['gsk_test_key']);
+    const cues = [
+      { start: 0, end: 1, text: "Oh, they're" },
+      { start: 1, end: 3, text: 'Right behind us on the highway near the train tracks!' },
+      { start: 3, end: 4, text: 'Wait no' },
+      { start: 4, end: 6, text: 'Get on the train right now before the police arrive!' },
+      { start: 6, end: 7, text: 'Yeah' },
+      { start: 7, end: 9, text: 'We are definitely going to make it to the city soon.' },
+      { start: 9, end: 10, text: 'Okay' },
+      { start: 10, end: 12, text: 'Keep driving straight and watch out for the helicopter.' },
+      { start: 12, end: 13, text: 'Nice' },
+      { start: 13, end: 15, text: 'That was really close to our rear bumper just now.' }
+    ];
+    const failed = await translateCuesDirect(cues, [], 'Russian', null, { keyPool: pool });
+    assert.equal(failed, 0);
+    assert.deepEqual(requestSizes, [10, 8, 2]);
+    assert.equal(cues[0].text, "FIXED_Oh, they're");
+    assert.equal(cues[9].text, 'FIXED_That was really close to our rear bumper just now.');
   } finally {
     globalThis.fetch = originalFetch;
   }

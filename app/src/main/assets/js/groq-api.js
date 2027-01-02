@@ -345,19 +345,103 @@
     throw new Error('Network unavailable');
   }
 
+  function parsePcm16WavHeader(buf) {
+    if (!buf || buf.byteLength < 44) return null;
+    const view = new DataView(buf);
+    // "RIFF" + "WAVE"
+    if (view.getUint32(0, false) !== 0x52494646 || view.getUint32(8, false) !== 0x57415645) return null;
+    const audioFormat = view.getUint16(20, true);
+    const numChannels = view.getUint16(22, true);
+    const sampleRate = view.getUint32(24, true);
+    const bitsPerSample = view.getUint16(34, true);
+    if (audioFormat !== 1 || bitsPerSample !== 16 || numChannels < 1 || sampleRate < 8000) return null;
+    // Locate "data" chunk (usually at offset 36, but scan safely)
+    let offset = 12;
+    while (offset + 8 <= buf.byteLength) {
+      const id = view.getUint32(offset, false);
+      const size = view.getUint32(offset + 4, true);
+      if (id === 0x64617461) { // "data"
+        const dataStart = offset + 8;
+        const dataBytes = Math.min(size, buf.byteLength - dataStart);
+        const bytesPerFrame = numChannels * 2;
+        const totalFrames = Math.floor(dataBytes / bytesPerFrame);
+        return {
+          sampleRate,
+          numChannels,
+          bytesPerFrame,
+          dataStart,
+          dataBytes,
+          durationSec: totalFrames / sampleRate
+        };
+      }
+      offset += 8 + size + (size % 2);
+    }
+    return null;
+  }
+
+  function measureWavSegmentRms(buf, info, startSec, endSec) {
+    if (!buf || !info) return 0;
+    const sFrame = Math.max(0, Math.floor(startSec * info.sampleRate));
+    const eFrame = Math.min(Math.floor(info.dataBytes / info.bytesPerFrame), Math.floor(endSec * info.sampleRate));
+    const count = eFrame - sFrame;
+    if (count < 160) return 0;
+    const view = new DataView(buf);
+    // Stride every 4 frames for <0.5ms speed
+    const step = 4;
+    let sumSq = 0;
+    let n = 0;
+    for (let f = sFrame; f < eFrame; f += step) {
+      const bytePos = info.dataStart + f * info.bytesPerFrame;
+      if (bytePos + 1 >= buf.byteLength) break;
+      const s = view.getInt16(bytePos, true) / 32768;
+      sumSq += s * s;
+      n++;
+    }
+    return n > 0 ? Math.sqrt(sumSq / n) : 0;
+  }
+
+  function slicePcm16WavBlob(buf, info, startSec, endSec) {
+    if (!buf || !info) return null;
+    const maxFrames = Math.floor(info.dataBytes / info.bytesPerFrame);
+    const sFrame = Math.max(0, Math.floor(startSec * info.sampleRate));
+    const eFrame = Math.min(maxFrames, Math.ceil(endSec * info.sampleRate));
+    const frameCount = eFrame - sFrame;
+    if (frameCount < info.sampleRate * 0.5) return null;
+    const pcmLen = frameCount * info.bytesPerFrame;
+    const out = new ArrayBuffer(44 + pcmLen);
+    const dv = new DataView(out);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    dv.setUint32(4, 36 + pcmLen, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true);
+    dv.setUint16(22, info.numChannels, true);
+    dv.setUint32(24, info.sampleRate, true);
+    dv.setUint32(28, info.sampleRate * info.bytesPerFrame, true);
+    dv.setUint16(32, info.bytesPerFrame, true);
+    dv.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    dv.setUint32(40, pcmLen, true);
+    new Uint8Array(out, 44).set(new Uint8Array(buf, info.dataStart + sFrame * info.bytesPerFrame, pcmLen));
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
   async function sendToGroq(blob, filename, model, promptHint, signal, ctx = {}) {
     const peak = typeof ctx.chunkPeak === 'number' ? ctx.chunkPeak : null;
     const peakAlreadyGood = peak !== null && (peak >= 3500 || (peak > 0 && peak < 8));
     if (!ctx.skipNormalize && !peakAlreadyGood) {
       blob = await normalizeWavBlob(blob);
     }
+    const reqTemp = ctx.temperature !== undefined ? String(ctx.temperature) : '0';
     const res = await fetchGroqWithRotation(
       'https://api.groq.com/openai/v1/audio/transcriptions',
       (key) => {
         const fd = new FormData();
         fd.append('file', blob, filename);
         fd.append('model', model);
-        fd.append('temperature', '0');
+        fd.append('temperature', reqTemp);
         fd.append('response_format', 'verbose_json');
         fd.append('timestamp_granularities[]', 'word');
         fd.append('timestamp_granularities[]', 'segment');
@@ -402,7 +486,7 @@
       return Number.isFinite(s) && Number.isFinite(e) && mid >= s - 0.02 && mid <= e + 0.02;
     };
 
-    const filteredWords = rejectedSegments.length
+    let filteredWords = rejectedSegments.length
       ? rawWords.filter((w) => {
           const ws = Number(w && w.start);
           const we = Number(w && w.end);
@@ -411,7 +495,7 @@
           if (validSegments.some((vs) => inSegRange(mid, vs))) return true;
           return !rejectedSegments.some((rs) => inSegRange(mid, rs));
         })
-      : rawWords;
+      : rawWords.slice();
 
     const groupWordsIntoSegments = (wordsList) => {
       const grouped = [];
@@ -482,6 +566,89 @@
       }
     }
 
+    // Speech-Gap Auto-Rescue: if Whisper silently skipped >= 9s where the WAV actually has speech energy
+    // (common at the 30s internal window boundary in noisy videos), re-transcribe just that gap at temp=0.2.
+    if (!ctx.skipGapRescue && !(signal && signal.aborted) && blob && typeof blob.arrayBuffer === 'function' && blob.size > 44000) {
+      try {
+        const wavBuf = await blob.arrayBuffer();
+        const wavInfo = parsePcm16WavHeader(wavBuf);
+        if (wavInfo && wavInfo.durationSec >= 22) {
+          const sortedSegs = validSegments
+            .filter((s) => Number.isFinite(Number(s && s.start)) && Number.isFinite(Number(s && s.end)))
+            .sort((a, b) => Number(a.start) - Number(b.start));
+          const gaps = [];
+          let cursor = 0;
+          for (let i = 0; i < sortedSegs.length; i++) {
+            const sStart = Math.max(0, Number(sortedSegs[i].start) || 0);
+            const sEnd = Math.max(sStart, Number(sortedSegs[i].end) || sStart);
+            if (sStart - cursor >= 9.0) {
+              gaps.push({ start: cursor, end: sStart });
+            }
+            if (sEnd > cursor) cursor = sEnd;
+          }
+          if (wavInfo.durationSec - cursor >= 9.0) {
+            gaps.push({ start: cursor, end: wavInfo.durationSec });
+          }
+          let rescuedCount = 0;
+          for (let gi = 0; gi < gaps.length && rescuedCount < 2; gi++) {
+            if (signal && signal.aborted) break;
+            const g = gaps[gi];
+            const rms = measureWavSegmentRms(wavBuf, wavInfo, g.start + 0.5, g.end - 0.5);
+            if (rms < 0.018) continue;
+            const sliceStart = Math.max(0, g.start - 0.4);
+            const sliceEnd = Math.min(wavInfo.durationSec, g.end + 0.4);
+            const subBlob = slicePcm16WavBlob(wavBuf, wavInfo, sliceStart, sliceEnd);
+            if (!subBlob) continue;
+            rescuedCount++;
+            try {
+              const subRes = await sendToGroq(
+                subBlob,
+                `gap_${gi}_${filename}`,
+                model,
+                '',
+                signal,
+                Object.assign({}, ctx, {
+                  skipGapRescue: true,
+                  skipNormalize: true,
+                  temperature: 0.2
+                })
+              );
+              if (subRes && Array.isArray(subRes.segments) && subRes.segments.length) {
+                subRes.segments.forEach((seg) => {
+                  const ns = (Number(seg.start) || 0) + sliceStart;
+                  const ne = Math.max(ns + 0.05, (Number(seg.end) || 0) + sliceStart);
+                  const mid = (ns + ne) * 0.5;
+                  if (mid >= g.start - 0.2 && mid <= g.end + 0.2) {
+                    validSegments.push(Object.assign({}, seg, { start: ns, end: ne }));
+                  }
+                });
+                if (Array.isArray(subRes.words) && subRes.words.length) {
+                  subRes.words.forEach((w) => {
+                    const ws = (Number(w.start) || 0) + sliceStart;
+                    const we = Math.max(ws + 0.03, (Number(w.end) || 0) + sliceStart);
+                    const mid = (ws + we) * 0.5;
+                    if (mid >= g.start - 0.2 && mid <= g.end + 0.2) {
+                      filteredWords.push(Object.assign({}, w, { start: ws, end: we }));
+                    }
+                  });
+                }
+              }
+            } catch (gapErr) {
+              if (gapErr && gapErr.message === 'Cancelled by user.') throw gapErr;
+              diag.logWarn('groq.gapRescue', gapErr);
+            }
+          }
+          if (rescuedCount > 0) {
+            validSegments.sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0));
+            filteredWords.sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0));
+          }
+        }
+      } catch (wavErr) {
+        if (wavErr && wavErr.message === 'Cancelled by user.') throw wavErr;
+        diag.logWarn('groq.gapScan', wavErr);
+      }
+    }
+
     const result = { segments: validSegments, words: filteredWords };
     if (typeof data.language === 'string' && data.language.trim()) {
       result.language = data.language.trim();
@@ -495,12 +662,13 @@
     const contextHint = Array.isArray(prevContext) && prevContext.length
       ? `\nPrevious lines for context only (DO NOT include in output): ${JSON.stringify(prevContext.slice(-5))}`
       : '';
-    return `You are an elite subtitle & dubbing localizer (Netflix/YouTube quality). Translate the "text" field of each item into natural, idiomatic, spoken ${targetLang}.
+    return `You are a skilled subtitle translator for both casual viewing and language learning. Translate the "text" field of each item into clear, natural, spoken ${targetLang}.
 Rules:
-- Read all items together to understand the scene/context (gaming, driving, casual dialogue, etc.) before translating each line.
-- NEVER translate word-for-word or produce stiff calques. Adapt idioms, phrasal verbs, and slang into how native ${targetLang} speakers actually talk in real life.
-- Keep natural conversational register (avoid overly formal/clinical wording), proper grammar, prepositions, euphony, and consistent gender/tone.
-- Keep subtitle lines concise and punchy for comfortable reading.
+- Read all items together to understand the scene/context (gaming, driving, dialogue, etc.) before translating each line.
+- Balance naturalness and faithfulness: avoid stiff word-for-word calques and adapt idioms/phrasal verbs naturally (e.g. established idioms and everyday conversational register instead of overly formal/clinical words), WITH proper grammar, prepositions, euphony, and tense.
+- Stay faithful to the original meaning and structure: DO NOT invent extra actions, words, or details that are not in the source line, and preserve the speaker's tense and intent so dual-subtitle learners can clearly match each phrase to the original.
+- Even 1-2 word or incomplete fragments (like "Oh, they're", "Yeah", "No.") MUST be translated strictly inside their own id (e.g. "О, они..."), NEVER skipped or merged with the next id.
+- Keep lines concise and natural to read.
 - Input has exactly ${itemCount} items (id 0 to ${itemCount - 1}). Return ONLY valid JSON: {"items":[{"id":0,"text":"..."}]} with EXACTLY ${itemCount} items in strict 1-to-1 correspondence. NEVER merge, split, skip, reorder, or shift any id.${titleHint}${contextHint}`;
   }
 
@@ -518,7 +686,7 @@ Rules:
         body: JSON.stringify({
           model: modelName,
           ...(String(modelName).startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-          temperature: 0.25,
+          temperature: 0.2,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: systemPrompt },
@@ -536,8 +704,10 @@ Rules:
     const model = ctx.geminiModel || 'gemini-2.5-flash';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const systemPrompt = buildTranslationSystemPrompt(payload.length, targetLang, prevContext, ctx.mediaTitle);
-    const genCfg = { responseMimeType: 'application/json', temperature: 0.25 };
-    if (String(model).startsWith('gemini-4')) {
+    const genCfg = { responseMimeType: 'application/json', temperature: 0.2 };
+    if (model === 'gemini-helium') {
+      genCfg.thinkingConfig = { thinkingLevel: 'MINIMAL', includeThoughts: false };
+    } else if (String(model).startsWith('gemini-4')) {
       genCfg.thinkingConfig = { thinkingLevel: 'LOW', includeThoughts: false };
     }
     return fetchWithTimeout(endpoint, {
@@ -601,6 +771,32 @@ Rules:
     return lastRes;
   }
 
+  function detectBatchIdShift(batch, parsedObj) {
+    if (!parsedObj || !Array.isArray(parsedObj.items) || !Array.isArray(batch) || batch.length < 4) return false;
+    const byId = new Map();
+    for (const item of parsedObj.items) {
+      const idNum = Number(item && item.id);
+      if (Number.isInteger(idNum) && idNum >= 0 && idNum < batch.length && typeof item.text === 'string') {
+        byId.set(idNum, item.text.trim());
+      }
+    }
+    let severeAnomalies = 0;
+    for (let i = 0; i < batch.length - 1; i++) {
+      const origLen = String((batch[i] && batch[i].text) || '').trim().length;
+      const nextOrigLen = String((batch[i + 1] && batch[i + 1].text) || '').trim().length;
+      const transText = byId.get(i);
+      if (!transText) continue;
+      const transLen = transText.length;
+      // Short fragment (e.g. "Oh, they're") got a long sentence while next line is long, OR vice-versa
+      if (origLen <= 14 && transLen >= 34 && nextOrigLen >= 22) {
+        severeAnomalies++;
+      } else if (origLen >= 36 && transLen <= 9 && nextOrigLen <= 14) {
+        severeAnomalies++;
+      }
+    }
+    return severeAnomalies >= 2;
+  }
+
   async function translateCuesDirectSingle(batch, prevContext, targetLang, signal, ctx = {}) {
     if (!batch || !batch.length) return 0;
     const primaryModel = ctx.primaryModel || 'llama-3.3-70b-versatile';
@@ -632,6 +828,19 @@ Rules:
         let content = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
         content = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
         parsed = JSON.parse(content);
+      }
+
+      // If LLM shifted IDs inside this batch, re-translate in safe 8-line micro-batches
+      if (!ctx._isShiftRepair && batch.length > 8 && !(signal && signal.aborted) && detectBatchIdShift(batch, parsed)) {
+        diag.logWarn('groq.translateShiftRepair', `Detected ID shift in ${batch.length}-line batch, repairing in 8-line slices`);
+        let repairFailed = 0;
+        const repairCtx = Object.assign({}, ctx, { _isShiftRepair: true });
+        for (let i = 0; i < batch.length; i += 8) {
+          const micro = batch.slice(i, i + 8);
+          const microPrev = i >= 1 ? batch.slice(Math.max(0, i - 3), i).map((c) => c.text) : prevContext;
+          repairFailed += await translateCuesDirectSingle(micro, microPrev, targetLang, signal, repairCtx);
+        }
+        return repairFailed;
       }
 
       const received = new Set();

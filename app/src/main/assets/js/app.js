@@ -714,9 +714,9 @@
   geminiKeyInput.addEventListener('input', () => storageMod.saveGeminiKeyToKeystore(geminiKeyInput.value));
   geminiKeyInput.addEventListener('change', () => storageMod.saveGeminiKeyToKeystore(geminiKeyInput.value));
 
-  const savedGeminiModel = storageMod.safeGetStorage('gemini_model', 'gemini-4-hydrogen');
+  const savedGeminiModel = storageMod.safeGetStorage('gemini_model', 'gemini-helium');
   const hasGeminiOpt = savedGeminiModel && Array.from(geminiModelSelect.options).some((o) => o.value === savedGeminiModel);
-  geminiModelSelect.value = hasGeminiOpt ? savedGeminiModel : 'gemini-4-hydrogen';
+  geminiModelSelect.value = hasGeminiOpt ? savedGeminiModel : 'gemini-helium';
   function syncModelBadge() {
     const opt = geminiModelSelect.options[geminiModelSelect.selectedIndex];
     aiActiveModelBadge.textContent = opt ? opt.textContent : 'Gemini 4 Hydrogen';
@@ -726,10 +726,44 @@
   syncModelBadge();
 
   /* ---- Прогресс ---- */
+  function stripStatusEmojis(raw) {
+    return String(raw || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0E}\u{FE0F}\u{200D}]/gu, '')
+      .replace(/^[✓✔✕✖•·\-–—\s]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  let cleaningStatusDom = false;
+  function syncMinimalStatusUI() {
+    if (!statusEl || cleaningStatusDom) return;
+    cleaningStatusDom = true;
+    try {
+      const hasInteractive = Boolean(statusEl.children && statusEl.children.length > 0);
+      if (!hasInteractive) {
+        const cur = statusEl.textContent || '';
+        const cleaned = stripStatusEmojis(cur);
+        if (cleaned !== cur) statusEl.textContent = cleaned;
+      }
+      const isBusy = Boolean(activeAbortCtrl) && progressMaxReached >= 0 && progressMaxReached < 100;
+      const isDone = !isBusy && !hasInteractive && progressMaxReached >= 100 && Boolean((statusEl.textContent || '').trim());
+      statusEl.classList.toggle('is-busy', isBusy);
+      statusEl.classList.toggle('is-done', isDone);
+    } finally {
+      cleaningStatusDom = false;
+    }
+  }
+
+  if (statusEl && typeof MutationObserver === 'function') {
+    const statusCleanObserver = new MutationObserver(() => syncMinimalStatusUI());
+    statusCleanObserver.observe(statusEl, { childList: true, characterData: true, subtree: true });
+  }
+
   function beginProgress() {
     progressMaxReached = 0;
     progressWrap.style.display = 'block';
     progressBar.style.width = '0%';
+    syncMinimalStatusUI();
   }
 
   function syncForegroundStatus(text) {
@@ -748,6 +782,7 @@
       progressWrap.style.display = 'none';
       progressBar.style.width = '0%';
       progressMaxReached = -1;
+      syncMinimalStatusUI();
       return;
     }
     if (progressMaxReached < 0) {
@@ -757,6 +792,7 @@
     const value = Math.min(100, Math.max(0, Number(pct) || 0));
     progressMaxReached = Math.max(progressMaxReached, value);
     progressBar.style.width = progressMaxReached + '%';
+    syncMinimalStatusUI();
 
     if (activeAbortCtrl) {
       const b = bridgeMod.getBridge();

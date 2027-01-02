@@ -12,6 +12,7 @@
   // gemini-2.5-flash стоит раньше: под нагрузкой он отвечает за 1–4 с, когда
   // Hydrogen / 3.8 Flash висят 30–60 с без единого байта.
   const FALLBACK_MODELS = [
+    'gemini-helium',
     'gemini-4-hydrogen',
     'gemini-2.5-flash',
     'gemini-3.8-flash',
@@ -90,7 +91,12 @@
 
   function buildGeminiRequestBody(modelId, systemPrompt, contents) {
     const genCfg = { temperature: 0.35 };
-    if (String(modelId || '').startsWith('gemini-4')) {
+    if (modelId === 'gemini-helium') {
+      genCfg.thinkingConfig = {
+        thinkingLevel: 'MINIMAL',
+        includeThoughts: false
+      };
+    } else if (String(modelId || '').startsWith('gemini-4')) {
       genCfg.thinkingConfig = {
         thinkingLevel: 'LOW',
         includeThoughts: false
