@@ -763,7 +763,7 @@
 
       setCurrentFileName(file.name.replace(/\.[^/.]+$/, '') + (langCode ? `_${langCode}` : ''));
       const isBatchMode = Boolean(genModeEl && genModeEl.value === 'all');
-      const progressiveChunkSec = (!isLocalModel && !isDeepgramModel) ? 90 : 60;
+      const progressiveChunkSec = 60;
       const startFromSec = (Number(videoEl.currentTime) || 0) >= 30 ? Number(videoEl.currentTime) : 0;
       let generationDoneForHistory = false;
 
@@ -775,10 +775,10 @@
         }
         if (durationSec > startFromSec) {
           const remSec = durationSec - startFromSec;
-          if (isBatchMode) {
-            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 294));
+          if (isLocalModel) {
+            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / 56));
           } else {
-            estimatedTotalChunks = Math.max(1, Math.ceil(remSec / Math.max(20, progressiveChunkSec - 4)));
+            estimatedTotalChunks = remSec > 20 ? 2 : 1;
           }
         }
       } catch (e) {
@@ -990,19 +990,7 @@
               : {};
             const completedChunksObj = {};
             const isExtOrStream = Boolean(file.isExternalMedia) || Boolean(file.isStream);
-            const hasNativeCompressed = Boolean(
-              bridge &&
-              typeof bridge.startNativeAudioExtractionCompressed === 'function' &&
-              (typeof bridge.readChunkBase64 === 'function' || typeof fetch === 'function') &&
-              bridge.hasNativeVideo()
-            );
-            const useNativeAacForGroq = Boolean(
-              !isLocalModel &&
-              !isDeepgramModel &&
-              !file.isStream &&
-              hasNativeCompressed
-            );
-            const shouldCompress = (isLocalModel || useNativeAacForGroq)
+            const shouldCompress = isLocalModel
               ? true
               : (isBatchMode
                 ? (isExtOrStream || file.size > 24 * 1024 * 1024 || (fastAudioCompressEl.checked && file.size > 14 * 1024 * 1024))
@@ -1014,7 +1002,7 @@
               (typeof bridge.readChunkBase64 === 'function' || typeof fetch === 'function') &&
               bridge.hasNativeVideo()
             );
-            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode || useNativeAacForGroq);
+            const preferNativeFirst = canUseNativeExtractor && (isExtOrStream || isLocalModel || !isBatchMode);
             const dgCtx = {
               keyPool: dgKeyPool,
               apiKey: deepgramKey,
@@ -1023,8 +1011,8 @@
               skipNormalize: isBatchMode
             };
 
-            const streamingTranslate = !isBatchMode && !useNativeAacForGroq && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
-            const liveSecondDualLang = (!isBatchMode && !useNativeAacForGroq && activeSecondDualLang && !(cachedWhisper.translations && cachedWhisper.translations[activeSecondDualLang]))
+            const streamingTranslate = !isBatchMode && Boolean(targetLang && (keys.length > 0 || Boolean(geminiKey)) && !(cachedWhisper.translations && cachedWhisper.translations[targetLang]));
+            const liveSecondDualLang = (!isBatchMode && activeSecondDualLang && !(cachedWhisper.translations && cachedWhisper.translations[activeSecondDualLang]))
               ? activeSecondDualLang
               : '';
             const livePipeline = createLivePipeline({
@@ -1058,12 +1046,6 @@
             const runNativeExtractorFlow = async () => {
               if (isLocalModel) {
                 setStatus(t('status.offlineExtracting', { model }));
-              } else if (useNativeAacForGroq) {
-                setStatus(
-                  startFromSec > 0
-                    ? t('status.preparingAudioFrom', { from: formatTime(startFromSec) })
-                    : t('status.preparingAudio')
-                );
               } else if (isBatchMode) {
                 setStatus(
                   startFromSec > 0
@@ -1111,26 +1093,6 @@
                 }
               };
 
-              window.__onNativeExtractProgress = (pct, curSec, totalSec, phase) => {
-                if (signal.aborted) return;
-                const clampedPct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
-                const barPct = 5 + Math.round((clampedPct / 100) * 37);
-                if (phase === 'remux') {
-                  setStatus(t('status.remuxingAudioPct', { pct: clampedPct }), barPct);
-                } else if (Number(totalSec) > 0) {
-                  setStatus(
-                    t('status.compressingAudioTimePct', {
-                      pct: clampedPct,
-                      cur: formatTime(Number(curSec) || 0),
-                      total: formatTime(Number(totalSec))
-                    }),
-                    barPct
-                  );
-                } else {
-                  setStatus(t('status.compressingAudioPct', { pct: clampedPct }), barPct);
-                }
-              };
-
               window.__onNativeChunkReady = (chunkObj, isLast) => {
                 incomingQueue.push({ chunkObj, isLast });
                 if (incomingQueue.length > 1) {
@@ -1172,15 +1134,11 @@
               const nativeBatchFlag = !isLocalModel && isBatchMode;
               const startedOk = (isLocalModel && typeof bridge.startNativeAudioExtractionLinear === 'function')
                 ? bridge.startNativeAudioExtractionLinear(startFromSec)
-                : ((useNativeAacForGroq && typeof bridge.startNativeAudioExtractionCompressed === 'function')
-                  ? bridge.startNativeAudioExtractionCompressed(startFromSec, nativeBatchFlag, true)
-                  : ((typeof bridge.startNativeAudioExtractionTimed === 'function')
-                    ? bridge.startNativeAudioExtractionTimed(startFromSec, nativeBatchFlag, progressiveChunkSec)
-                    : ((typeof bridge.startNativeAudioExtractionMode === 'function')
-                      ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
-                      : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
-                        ? bridge.startNativeAudioExtractionFrom(startFromSec)
-                        : bridge.startNativeAudioExtraction()))));
+                : ((typeof bridge.startNativeAudioExtractionMode === 'function')
+                  ? bridge.startNativeAudioExtractionMode(startFromSec, nativeBatchFlag)
+                  : ((typeof bridge.startNativeAudioExtractionFrom === 'function')
+                    ? bridge.startNativeAudioExtractionFrom(startFromSec)
+                    : bridge.startNativeAudioExtraction()));
               if (!startedOk) {
                 throw new Error('Failed to start native audio extractor');
               }
@@ -1213,17 +1171,10 @@
                       session: tinyasrSession
                     });
                   } else {
-                    const isM4aChunk = Boolean(
-                      chunkObj && (
-                        chunkObj.mime === 'audio/mp4' ||
-                        /\.m4a$/i.test(String(chunkObj.fileName || chunkObj.path || ''))
-                      )
-                    );
                     const canNativeTinySync = Boolean(
                       useTinyAsrWordSync &&
                       !isLocalModel &&
                       !isDeepgramModel &&
-                      !isM4aChunk &&
                       chunkObj &&
                       chunkObj.path &&
                       typeof lwMod.canTranscribeNativeChunk === 'function' &&
@@ -1253,26 +1204,21 @@
                       );
                     } else {
                       const chunkPeak = typeof chunkObj.peak === 'number' ? chunkObj.peak : undefined;
-                      const groqFileName = chunkObj.fileName || `chunk_${chunkObj.index}.${isM4aChunk ? 'm4a' : 'wav'}`;
-                      if (isM4aChunk) {
-                        const sizeMb = (wavBlob.size / (1024 * 1024)).toFixed(1);
-                        setStatus(t('status.uploadingAudioSize', { mb: sizeMb }), 46);
-                      }
                       const reqGroqCtx = Object.assign(
                         {},
                         groqCtx,
-                        chunkPeak !== undefined ? { chunkPeak } : {},
-                        isM4aChunk ? { skipNormalize: true, timeoutMs: 180000 } : {}
+                        { timeoutMs: 180000 },
+                        chunkPeak !== undefined ? { chunkPeak } : {}
                       );
                       const groqPromise = groqMod.sendToGroq(
                         wavBlob,
-                        groqFileName,
+                        chunkObj.fileName || `chunk_${chunkObj.index}.wav`,
                         model,
                         customPrompt,
                         signal,
                         reqGroqCtx
                       );
-                      if (useTinyAsrWordSync && !isM4aChunk) {
+                      if (useTinyAsrWordSync) {
                         const syncGlossary = buildTinyAsrGlossary();
                         let skippedByTimeout = false;
                         const tinyPromise = enqueueTinyAsrSync(async () => {
@@ -1340,16 +1286,12 @@
                 const cutoffSec = chunkObj.cutoff !== undefined ? chunkObj.cutoff : chunkObj.cutoffSec;
                 const nextCutoffSec = chunkObj.nextCutoff !== undefined ? chunkObj.nextCutoff : chunkObj.nextCutoffSec;
 
-                if (useNativeAacForGroq && completedChunks === 1 && nativeExtractionFinished) {
-                  setStatus(t('status.transcribedSingle'), targetLang ? 54 : 90);
-                } else {
-                  setStatus(
-                    isLocalModel
-                      ? t('status.offlineProgress', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
-                      : t('status.transcribedChunks', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
-                  );
-                  updateNativeProgress(completedChunks);
-                }
+                setStatus(
+                  isLocalModel
+                    ? t('status.offlineProgress', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
+                    : t('status.transcribedChunks', { done: completedChunks, start: Math.round(startSec), end: Math.round(endSec) })
+                );
+                updateNativeProgress(completedChunks);
 
                 const resItem = {
                   index: chunkObj.index,
@@ -1376,9 +1318,8 @@
               };
 
               try {
-                const workerCount = isLocalModel
-                  ? 1
-                  : (isBatchMode ? getBatchConcurrency() : getProgressiveConcurrency());
+                // Ровно 2 параллельных потока: 1-я половина видео и 2-я половина видео
+                const workerCount = isLocalModel ? 1 : 2;
                 const staggerMs = (isBatchMode || isLocalModel) ? 0 : 25;
                 const workers = Array.from({ length: workerCount }, async (_, workerSlot) => {
                   if (staggerMs > 0 && workerSlot > 0) await groqMod.abortableDelay(workerSlot * staggerMs, signal);
@@ -1398,7 +1339,6 @@
                 allWords = merged.allWords;
                 nativeOrderedResults.length = 0;
               } finally {
-                window.__onNativeExtractProgress = null;
                 window.__onNativeChunkReady = null;
                 window.__onNativeChunkDone = null;
                 window.__onNativeChunkError = null;
@@ -1492,9 +1432,13 @@
                 const sampleRate = audioBuffer.sampleRate;
                 const totalDuration = channelData.length / sampleRate;
                 const effectiveStart = (startFromSec > 0 && startFromSec < totalDuration - 1) ? startFromSec : 0;
-                const chunkDuration = isBatchMode ? 300 : progressiveChunkSec;
-                const overlap = isBatchMode ? 6 : 4;
-                const advance = chunkDuration - overlap;
+                const remainingDur = Math.max(1, totalDuration - effectiveStart);
+                const maxWavSec = Math.max(60, Math.floor(23_500_000 / (sampleRate * 2)));
+                const overlap = 4;
+                const chunkDuration = remainingDur > 20
+                  ? Math.min(maxWavSec, Math.ceil(remainingDur / 2 + overlap / 2))
+                  : remainingDur;
+                const advance = Math.max(10, chunkDuration - overlap);
 
                 const chunkTasks = [];
                 let pos = effectiveStart;
@@ -1502,14 +1446,16 @@
                 let c = 0;
 
                 while (pos < totalDuration - 0.1) {
-                  const chunkEnd = Math.min(pos + chunkDuration, totalDuration);
-                  const isLast = chunkEnd >= totalDuration - 0.1;
-                  const nextCutoff = isLast ? totalDuration + 10 : (pos + chunkDuration - overlap / 2);
+                  const isSecondOfTwo = c === 1 && (totalDuration - pos) <= maxWavSec;
+                  const chunkEnd = isSecondOfTwo ? totalDuration : Math.min(pos + chunkDuration, totalDuration);
+                  const isLast = isSecondOfTwo || chunkEnd >= totalDuration - 0.1;
+                  const nextCutoff = isLast ? totalDuration + 10 : (chunkEnd - overlap / 2);
                   const startSample = Math.floor(pos * sampleRate);
                   const endSample = Math.min(Math.floor(chunkEnd * sampleRate), channelData.length);
                   if (endSample - startSample >= sampleRate) {
                     chunkTasks.push({ index: c, pos, chunkEnd, cutoff, nextCutoff, startSample, endSample });
                   }
+                  if (isLast) break;
                   cutoff = nextCutoff;
                   pos += advance;
                   c++;
@@ -1517,7 +1463,7 @@
 
                 totalChunks = chunkTasks.length;
                 let completedChunks = 0;
-                const webConcurrency = isBatchMode ? getBatchConcurrency() : getProgressiveConcurrency();
+                const webConcurrency = 2;
                 setStatus(
                   t('status.parallelUpload', {
                     streams: Math.min(webConcurrency, Math.max(1, totalChunks)),
